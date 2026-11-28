@@ -6,13 +6,13 @@ using HarmonyLib;
 using UnityEngine;
 namespace TE2_Qol
 {
-    [BepInPlugin("com.trisoil.esc2tweaks","TE2_Qol","1.4.2")]
+    [BepInPlugin("com.trisoil.esc2tweaks","TE2_Qol","1.5.1")]
     public class Plugin:BaseUnityPlugin
     {
         internal static ManualLogSource Log;
         internal static ConfigFile Cfg;
         internal static ConfigEntry<int> BackpackSlots,DeskHiddenSlots,DeskDrawerSlots,CraftRows,CellMax;
-        internal static ConfigEntry<float> PanelSpace;
+        internal static ConfigEntry<float> PanelSpace,MapZoomStep;
         internal static ConfigEntry<bool> Verbose,EnableModTab,SkipIntro,CraftOpaque;
         internal static int BackpackCapacity(){return CapacityPolicy.Normalize(BackpackSlots.Value,6,CapacityPolicy.BackpackMaximum);}
         internal static int HiddenCapacity(){return CapacityPolicy.Normalize(DeskHiddenSlots.Value,6,CapacityPolicy.DeskMaximum);}
@@ -30,6 +30,7 @@ namespace TE2_Qol
             EnableModTab=Config.Bind("调试","启用模组页签",true,"在帮助与选项中增加模组配置页，应用后实时生效。");
             SkipIntro=Config.Bind("启动","跳过开场动画",true,"跳过开场动画。");
             CraftOpaque=Config.Bind("制作","制造项不透明",true,"制作项图标保持不透明，可制作项使用浅绿色背景；关闭后恢复原生淡化效果。应用后实时生效。");
+            MapZoomStep=Config.Bind("地图","滚轮缩放步长",0.5f,new ConfigDescription("每格滚轮改变的地图缩放值，范围 0.1~2，数值越大缩放越快。应用后实时生效；键盘与手柄速度保持原生。",new AcceptableValueRange<float>(0.1f,2f)));
             bool save=Cfg.SaveOnConfigSet;Cfg.SaveOnConfigSet=false;
             int old=BackpackSlots.Value;
             BackpackSlots.Value=BackpackCapacity();DeskDrawerSlots.Value=DrawerCapacity();DeskHiddenSlots.Value=HiddenCapacity();
@@ -39,7 +40,8 @@ namespace TE2_Qol
             ApplyPatches(typeof(ModTabPatches));ApplyPatches(typeof(BootFlowPatches));
             ApplyPatches(typeof(CraftTooltipPatches));
             ApplyPatches(typeof(CraftRecipeAppearancePatches));
-            Log.LogInfo("TE2_Qol 1.4.2 loaded.");
+            ApplyPatches(typeof(MapControlPatches));
+            Log.LogInfo("TE2_Qol 1.5.1 loaded.");
         }
         internal static void ApplyPatches(Type type)
         {try{Harmony.CreateAndPatchAll(type);Log.LogInfo("[patch] ok: "+type.Name);}catch(Exception e){Log.LogError("[patch] failed "+type.Name+": "+e);}}
