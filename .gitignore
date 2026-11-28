@@ -1,0 +1,10 @@
+/_backup/
+/_decompiled/
+/_stage/
+/tools/
+**/bin/
+**/obj/
+.vs/
+*.user
+*.suo
+*.log
