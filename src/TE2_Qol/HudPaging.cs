@@ -12,8 +12,7 @@ namespace TE2_Qol
     /// </summary>
     internal static class HudPaging
     {
-        internal const int SlotsPerPage = 8;
-        private const float Gap = 4f;
+        internal const int SlotsPerPage = CapacityPolicy.Columns;
 
         private static readonly Dictionary<int, int> PageOf = new Dictionary<int, int>();
         private static readonly Dictionary<int, GameObject> ArrowRoots = new Dictionary<int, GameObject>();
@@ -34,6 +33,18 @@ namespace TE2_Qol
                 return;
             }
 
+            if (Plugin.BackpackCapacity() == 6)
+            {
+                GameObject arrows;
+                if (ArrowRoots.TryGetValue(hud.GetInstanceID(), out arrows) && arrows != null) arrows.SetActive(false);
+                return;
+            }
+            var expand = Traverse.Create(hud).Field("m_ExpandParent").GetValue<GameObject>();
+            if (expand != null)
+            {
+                SlotExpander.Expand(expand.transform, SlotsPerPage, "HUD.live");
+                Traverse.Create(hud).Field("m_ExpandItemList").SetValue(expand.GetComponentsInChildren<InventoryItem>(true));
+            }
             var items = Traverse.Create(hud).Field("m_ExpandItemList").GetValue<InventoryItem[]>();
             if (items == null || items.Length == 0)
             {
@@ -75,56 +86,19 @@ namespace TE2_Qol
 
         private static float Layout(int id, InventoryItem[] items, int pages)
         {
-            Transform parent = items[0].transform.parent;
+            var parent = items[0].transform.parent;
             var group = parent.GetComponent<LayoutGroup>();
-            if (group != null && group.enabled)
-            {
-                group.enabled = false;
-                Log("id=" + id + " disabled " + group.GetType().Name);
-            }
-
-            float avail = 0f;
-            var pRect = parent as RectTransform;
-            if (pRect != null && pRect.rect.width > 100f)
-            {
-                avail = pRect.rect.width;
-            }
-            if (avail < 100f)
-            {
-                avail = 690f;
-            }
-            avail = Mathf.Min(avail, 1200f);
-
+            if (group != null) group.enabled = false;
             var first = items[0].transform as RectTransform;
-            float cell = first != null && first.sizeDelta.x > 1f ? first.sizeDelta.x : 138f;
-            float totalW = SlotsPerPage * cell + (SlotsPerPage - 1) * Gap;
-            float centerX = first != null ? first.anchoredPosition.x : 0f; // 保持原版起点，复用既有虚线框位置
-            float startX = centerX;
-            float y = first != null ? first.anchoredPosition.y : 0f;
-
+            var second = items.Length > 1 ? items[1].transform as RectTransform : null;
+            float cell = first.rect.width;
+            float step = second != null ? second.anchoredPosition.x - first.anchoredPosition.x : cell;
+            if (step <= 0f) step = cell;
+            Vector2 origin = first.anchoredPosition;
             for (int i = 0; i < items.Length; i++)
             {
-                var rt = items[i] != null ? items[i].transform as RectTransform : null;
-                if (rt == null)
-                {
-                    continue;
-                }
-                if (i >= SlotsPerPage)
-                {
-                    items[i].gameObject.SetActive(false);
-                    continue;
-                }
-                items[i].gameObject.SetActive(true);
-                rt.anchorMin = new Vector2(0.5f, 0.5f);
-                rt.anchorMax = new Vector2(0.5f, 0.5f);
-                rt.pivot = new Vector2(0.5f, 0.5f);
-                rt.sizeDelta = new Vector2(cell, cell);
-                rt.anchoredPosition = new Vector2(startX + i * (cell + Gap), y);
-            }
-
-            if (Logged.Contains(id))
-            {
-                Log(string.Format("id={0} laid out 10 slots, cell={1:F0} total={2:F0}", id, cell, totalW));
+                items[i].gameObject.SetActive(i < SlotsPerPage);
+                if (i < SlotsPerPage) (items[i].transform as RectTransform).anchoredPosition = origin + new Vector2(i*step,0f);
             }
             return cell;
         }
@@ -176,7 +150,7 @@ namespace TE2_Qol
 
         internal static void Tick(PlayerInventoryHUD hud)
         {
-            if (hud == null || !hud.gameObject.activeInHierarchy)
+            if (hud == null || !hud.gameObject.activeInHierarchy || Plugin.BackpackCapacity() == 6)
             {
                 return;
             }
@@ -263,8 +237,11 @@ namespace TE2_Qol
             rr.anchorMin = new Vector2(0.5f, 0f);
             rr.anchorMax = new Vector2(0.5f, 0f);
             rr.pivot = new Vector2(0.5f, 1f);
-            rr.sizeDelta = new Vector2(84f, 28f);
-            rr.anchoredPosition = new Vector2(0f, -4f); // 手持位正下方
+            var hostRect = host as RectTransform;
+            var nativeText = items[0].GetComponentInChildren<UnityEngine.UI.Text>(true);
+            int fontSize = nativeText != null ? nativeText.fontSize : font.fontSize;
+            rr.sizeDelta = new Vector2(hostRect.rect.width, fontSize);
+            rr.anchoredPosition = Vector2.zero;
 
             GameObject labelGo = UiFactory.Node("PageLabel", root.transform);
             var lr = labelGo.GetComponent<RectTransform>();
@@ -276,7 +253,7 @@ namespace TE2_Qol
             // 用原生 Text 渲染，避免自建 T17Text 不触发网格生成
             var txt = labelGo.AddComponent<UnityEngine.UI.Text>();
             txt.font = font;
-            txt.fontSize = 22;
+            txt.fontSize = fontSize;
             txt.alignment = TextAnchor.MiddleRight;
             txt.color = Color.white;
             txt.raycastTarget = false;
@@ -356,14 +333,3 @@ namespace TE2_Qol
         }
     }
 }
-
-
-
-
-
-
-
-
-
-
-

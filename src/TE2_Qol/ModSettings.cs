@@ -28,9 +28,9 @@ namespace TE2_Qol
                 || type == typeof(long) || type == typeof(short) || type == typeof(byte) || type == typeof(decimal);
             if (capacityKind >= 0)
             {
-                Min = capacityKind == 0 ? 10 : 6;
-                Max = capacityKind == 0 ? 100 : 60;
-                Step = capacityKind == 0 ? 10 : 6;
+                Min = capacityKind == 2 ? 12 : 6;
+                Max = capacityKind == 0 ? CapacityPolicy.BackpackMaximum : CapacityPolicy.DeskMaximum;
+                Step = CapacityPolicy.Columns;
             }
             else if (type == typeof(bool)) Choices = new object[] { false, true };
             else if (type.IsEnum)
@@ -131,7 +131,8 @@ namespace TE2_Qol
             var groups = new List<ModSettingsGroup>();
             var own = new ModSettingsGroup { Name = "TE2_QoL" };
             own.Settings.Add(new ModSetting(Plugin.BackpackSlots, "背包容量", 0));
-            own.Settings.Add(new ModSetting(Plugin.DeskHiddenSlots, "隐藏空间容量", 1));
+            own.Settings.Add(new ModSetting(Plugin.DeskDrawerSlots, "工作台容量", 2));
+            own.Settings.Add(new ModSetting(Plugin.DeskHiddenSlots, "隐藏隔间容量", 1));
             groups.Add(own);
             var plugins = new List<PluginInfo>(Chainloader.PluginInfos.Values);
             plugins.Sort(delegate(PluginInfo a, PluginInfo b) { return string.Compare(a.Metadata.Name, b.Metadata.Name, StringComparison.OrdinalIgnoreCase); });

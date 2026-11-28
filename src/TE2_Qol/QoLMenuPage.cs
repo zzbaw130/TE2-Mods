@@ -17,6 +17,7 @@ namespace TE2_Qol
         private float _rowHeight;
         private Font _font;
         private Color _textColor;
+        private bool _confirmingShrink;
         private readonly List<EditorRow> _rows = new List<EditorRow>();
         internal string Heading { get; private set; }
 
@@ -139,6 +140,7 @@ namespace TE2_Qol
         public override bool Show(Gamer gamer, BaseMenuBehaviour parent, GameObject invoker, bool hideInvoker = true)
         {
             if (!base.Show(gamer, parent, invoker, hideInvoker)) return false;
+            _confirmingShrink=false;
             try
             {
                 BuildRows();
@@ -244,19 +246,59 @@ namespace TE2_Qol
 
         private void Apply()
         {
+            if(_confirmingShrink)return;
             try
             {
                 var values = new Dictionary<ModSetting, object>();
-                int backpack = Plugin.BackpackSlots.Value, hidden = Plugin.DeskHiddenSlots.Value;
+                int backpack = Plugin.BackpackSlots.Value, drawer = Plugin.DeskDrawerSlots.Value, hidden = Plugin.DeskHiddenSlots.Value;
                 for (int i = 0; i < _rows.Count; i++)
                 {
                     var setting = _rows[i].Setting;
                     object value = setting.ValueToApply(); values.Add(setting, value);
                     if (setting.CapacityKind == 0) backpack = (int)value;
                     if (setting.CapacityKind == 1) hidden = (int)value;
+                    if (setting.CapacityKind == 2) drawer = (int)value;
                 }
+                if(CapacityPolicy.RequiresShrinkConfirmation(Plugin.BackpackCapacity(),Plugin.DrawerCapacity(),Plugin.HiddenCapacity(),backpack,drawer,hidden))
+                {
+                    ConfirmShrink(values,backpack,drawer,hidden);
+                    return;
+                }
+                Commit(values,backpack,drawer,hidden);
+            }
+            catch (Exception e)
+            {
+                _status.text = "未能应用配置：" + e.Message;
+                Plugin.Log.LogError("[modmenu] apply failed: " + e);
+            }
+        }
+
+        private void ConfirmShrink(Dictionary<ModSetting,object> values,int backpack,int drawer,int hidden)
+        {
+            var dialog=T17DialogBoxManager.GetDialog(CurrentGamePlayer!=null,CurrentGamePlayer,true);
+            if(dialog==null){_status.text="未能打开确认窗口，请稍后重试。";return;}
+            string changes=string.Empty;
+            if(backpack<Plugin.BackpackCapacity())changes+="背包 "+Plugin.BackpackCapacity()+"→"+backpack+"  ";
+            if(drawer<Plugin.DrawerCapacity())changes+="工作台 "+Plugin.DrawerCapacity()+"→"+drawer+"  ";
+            if(hidden<Plugin.HiddenCapacity())changes+="隐藏隔间 "+Plugin.HiddenCapacity()+"→"+hidden+"  ";
+            dialog.Initialize(true,true,false,"确认缩小容量",changes.TrimEnd()+"\n超出容量的物品可能丢失。\n请先整理物品，是否继续？",
+                "Text.Dialog.Prompt.Yes","Text.Dialog.Prompt.No",string.Empty,T17DialogBox.Symbols.Warning,false,false);
+            var reference=_rowTemplate.transform.Find("SettingTitle").GetComponent<T17Text>();
+            ShrinkDialogText.Configure(dialog,reference.fontSize);
+            dialog.OnUpdate=delegate(T17DialogBox box){ShrinkDialogText.Refresh(box);};
+            _confirmingShrink=true;
+            dialog.OnConfirm=delegate(T17DialogBox box){_confirmingShrink=false;Commit(values,backpack,drawer,hidden);};
+            dialog.OnDecline=delegate(T17DialogBox box){_confirmingShrink=false;_status.text="已取消缩容，配置未修改。";};
+            dialog.OnCancel=delegate(T17DialogBox box){_confirmingShrink=false;_status.text="已取消缩容，配置未修改。";};
+            dialog.Show();
+        }
+
+        private void Commit(Dictionary<ModSetting,object> values,int backpack,int drawer,int hidden)
+        {
+            try
+            {
                 string message;
-                if (!LiveCapacity.TryApply(backpack, hidden, out message)) { _status.text = message; return; }
+                if(!LiveCapacity.TryApply(backpack,drawer,hidden,out message)){_status.text=message;return;}
                 var files = new HashSet<ConfigFile>();
                 foreach (var pair in values)
                 {

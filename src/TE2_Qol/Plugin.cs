@@ -1,291 +1,137 @@
 using System;
-using System.Collections.Generic;
 using BepInEx;
 using BepInEx.Configuration;
 using BepInEx.Logging;
 using HarmonyLib;
 using UnityEngine;
-
 namespace TE2_Qol
 {
-    [BepInPlugin("com.trisoil.esc2tweaks", "TE2_Qol", "1.1.1")]
-    public class Plugin : BaseUnityPlugin
+    [BepInPlugin("com.trisoil.esc2tweaks","TE2_Qol","1.3.3")]
+    public class Plugin:BaseUnityPlugin
     {
         internal static ManualLogSource Log;
         internal static ConfigFile Cfg;
-
-        internal static ConfigEntry<int> BackpackSlots;
-        internal static ConfigEntry<int> DeskHiddenSlots;
-        internal static ConfigEntry<int> CraftRows;
+        internal static ConfigEntry<int> BackpackSlots,DeskHiddenSlots,DeskDrawerSlots,CraftRows,CellMax;
         internal static ConfigEntry<float> PanelSpace;
-        internal static ConfigEntry<int> CellMax;
-        internal static ConfigEntry<bool> Verbose;
-        internal static ConfigEntry<bool> EnableModTab;
-        internal static ConfigEntry<bool> SkipIntro;
-
-
-
-        /// <summary>背包容量：强制 10 的倍数（10~100）。</summary>
-        internal static int BackpackCapacity()
-        {
-            int raw = BackpackSlots.Value;
-            int rounded = Mathf.RoundToInt(raw / 10f) * 10;
-            return Mathf.Clamp(rounded, 10, 100);
-        }
-
+        internal static ConfigEntry<bool> Verbose,EnableModTab,SkipIntro;
+        internal static int BackpackCapacity(){return CapacityPolicy.Normalize(BackpackSlots.Value,6,CapacityPolicy.BackpackMaximum);}
+        internal static int HiddenCapacity(){return CapacityPolicy.Normalize(DeskHiddenSlots.Value,6,CapacityPolicy.DeskMaximum);}
+        internal static int DrawerCapacity(){return CapacityPolicy.Normalize(DeskDrawerSlots.Value,12,CapacityPolicy.DeskMaximum);}
         private void Awake()
         {
-            Log = Logger;
-            Cfg = Config;
-
-            BackpackSlots = Config.Bind("容量", "背包格数", 20,
-                "背包总格数，必须是 10 的倍数（HUD 一行 8 格，C 页一行 8 格）。");
-            DeskHiddenSlots = Config.Bind("容量", "工作台隐藏格数", 12,
-                "自己工作台隐藏夹层的格数（原版 6），默认两行六列共 12 格。");
-            CraftRows = Config.Bind("容量", "制作页显示行数", 5,
-                "C 页右侧物品栏一次显示几行。");
-            Verbose = Config.Bind("调试", "详细日志", true, "输出补丁命中细节。");
-            EnableModTab = Config.Bind("调试", "启用模组页签", true,
-                "在帮助与选项里加入模组配置页签，点击应用后保存并实时更新容量。");
-            PanelSpace = Config.Bind("调试", "界面间距", 16f, "C 页右侧面板与星级/制作页/屏幕之间的间距，热键重建后生效。");
-            CellMax = Config.Bind("调试", "格子最大边长", 122, "C 页格子边长上限，热键重建后生效。");
-            SkipIntro = Config.Bind("启动", "跳过开场动画", true,
-                "跳过法律声明、Logo 视频与厂商面板，直接进入主界面。");
-
-            // 每个补丁类单独注册：任何一个失败都不影响其余功能
-            ApplyPatches(typeof(CapacityPatches));
-            ApplyPatches(typeof(UiPatches));
-            ApplyPatches(typeof(PagingPatches));
-            ApplyPatches(typeof(ModTabPatches));
-            ApplyPatches(typeof(BootFlowPatches));
-            Log.LogInfo("TE2_Qol 1.1.1 loaded.");
+            Log=Logger;Cfg=Config;
+            BackpackSlots=Config.Bind("容量","背包格数",6,"每次增加 6，范围 6~18；6 保留原生背包界面，扩容后六列展示且不滚动。");
+            DeskDrawerSlots=Config.Bind("容量","工作台格数",12,"每次增加 6，最低 12；最高为原版格子自然填满工作台背景的行数×6，标准布局为 24。");
+            DeskHiddenSlots=Config.Bind("容量","工作台隐藏格数",6,"每次增加 6，范围 6~原生面板最大行数×6，标准布局为 24；12 工作台+6 隐藏保留原版布局。");
+            CraftRows=Config.Bind("容量","制作页显示行数",5,"兼容旧配置；新版不再使用滚动行数。");
+            PanelSpace=Config.Bind("调试","界面间距",16f,"兼容旧配置；新增布局从原生控件间距计算。");
+            CellMax=Config.Bind("调试","格子最大边长",122,"兼容旧配置；新版采用原生格子尺寸。");
+            Verbose=Config.Bind("调试","详细日志",true,"输出补丁日志。");
+            EnableModTab=Config.Bind("调试","启用模组页签",true,"在帮助与选项中增加模组配置页，应用后实时生效。");
+            SkipIntro=Config.Bind("启动","跳过开场动画",true,"跳过开场动画。");
+            bool save=Cfg.SaveOnConfigSet;Cfg.SaveOnConfigSet=false;
+            int old=BackpackSlots.Value;
+            BackpackSlots.Value=BackpackCapacity();DeskDrawerSlots.Value=DrawerCapacity();DeskHiddenSlots.Value=HiddenCapacity();
+            Cfg.SaveOnConfigSet=save;Cfg.Save();
+            if(old!=BackpackSlots.Value)Log.LogInfo("[migration] backpack setting "+old+" -> "+BackpackSlots.Value);
+            ApplyPatches(typeof(CapacityPatches));ApplyPatches(typeof(UiPatches));ApplyPatches(typeof(PagingPatches));
+            ApplyPatches(typeof(ModTabPatches));ApplyPatches(typeof(BootFlowPatches));
+            Log.LogInfo("TE2_Qol 1.3.3 loaded.");
         }
-
-        internal static void ApplyPatches(Type patchClass)
-        {
-            try
-            {
-                Harmony.CreateAndPatchAll(patchClass);
-                Log.LogInfo("[patch] ok: " + patchClass.Name);
-            }
-            catch (Exception e)
-            {
-                Log.LogError("[patch] FAILED: " + patchClass.Name + " -> " + e.Message);
-            }
-        }
+        internal static void ApplyPatches(Type type)
+        {try{Harmony.CreateAndPatchAll(type);Log.LogInfo("[patch] ok: "+type.Name);}catch(Exception e){Log.LogError("[patch] failed "+type.Name+": "+e);}}
     }
-
     internal static class CapacityPatches
     {
-        [HarmonyPostfix]
-        [HarmonyPatch(typeof(ItemContainer), "Awake")]
-        private static void Awake_Postfix(ItemContainer __instance)
+        [HarmonyPostfix,HarmonyPatch(typeof(ItemContainer),"Awake")]
+        private static void ContainerAwake(ItemContainer __instance)
         {
-            if (__instance == null)
-            {
-                return;
-            }
-            var t = __instance.m_ContainerType;
-            if (t == ItemContainer.ItemContainerType.Inmate || t == ItemContainer.ItemContainerType.Guard)
-            {
-                __instance.m_MaxSize = Plugin.BackpackCapacity();
-            }
+            ContainerCapacity.Remember(__instance);
+            var t=__instance.m_ContainerType;
+            if(t==ItemContainer.ItemContainerType.Inmate||t==ItemContainer.ItemContainerType.Guard)
+                if(Plugin.BackpackCapacity()>6)__instance.m_MaxSize=Plugin.BackpackCapacity();
         }
+        [HarmonyPostfix,HarmonyPatch(typeof(GameMenuBehaviour),"SetGameMenuInformation")]
+        private static void Information(GameMenuBehaviour __instance)
+        {var desk=__instance as DeskMenu;if(desk!=null)DeskTabs.Register(desk);}
+        [HarmonyPostfix,HarmonyPatch(typeof(DeskInteraction),"SetOwner")]
+        private static void DeskOwner(DeskInteraction __instance,Character owner)
+        {
+            if(owner is Player && __instance.m_LinkedItemContainer!=null)SetDeskCapacity(__instance.m_LinkedItemContainer);
+        }
+        private static void SetDeskCapacity(ItemContainer c)
+        {c.m_MaxSize=Plugin.DrawerCapacity();c.m_MaxHiddenSize=Plugin.HiddenCapacity();}
     }
-
     internal static class UiPatches
     {
-        [HarmonyPrefix]
-        [HarmonyPatch(typeof(PlayerInventoryMenu), "SingleTimeInitialize")]
-        private static void PlayerInventoryMenu_Prefix(PlayerInventoryMenu __instance)
+        [HarmonyPrefix,HarmonyPatch(typeof(InGameRootMenu),"Show")]
+        private static void RootShow(InGameRootMenu __instance){DeskTabs.BeforeRootShow(__instance);}
+        [HarmonyPrefix,HarmonyPatch(typeof(PlayerInventoryMenu),"SingleTimeInitialize")]
+        private static void InventoryInit(PlayerInventoryMenu __instance)
+        {NativeInventoryState.Capture(__instance,__instance.transform);}
+        [HarmonyPrefix,HarmonyPatch(typeof(PlayerInventoryHUD),"SingleTimeInitialize")]
+        private static void HudInit(PlayerInventoryHUD __instance)
         {
-            SlotExpander.Expand(__instance.transform, InventoryPaging.SlotsPerPage, "PlayerInventoryMenu");
+            var parent=Traverse.Create(__instance).Field("m_ExpandParent").GetValue<GameObject>();
+            if(parent!=null){NativeInventoryState.Capture(__instance,parent.transform);if(Plugin.BackpackCapacity()>6)SlotExpander.Expand(parent.transform,HudPaging.SlotsPerPage,"HUD");}
         }
-
-        [HarmonyPrefix]
-        [HarmonyPatch(typeof(PlayerInventoryHUD), "SingleTimeInitialize")]
-        private static void PlayerInventoryHUD_Prefix(PlayerInventoryHUD __instance)
+        [HarmonyPrefix,HarmonyPatch(typeof(DeskMenu),"SingleTimeInitialize")]
+        private static void DeskInit(DeskMenu __instance){DeskLayout.Capture(__instance);}
+        [HarmonyPostfix,HarmonyPatch(typeof(DeskMenu),"Show")]
+        private static void DeskShow(DeskMenu __instance,bool __result){if(__result)DeskTabs.Shown(__instance);}
+        [HarmonyPostfix,HarmonyPatch(typeof(DeskMenu),"Hide")]
+        private static void DeskHide(DeskMenu __instance,bool __result){if(__result)DeskTitleText.Restore(__instance);}
+        [HarmonyPostfix,HarmonyPatch(typeof(T17DialogBox),"Hide")]
+        private static void DialogHide(T17DialogBox __instance){ShrinkDialogText.Restore(__instance);}
+        [HarmonyPrefix,HarmonyPatch(typeof(DeskMenu),"PopulateDrawerWithItemContainer")]
+        private static void Drawer(DeskMenu __instance,ref ItemContainer container)
         {
-            var parent = Traverse.Create(__instance).Field("m_ExpandParent").GetValue<GameObject>();
-            if (parent != null)
-            {
-                SlotExpander.Expand(parent.transform, HudPaging.SlotsPerPage, "PlayerInventoryHUD");
-            }
+            if(DeskLayout.IsOwn(__instance)&&container!=null)container.m_MaxSize=Plugin.DrawerCapacity();
+            DeskLayout.Prepare(__instance);
         }
-
-        [HarmonyPrefix]
-        [HarmonyPatch(typeof(DeskMenu), "SingleTimeInitialize")]
-        private static void DeskMenu_Prefix(DeskMenu __instance)
+        [HarmonyPrefix,HarmonyPatch(typeof(DeskMenu),"PopulateHiddenCompartementWithItemContainer")]
+        private static void Hidden(DeskMenu __instance,ref ItemContainer container)
         {
-            var parent = Traverse.Create(__instance).Field("m_HiddenCompartementParent").GetValue<GameObject>();
-            if (parent != null)
-            {
-                SlotExpander.Expand(parent.transform, Plugin.DeskHiddenSlots.Value, "DeskMenu.hidden");
-            }
+            if(DeskLayout.IsOwn(__instance)&&container!=null)container.m_MaxHiddenSize=Plugin.HiddenCapacity();
+            DeskLayout.Prepare(__instance);
         }
-
-        [HarmonyPostfix]
-        [HarmonyPatch(typeof(DeskMenu), "SingleTimeInitialize")]
-        private static void DeskMenu_Postfix(DeskMenu __instance)
+        [HarmonyPostfix,HarmonyPatch(typeof(DeskMenu),"PopulateHiddenCompartementWithItemContainer")]
+        private static void HiddenAfter(DeskMenu __instance){DeskLayout.Apply(__instance,"hidden");}
+        [HarmonyPostfix,HarmonyPatch(typeof(T17TabPanel),"SwitchToTab")]
+        private static void TabChanged(T17TabPanel __instance)
         {
-            DeskLayout.Apply(__instance, "init");
-        }
-
-        [HarmonyPostfix]
-        [HarmonyPatch(typeof(DeskMenu), "Show")]
-        private static void DeskMenu_Show(DeskMenu __instance)
-        {
-            try
-            {
-                var container = Traverse.Create(__instance).Field("m_HiddenCompContainer").GetValue<ItemContainer>();
-                int want = Plugin.DeskHiddenSlots.Value;
-
-                if (container != null && want > container.m_MaxHiddenSize)
-                {
-                    container.m_MaxHiddenSize = want;
-                    var parent = Traverse.Create(__instance).Field("m_HiddenCompartementParent").GetValue<GameObject>();
-                    if (parent != null)
-                    {
-                        SlotExpander.Expand(parent.transform, want, "DeskMenu.show");
-                    }
-                    __instance.RefreshAllSlotsWithCurrentContainer();
-                    var arr = Traverse.Create(__instance).Field("m_HiddenItems").GetValue<InventoryItem[]>();
-                    Plugin.Log.LogInfo(string.Format("[desk] hidden capacity: want={0} containerMax={1} uiSlots={2}",
-                        want, container.m_MaxHiddenSize, arr != null ? arr.Length : -1));
-                }
-
-                DeskLayout.Apply(__instance, "show");
-            }
-            catch (Exception e)
-            {
-                Plugin.Log.LogError("[desk] show patch failed: " + e);
-            }
-        }
-
-        // 隐藏夹层容器在切页时才赋值，这里才是设置容量的正确时机
-        [HarmonyPrefix]
-        [HarmonyPatch(typeof(DeskMenu), "PopulateHiddenCompartementWithItemContainer")]
-        private static void HiddenPopulate_Prefix(DeskMenu __instance, ref ItemContainer container)
-        {
-            if (container == null)
-            {
-                return;
-            }
-            int want = Plugin.DeskHiddenSlots.Value;
-            container.m_MaxHiddenSize = want;
-
-            var parent = Traverse.Create(__instance).Field("m_HiddenCompartementParent").GetValue<GameObject>();
-            if (parent != null)
-            {
-                SlotExpander.Expand(parent.transform, want, "DeskMenu.hiddenPopulate");
-            }
-            var arr = Traverse.Create(__instance).Field("m_HiddenItems").GetValue<InventoryItem[]>();
-            Plugin.Log.LogInfo(string.Format("[desk] hidden populate: capacity={0} uiSlots={1}",
-                container.m_MaxHiddenSize, arr != null ? arr.Length : -1));
-        }
-
-        [HarmonyPostfix]
-        [HarmonyPatch(typeof(DeskMenu), "PopulateHiddenCompartementWithItemContainer")]
-        private static void HiddenPopulate_Postfix(DeskMenu __instance)
-        {
-            DeskLayout.Apply(__instance, "hiddenPopulate");
-        }
-
-        [HarmonyPostfix]
-        [HarmonyPatch(typeof(BaseMenuBehaviour), "Show")]
-        private static void MenuShow_Dump(BaseMenuBehaviour __instance, bool __result)
-        {
-            if (__result && Plugin.Verbose.Value && __instance is PlayerInventoryMenu)
-            {
-                LayoutDump.Run(__instance);
-            }
+            if(__instance.m_MenuBodies==null||__instance.CurrentTabIndex>=__instance.m_MenuBodies.Length)return;
+            var desk=__instance.m_MenuBodies[__instance.CurrentTabIndex] as DeskMenu;if(desk!=null)DeskLayout.Apply(desk,"tab");
         }
     }
-
     internal static class PagingPatches
     {
-        [HarmonyPrefix]
-        [HarmonyPatch(typeof(PlayerInventoryMenu), "PopulateWithItemContainer")]
-        private static bool Populate_Prefix(PlayerInventoryMenu __instance, ref ItemContainer container, Player player)
+        [HarmonyPrefix,HarmonyPatch(typeof(PlayerInventoryMenu),"PopulateWithItemContainer")]
+        private static bool Populate(PlayerInventoryMenu __instance,ref ItemContainer container,Player player)
         {
-            try
-            {
-                Traverse.Create(__instance).Field("m_CurrentContainer").SetValue(container);
-                InventoryPaging.Apply(__instance, container, player);
-            }
-            catch (Exception e)
-            {
-                Plugin.Log.LogError("[paging] override failed: " + e);
-            }
+            if(InventoryPaging.UseNative(__instance,container)){InventoryPaging.RestoreNative(__instance);if(container!=null)ContainerCapacity.SetBackpack(container);return true;}
+            try{Traverse.Create(__instance).Field("m_CurrentContainer").SetValue(container);InventoryPaging.Apply(__instance,container,player);}
+            catch(Exception e){Plugin.Log.LogError("[inventory] "+e);}
             return false;
         }
-
-        [HarmonyPostfix]
-        [HarmonyPatch(typeof(PlayerInventoryMenu), "Update")]
-        private static void Update_Postfix(PlayerInventoryMenu __instance)
+        [HarmonyPostfix,HarmonyPatch(typeof(PlayerInventoryMenu),"Update")]
+        private static void UpdateMenu(PlayerInventoryMenu __instance){InventoryPaging.Tick(__instance);}
+        [HarmonyPrefix,HarmonyPatch(typeof(PlayerInventoryHUD),"PopulateWithItemContainer")]
+        private static void HudBefore(PlayerInventoryHUD __instance)
         {
-            try
-            {
-                InventoryPaging.Tick(__instance);
-            }
-            catch (Exception e)
-            {
-                Plugin.Log.LogError("[paging] tick failed: " + e);
-            }
+            if(Plugin.BackpackCapacity()==6)NativeInventoryState.Restore(__instance,"m_ExpandItemList");
         }
-
-        [HarmonyPostfix]
-        [HarmonyPatch(typeof(PlayerInventoryHUD), "PopulateWithItemContainer")]
-        private static void HudPopulate_Postfix(PlayerInventoryHUD __instance)
+        [HarmonyPostfix,HarmonyPatch(typeof(PlayerInventoryHUD),"PopulateWithItemContainer")]
+        private static void HudAfter(PlayerInventoryHUD __instance){HudPaging.Adjust(__instance);}
+        [HarmonyPostfix,HarmonyPatch(typeof(PlayerInventoryHUD),"Update")]
+        private static void HudUpdate(PlayerInventoryHUD __instance){HudPaging.Tick(__instance);}
+        [HarmonyPostfix,HarmonyPatch(typeof(PlayerInventoryMenu),"Update")]
+        private static void Reload(PlayerInventoryMenu __instance)
         {
-            try
-            {
-                HudPaging.Adjust(__instance);
-            }
-            catch (Exception e)
-            {
-                Plugin.Log.LogError("[hud] adjust failed: " + e);
-            }
-        }
-
-        [HarmonyPostfix]
-        [HarmonyPatch(typeof(PlayerInventoryHUD), "Update")]
-        private static void HudUpdate_Postfix(PlayerInventoryHUD __instance)
-        {
-            try
-            {
-                HudPaging.Tick(__instance);
-            }
-            catch (Exception e)
-            {
-                Plugin.Log.LogError("[hud] tick failed: " + e);
-            }
-        }
-
-        // F8：重读配置 + 重建 C 页布局，不用重启游戏
-        [HarmonyPostfix]
-        [HarmonyPatch(typeof(PlayerInventoryMenu), "Update")]
-        private static void Hotkey_Postfix(PlayerInventoryMenu __instance)
-        {
-            try
-            {
-                if (!Input.GetKeyDown(KeyCode.F8))
-                {
-                    return;
-                }
-                Plugin.Cfg.Reload();
-                InventoryPaging.ResetAll(__instance);
-                __instance.RefreshAllSlotsWithCurrentContainer();
-                Plugin.Log.LogInfo("[hotkey] F8 reloaded config and rebuilt C page layout");
-                LayoutDump.Run(__instance);
-            }
-            catch (Exception e)
-            {
-                Plugin.Log.LogError("[hotkey] failed: " + e);
-            }
+            if(!Input.GetKeyDown(KeyCode.F8))return;
+            Plugin.Cfg.Reload();string message;LiveCapacity.TryApply(Plugin.BackpackCapacity(),Plugin.DrawerCapacity(),Plugin.HiddenCapacity(),out message);Plugin.Log.LogInfo(message);
         }
     }
-
     internal static class ModTabPatches
     {
         [HarmonyPostfix]
@@ -352,13 +198,3 @@ namespace TE2_Qol
         }
     }
 }
-
-
-
-
-
-
-
-
-
-
