@@ -6,14 +6,14 @@ using HarmonyLib;
 using UnityEngine;
 namespace TE2_Qol
 {
-    [BepInPlugin("com.trisoil.esc2tweaks","TE2_Qol","1.3.3")]
+    [BepInPlugin("com.trisoil.esc2tweaks","TE2_Qol","1.4.2")]
     public class Plugin:BaseUnityPlugin
     {
         internal static ManualLogSource Log;
         internal static ConfigFile Cfg;
         internal static ConfigEntry<int> BackpackSlots,DeskHiddenSlots,DeskDrawerSlots,CraftRows,CellMax;
         internal static ConfigEntry<float> PanelSpace;
-        internal static ConfigEntry<bool> Verbose,EnableModTab,SkipIntro;
+        internal static ConfigEntry<bool> Verbose,EnableModTab,SkipIntro,CraftOpaque;
         internal static int BackpackCapacity(){return CapacityPolicy.Normalize(BackpackSlots.Value,6,CapacityPolicy.BackpackMaximum);}
         internal static int HiddenCapacity(){return CapacityPolicy.Normalize(DeskHiddenSlots.Value,6,CapacityPolicy.DeskMaximum);}
         internal static int DrawerCapacity(){return CapacityPolicy.Normalize(DeskDrawerSlots.Value,12,CapacityPolicy.DeskMaximum);}
@@ -29,6 +29,7 @@ namespace TE2_Qol
             Verbose=Config.Bind("调试","详细日志",true,"输出补丁日志。");
             EnableModTab=Config.Bind("调试","启用模组页签",true,"在帮助与选项中增加模组配置页，应用后实时生效。");
             SkipIntro=Config.Bind("启动","跳过开场动画",true,"跳过开场动画。");
+            CraftOpaque=Config.Bind("制作","制造项不透明",true,"制作项图标保持不透明，可制作项使用浅绿色背景；关闭后恢复原生淡化效果。应用后实时生效。");
             bool save=Cfg.SaveOnConfigSet;Cfg.SaveOnConfigSet=false;
             int old=BackpackSlots.Value;
             BackpackSlots.Value=BackpackCapacity();DeskDrawerSlots.Value=DrawerCapacity();DeskHiddenSlots.Value=HiddenCapacity();
@@ -36,7 +37,9 @@ namespace TE2_Qol
             if(old!=BackpackSlots.Value)Log.LogInfo("[migration] backpack setting "+old+" -> "+BackpackSlots.Value);
             ApplyPatches(typeof(CapacityPatches));ApplyPatches(typeof(UiPatches));ApplyPatches(typeof(PagingPatches));
             ApplyPatches(typeof(ModTabPatches));ApplyPatches(typeof(BootFlowPatches));
-            Log.LogInfo("TE2_Qol 1.3.3 loaded.");
+            ApplyPatches(typeof(CraftTooltipPatches));
+            ApplyPatches(typeof(CraftRecipeAppearancePatches));
+            Log.LogInfo("TE2_Qol 1.4.2 loaded.");
         }
         internal static void ApplyPatches(Type type)
         {try{Harmony.CreateAndPatchAll(type);Log.LogInfo("[patch] ok: "+type.Name);}catch(Exception e){Log.LogError("[patch] failed "+type.Name+": "+e);}}

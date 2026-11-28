@@ -133,6 +133,7 @@ namespace TE2_Qol
             own.Settings.Add(new ModSetting(Plugin.BackpackSlots, "背包容量", 0));
             own.Settings.Add(new ModSetting(Plugin.DeskDrawerSlots, "工作台容量", 2));
             own.Settings.Add(new ModSetting(Plugin.DeskHiddenSlots, "隐藏隔间容量", 1));
+            own.Settings.Add(new ModSetting(Plugin.CraftOpaque, "制造项不透明"));
             groups.Add(own);
             var plugins = new List<PluginInfo>(Chainloader.PluginInfos.Values);
             plugins.Sort(delegate(PluginInfo a, PluginInfo b) { return string.Compare(a.Metadata.Name, b.Metadata.Name, StringComparison.OrdinalIgnoreCase); });

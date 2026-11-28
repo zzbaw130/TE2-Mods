@@ -1,0 +1,144 @@
+using System;
+using HarmonyLib;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+namespace TE2_Qol
+{
+    // 淡绿底仅覆盖图标内部的空白区域，像素边框与原生选中反馈仍交给原按钮。
+    internal sealed class CraftRecipeTint:MonoBehaviour,IPointerEnterHandler,IPointerExitHandler,ISelectHandler,IDeselectHandler
+    {
+        private T17Image _overlay;
+        private bool _eligible,_hovered,_selected;
+        internal void Initialize(InventoryItem slot)
+        {
+            if(_overlay!=null||slot.m_ContentObject==null)return;
+            var content=slot.m_ContentObject.rectTransform;
+            var go=UiFactory.Node("TE2_CraftableBackground",content.parent);go.transform.SetAsFirstSibling();
+            new RectState(content).CopyLayoutTo(go.transform as RectTransform);
+            _overlay=UiFactory.Image(go,null,new Color32(198,232,185,255),false);
+            go.SetActive(false);
+        }
+        internal void SetEligible(bool eligible,T17EventSystem events)
+        {
+            _eligible=eligible;
+            if(events!=null)_selected=events.currentSelectedGameObject==gameObject;
+            Refresh();
+        }
+        private void Refresh(){if(_overlay!=null)_overlay.gameObject.SetActive(_eligible&&!_hovered&&!_selected);}
+        public void OnPointerEnter(PointerEventData eventData){_hovered=true;Refresh();}
+        public void OnPointerExit(PointerEventData eventData){_hovered=false;Refresh();}
+        public void OnSelect(BaseEventData eventData){_selected=true;Refresh();}
+        public void OnDeselect(BaseEventData eventData){_selected=false;Refresh();}
+        private void OnDisable(){_hovered=false;_selected=false;if(_overlay!=null)_overlay.gameObject.SetActive(false);}
+    }
+    internal sealed class CraftRecipeAppearance:MonoBehaviour
+    {
+        private CraftingMenu _menu;
+        private InventoryItem[] _slots;
+        private int[] _recipeIndices;
+        private CraftRecipeTint[] _tints;
+        private Player _player;
+        private ItemContainer _container;
+        private Item _first,_second,_third;
+        private float _intellect;
+        private bool _dirty,_opaque;
+        private int[] _nativeItemIndices=new int[16];
+        private void BindPlayer()
+        {
+            var player=_menu.CurrentGamePlayer;
+            if(player==_player&&(_player==null||_container==_player.m_ItemContainer))return;
+            Unbind();_player=player;if(_player==null)return;
+            _container=_player.m_ItemContainer;
+            if(_container!=null)_container.OnItemsChangedEvent+=(ItemContainer.ItemContainerChangedEvent)Changed;
+            _player.OnEquipedItemChanged+=(Character.CharacterEvent)Changed;
+            _dirty=true;
+        }
+        private void Unbind()
+        {
+            if(_container!=null)_container.OnItemsChangedEvent-=(ItemContainer.ItemContainerChangedEvent)Changed;
+            if(_player!=null)_player.OnEquipedItemChanged-=(Character.CharacterEvent)Changed;
+            _player=null;_container=null;
+        }
+        private void Changed(){_dirty=true;}
+        internal void Populate(CraftingMenu menu)
+        {
+            _menu=menu;BindPlayer();
+            _slots=Traverse.Create(menu).Field("m_RecipeSlots").GetValue<InventoryItem[]>();
+            if(_slots==null)return;
+            _recipeIndices=new int[_slots.Length];_tints=new CraftRecipeTint[_slots.Length];
+            var manager=CraftManager.GetInstance();if(manager==null)return;
+            var recipes=manager.GetCurrentRecipes();
+            for(int i=0;i<_slots.Length;i++)
+            {
+                var slot=_slots[i];_recipeIndices[i]=-1;if(slot==null)continue;
+                var button=slot.InteractableElement;if(button==null)continue;
+                var tint=button.GetComponent<CraftRecipeTint>();
+                if(tint==null)tint=button.gameObject.AddComponent<CraftRecipeTint>();
+                tint.Initialize(slot);_tints[i]=tint;
+                slot.ResetBackgroundColor();
+                int recipeIndex=Traverse.Create(slot).Field("m_IndexOfRepresentation").GetValue<int>();
+                if(slot.LinkedItemDataID<0||slot.m_ContentObject==null||slot.m_ContentObject.sprite==null
+                    ||recipeIndex<0||recipeIndex>=recipes.Count||recipes[recipeIndex]==null
+                    ||recipes[recipeIndex].m_Product==null||recipes[recipeIndex].m_Product.m_ItemDataID!=slot.LinkedItemDataID)
+                {tint.SetEligible(false,menu.CachedEventSystem);continue;}
+                var recipe=recipes[recipeIndex];
+                _recipeIndices[i]=recipeIndex;
+            }
+            _dirty=true;RefreshAvailability();
+        }
+        private static Item Linked(InventoryItem slot){return slot!=null?slot.GetLinkedItem():null;}
+        private void LateUpdate()
+        {
+            if(_menu==null||_slots==null)return;
+            BindPlayer();if(_player==null||_player.m_CharacterStats==null)return;
+            Item first=Linked(_menu.m_RecipeItemSlot1),second=Linked(_menu.m_RecipeItemSlot2),third=Linked(_menu.m_RecipeItemSlot3);
+            float intellect=_player.m_CharacterStats.Intellect;
+            if(first!=_first||second!=_second||third!=_third||intellect!=_intellect||_opaque!=Plugin.CraftOpaque.Value)_dirty=true;
+            _first=first;_second=second;_third=third;_intellect=intellect;
+            if(_dirty)RefreshAvailability();
+        }
+        private void RefreshAvailability()
+        {
+            _dirty=false;
+            var manager=CraftManager.GetInstance();if(manager==null||_tints==null)return;
+            _opaque=Plugin.CraftOpaque.Value;
+            var recipes=manager.GetCurrentRecipes();
+            for(int i=0;i<_tints.Length;i++)
+            {
+                var tint=_tints[i];if(tint==null)continue;
+                int index=_recipeIndices[i];bool ready=false;
+                if(_player!=null&&_player.m_CharacterStats!=null&&_container!=null&&index>=0&&index<recipes.Count)
+                {
+                    var recipe=recipes[index];
+                    bool hidden=recipe.m_bHidden&&!recipe.m_bDiscovered;
+                    // 关闭时按原生背包材料判断恢复淡化，不重建按钮或中断制作选择。
+                    bool nativeReady=manager.HasItemsForRecipe(index,_container,ref _nativeItemIndices,true);
+                    Color color=hidden?Color.black:Color.white;
+                    color.a=_opaque||(!hidden&&nativeReady)?1f:0.25f;
+                    _slots[i].m_ContentObject.color=color;
+                    if(recipe!=null&&(!recipe.m_bHidden||recipe.m_bDiscovered)
+                        &&_player.m_CharacterStats.Intellect>=manager.GetIntellectRequiredForRecipe(index))
+                        ready=Traverse.Create(_menu).Method("CheckHasItemsForRecipe",index).GetValue<bool>();
+                }
+                tint.SetEligible(_opaque&&ready,_menu.CachedEventSystem);
+            }
+        }
+        private void OnDisable(){Unbind();_dirty=true;}
+        private void OnDestroy(){Unbind();}
+    }
+    internal static class CraftRecipeAppearancePatches
+    {
+        [HarmonyPostfix,HarmonyPatch(typeof(CraftingMenu),"PopulateRecipeSlots")]
+        private static void Populated(CraftingMenu __instance)
+        {
+            try
+            {
+                var view=__instance.GetComponent<CraftRecipeAppearance>();
+                if(view==null)view=__instance.gameObject.AddComponent<CraftRecipeAppearance>();
+                view.Populate(__instance);
+            }
+            catch(Exception e){Plugin.Log.LogError("[craft appearance] "+e);}
+        }
+    }
+}
