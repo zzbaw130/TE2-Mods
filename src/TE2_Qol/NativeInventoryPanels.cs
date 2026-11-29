@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 namespace TE2_Qol
@@ -12,6 +13,14 @@ namespace TE2_Qol
         internal RectTransform DrawerHeader, DrawerList, HiddenList, Splitter;
         internal float HorizontalInset, CaptionHeight, CaptionTopInset, NativeGap, NativeCell;
         internal float SkinBorderPixels, SkinHeaderPixels;
+        private static readonly Vector3[] BoundsCorners=new Vector3[4];
+        private static readonly System.Reflection.FieldInfo StarArray=HarmonyLib.AccessTools.Field(typeof(AlertnessStarHUD),"m_StarArray");
+        private readonly List<RectTransform> _stars=new List<RectTransform>();
+        private readonly List<GameObject> _starOwners=new List<GameObject>();
+        private Player _hudPlayer;
+        private Transform _hudScope,_menuScope;
+        private bool _needsHudBinding;
+        private float _nextHudBinding;
         internal static NativeInventoryPanels Find(Transform scope)
         {
             RectTransform menu = null, main = null;
@@ -41,27 +50,53 @@ namespace TE2_Qol
             result.SkinHeaderPixels = (frame.yMax - title.yMin) / scale - trim;
             return result;
         }
+        internal void BindHud(Player player,bool force=false)
+        {
+            Transform hudScope=null;
+            HUDMenuFlow.PlayerHUDData data;
+            if(player!=null&&HUDMenuFlow.Instance!=null&&HUDMenuFlow.Instance.GetCorrectHUDData(player.m_PlayerCameraManagerBindingID,out data)
+                &&data!=null&&data.m_ParentObject!=null)hudScope=data.m_ParentObject.transform;
+            var canvas=SafeZone.GetComponentInParent<Canvas>();
+            Transform menuScope=canvas!=null?canvas.transform:SafeZone;
+            if(!force&&_hudPlayer==player&&_hudScope==hudScope&&_menuScope==menuScope&&_stars.Count>0)return;
+            _hudPlayer=player;_hudScope=hudScope;_menuScope=menuScope;
+            _stars.Clear();_starOwners.Clear();ReadStars(hudScope);if(menuScope!=hudScope)ReadStars(menuScope);
+            _needsHudBinding=false;_nextHudBinding=Time.unscaledTime+1f;
+        }
+        private void ReadStars(Transform scope)
+        {
+            if(scope==null)return;
+            foreach(var hud in scope.GetComponentsInChildren<AlertnessStarHUD>(true))
+            {
+                var stars=StarArray.GetValue(hud) as T17Image[];if(stars==null)continue;
+                foreach(var star in stars)
+                {
+                    if(star==null)continue;
+                    var rect=star.rectTransform;if(!_stars.Contains(rect)){_stars.Add(rect);_starOwners.Add(hud.gameObject);}
+                }
+            }
+        }
         internal Rect BackpackArea(RectTransform root)
         {
+            // 只在 HUD 尚未准备好或被替换时重绑；正常每帧只读取已缓存控件的几何信息。
+            if((_stars.Count==0||_needsHudBinding)&&Time.unscaledTime>=_nextHudBinding)BindHud(_hudPlayer,true);
             Rect left = BoundsIn(root, Background.transform as RectTransform), safe = BoundsIn(root, SafeZone);
             float inset = HorizontalInset * left.width / (Background.transform as RectTransform).rect.width;
             float space = inset - NativeGap;
             float top = safe.yMax;
             bool found = false;
-            foreach (var hud in Object.FindObjectsOfType<AlertnessStarHUD>())
+            for(int i=0;i<_stars.Count;i++)
             {
-                var stars = HarmonyLib.Traverse.Create(hud).Field("m_StarArray").GetValue<T17Image[]>();
-                if (stars == null) continue;
-                foreach (var star in stars)
-                {
-                    if (star == null) continue;
-                    Rect bounds = BoundsIn(root, star.transform as RectTransform);
-                    if (bounds.height <= 0 || !safe.Contains(bounds.center)) continue;
-                    top = Mathf.Min(top, bounds.yMin); found = true;
-                }
+                var star=_stars[i];if(star==null){_needsHudBinding=true;continue;}
+                var owner=_starOwners[i];if(owner==null){_needsHudBinding=true;continue;}
+                if(!owner.activeInHierarchy)continue;
+                Rect bounds=BoundsIn(root,star);
+                if(bounds.height<=0||!safe.Contains(bounds.center))continue;
+                top=Mathf.Min(top,bounds.yMin);found=true;
             }
             if (!found) top = left.center.y;
-            return Rect.MinMaxRect(left.xMax + space, safe.yMin + space, safe.xMax - space, top - space);
+            Rect area=Rect.MinMaxRect(left.xMax + space, safe.yMin + space, safe.xMax - space, top - space);
+            return BackpackLayout.AlignTwoRows(area,left.yMin,Plugin.BackpackCapacity());
         }
         internal GameObject CloneBackground(Transform parent)
         {
@@ -81,8 +116,8 @@ namespace TE2_Qol
         }
         internal static Rect BoundsIn(RectTransform root, RectTransform target)
         {
-            var c = new Vector3[4]; target.GetWorldCorners(c);
-            Vector3 min = root.InverseTransformPoint(c[0]), max = root.InverseTransformPoint(c[2]);
+            target.GetWorldCorners(BoundsCorners);
+            Vector3 min = root.InverseTransformPoint(BoundsCorners[0]), max = root.InverseTransformPoint(BoundsCorners[2]);
             return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
         }
         internal static void Place(RectTransform target, RectTransform space, Rect area)

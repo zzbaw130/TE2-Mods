@@ -21,8 +21,10 @@ namespace TE2_Qol
             internal Rect Area;
             internal int LastCapacity;
             internal int TitleFont;
+            internal string PlayerName;
         }
         private static readonly Dictionary<PlayerInventoryMenu,Panel> Panels=new Dictionary<PlayerInventoryMenu,Panel>();
+        private static readonly Dictionary<PlayerInventoryMenu,float> RetryAfter=new Dictionary<PlayerInventoryMenu,float>();
         internal static bool UseNative(PlayerInventoryMenu menu,ItemContainer c)
         {
             return Plugin.BackpackCapacity()==CapacityPolicy.Columns;
@@ -69,22 +71,23 @@ namespace TE2_Qol
                 Panels[menu]=panel;
             }
             panel.Player=player!=null?player:menu.CurrentGamePlayer;
+            panel.Shell.BindHud(panel.Player);RetryAfter.Remove(menu);
             panel.Hand=hand;panel.Items=all.GetRange(0,Mathf.Min(count,all.Count)).ToArray();
             for(int i=0;i<all.Count;i++)
             {
-                var item=all[i];item.transform.SetParent(panel.Content,false);item.gameObject.SetActive(i<count);
+                var item=all[i];if(item.transform.parent!=panel.Content)item.transform.SetParent(panel.Content,false);item.gameObject.SetActive(i<count);
                 if(i>=count)continue;
                 var canvas=item.GetComponent<CanvasGroup>();if(canvas!=null){canvas.alpha=1f;canvas.blocksRaycasts=true;}
                 Fill(item,container.GetItem(i));Bind(panel,item,i+1,i);
             }
-            hand.transform.SetParent(panel.HandHost,false);hand.gameObject.SetActive(true);
+            if(hand.transform.parent!=panel.HandHost)hand.transform.SetParent(panel.HandHost,false);hand.gameObject.SetActive(true);
             Fill(hand,panel.Player!=null?panel.Player.GetEquippedItem():null);Bind(panel,hand,0,-1);
             if(panel.Player!=null)
             {
                 panel.Player.OnEquipedItemChanged=(Character.CharacterEvent)Delegate.Remove(panel.Player.OnEquipedItemChanged,new Character.CharacterEvent(menu.RefreshAllSlotsWithCurrentContainer));
                 panel.Player.OnEquipedItemChanged=(Character.CharacterEvent)Delegate.Combine(panel.Player.OnEquipedItemChanged,new Character.CharacterEvent(menu.RefreshAllSlotsWithCurrentContainer));
             }
-            Reflow(panel,true);UiFactory.WireNavigation(panel.Items,SlotsPerPage);
+            Reflow(panel,false);UiFactory.WireNavigation(panel.Items,SlotsPerPage);
             if(hand.InteractableElement!=null)
             {
                 var nav=hand.InteractableElement.navigation;nav.mode=Navigation.Mode.Explicit;
@@ -111,31 +114,35 @@ namespace TE2_Qol
         private static void Reflow(Panel p,bool force)
         {
             var root=p.Menu.transform as RectTransform;Rect area=p.Shell.BackpackArea(root);
-            if(!force && NativeInventoryPanels.Same(area,p.Area) && p.LastCapacity==p.Items.Length)return;
+            string name=p.Player!=null && p.Player.m_CharacterCustomisation!=null?p.Player.m_CharacterCustomisation.m_DisplayName:"玩家";
+            if(!force && NativeInventoryPanels.Same(area,p.Area) && p.LastCapacity==p.Items.Length&&p.PlayerName==name)return;
             var l=BackpackLayout.Calculate(area,p.Shell.HorizontalInset,p.Shell.CaptionTopInset,p.Shell.CaptionHeight,
                 p.Items.Length,p.Shell.NativeCell,p.Shell.NativeGap);
-            CapacityPolicy.BackpackMaximum=Mathf.Max(CapacityPolicy.Columns,Mathf.Min(18,l.AvailableRows*SlotsPerPage));
             NativeInventoryPanels.Place(p.Frame,root,l.Frame);NativeInventoryPanels.Place(p.Background,root,l.Frame);
             NativeInventoryPanels.Place(p.Title.transform as RectTransform,root,l.Title);NativeInventoryPanels.Place(p.Content,root,l.Viewport);
             NativeInventoryPanels.Place(p.HandHost,root,l.Hand);
             var hand=p.Hand.transform as RectTransform;hand.anchorMin=Vector2.zero;hand.anchorMax=Vector2.one;
             hand.offsetMin=Vector2.zero;hand.offsetMax=Vector2.zero;
-            string name=p.Player!=null && p.Player.m_CharacterCustomisation!=null?p.Player.m_CharacterCustomisation.m_DisplayName:"玩家";
             p.Title.SetNonLocalizedText(name+"的背包");
             NativeTypography.Fit(p.Title,p.TitleFont,false);
             p.Grid.cellSize=new Vector2(l.Cell,l.Cell);p.Grid.spacing=new Vector2(p.Shell.NativeGap,p.Shell.NativeGap);
             p.Grid.ForceRefresh();LayoutRebuilder.ForceRebuildLayoutImmediate(p.Content);
-            p.Area=area;p.LastCapacity=p.Items.Length;
+            p.Area=area;p.LastCapacity=p.Items.Length;p.PlayerName=name;
             Plugin.Log.LogInfo("[inventory] fixed grid rows="+l.Rows+" capacity="+p.Items.Length+" cell="+l.Cell+" frame="+area);
         }
         internal static void Tick(PlayerInventoryMenu menu)
         {
             if(!menu.gameObject.activeInHierarchy)return;
             Panel p;if(Panels.TryGetValue(menu,out p))Reflow(p,false);
-            else if(Plugin.BackpackCapacity()>6)menu.RefreshAllSlotsWithCurrentContainer();
+            else if(Plugin.BackpackCapacity()>6)
+            {
+                float next;RetryAfter.TryGetValue(menu,out next);
+                if(Time.unscaledTime>=next){RetryAfter[menu]=Time.unscaledTime+1f;menu.RefreshAllSlotsWithCurrentContainer();}
+            }
         }
         internal static void ResetAll(PlayerInventoryMenu menu)
         {
+            RetryAfter.Remove(menu);
             Panel p;if(!Panels.TryGetValue(menu,out p))return;
             foreach(var slot in menu.GetComponentsInChildren<InventoryItem>(true))slot.transform.SetParent(menu.transform,false);
             if(p.Frame!=null)UnityEngine.Object.DestroyImmediate(p.Frame.gameObject);

@@ -3,10 +3,20 @@ using System.Collections.Generic;
 using BepInEx.Configuration;
 using UnityEngine;
 using UnityEngine.Events;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace TE2_Qol
 {
+    public sealed class SettingHintTarget : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
+    {
+        internal QoLMenuPage Page;
+        internal ModSetting Setting;
+        public void OnPointerEnter(PointerEventData eventData) { if(Page!=null)Page.HoverSetting(Setting,true); }
+        public void OnPointerExit(PointerEventData eventData) { if(Page!=null)Page.HoverSetting(Setting,false); }
+        private void OnDisable() { if(Page!=null)Page.HoverSetting(Setting,false); }
+    }
+
     public class QoLMenuPage : BaseMenuBehaviour
     {
         private GameObject _rowTemplate;
@@ -15,9 +25,13 @@ namespace TE2_Qol
         private RectTransform _content, _viewport;
         private ScrollRect _scroll;
         private float _rowHeight;
+        private int _statusFont;
         private Font _font;
         private Color _textColor;
         private bool _confirmingShrink;
+        private bool _confirmingLeave;
+        private string _statusMessage;
+        private ModSetting _hovered;
         private readonly List<EditorRow> _rows = new List<EditorRow>();
         internal string Heading { get; private set; }
 
@@ -50,8 +64,11 @@ namespace TE2_Qol
             // 原版 SettingsFrontendMenu 会把返回请求分派给当前页的 UICancel。
             // 当前页必须注册自己的返回处理器，同时避免父级重复处理同一次 Esc。
             var cancel = go.AddComponent<NavigateOnUICancel>();
+            var pageForCancel = page;
             cancel.m_DoThisOnUICancel = new UnityEvent();
-            cancel.m_DoThisOnUICancel.AddListener(delegate { ReturnToPreviousMenu(source); });
+            cancel.m_DoThisOnUICancel.AddListener(delegate {
+                pageForCancel.ConfirmChangeFocus(delegate(bool allowed) { if (allowed) ReturnToPreviousMenu(source); });
+            });
             page.m_bShouldBlockParentCancelHandler = true;
             page.Heading = "TE2_QoL";
             page.Configure(sourceSlider, apply, defaults);
@@ -113,7 +130,8 @@ namespace TE2_Qol
 
             var view = UiFactory.Node("TE2_ConfigViewport", transform);
             _viewport = view.transform as RectTransform;
-            float bottom = applyBounds.yMax + 48f;
+            float statusGap = Mathf.Max(0f, rowBounds.height - applyBounds.height);
+            float bottom = applyBounds.yMax + _rowHeight + statusGap * 2f;
             Place(_viewport, new Rect(rowBounds.xMin, bottom, rowBounds.width, Mathf.Max(_rowHeight, rowBounds.yMax - bottom)));
             UiFactory.Image(view, null, Color.clear, true);
             view.AddComponent<RectMask2D>();
@@ -126,8 +144,11 @@ namespace TE2_Qol
             _scroll.horizontal = false; _scroll.vertical = true; _scroll.inertia = false;
             _scroll.movementType = ScrollRect.MovementType.Clamped; _scroll.scrollSensitivity = _rowHeight + 8f;
             var statusGo = UiFactory.Node("TE2_ConfigStatus", transform);
-            Place(statusGo.transform as RectTransform, new Rect(rowBounds.xMin, applyBounds.yMax + 8f, rowBounds.width, 32f));
-            _status = UiFactory.Text(statusGo, _font, string.Empty, 22, _textColor, TextAnchor.MiddleLeft);
+            Place(statusGo.transform as RectTransform, new Rect(rowBounds.xMin, applyBounds.yMax + statusGap, rowBounds.width, _rowHeight));
+            _status = UiFactory.Text(statusGo, _font, string.Empty, label.fontSize, _textColor, TextAnchor.MiddleLeft);
+            _statusFont=label.fontSize;
+            _status.horizontalOverflow = HorizontalWrapMode.Wrap;
+            _status.raycastTarget = false;
         }
 
         private static void Place(RectTransform rect, Rect area)
@@ -141,10 +162,11 @@ namespace TE2_Qol
         {
             if (!base.Show(gamer, parent, invoker, hideInvoker)) return false;
             _confirmingShrink=false;
+            _confirmingLeave=false; _hovered=null;
             try
             {
                 BuildRows();
-                _status.text = "修改后点击“应用”立即生效。";
+                SetStatus("修改后点击“应用”立即生效。");
                 var buttons = GetComponentsInChildren<T17Button>(true);
                 for (int i = 0; i < buttons.Length; i++) buttons[i].SetGamerForEventSystem(gamer, CachedEventSystem);
                 var sliders = GetComponentsInChildren<T17Slider>(true);
@@ -153,7 +175,7 @@ namespace TE2_Qol
             catch (Exception e)
             {
                 Plugin.Log.LogError("[modmenu] build failed: " + e);
-                if (_status != null) _status.text = "配置页面创建失败，请查看日志。";
+                if (_status != null) SetStatus("配置页面创建失败，请查看日志。");
             }
             return true;
         }
@@ -165,8 +187,59 @@ namespace TE2_Qol
             return hidden;
         }
 
+        private bool HasPendingChanges()
+        {
+            for (int i=0;i<_rows.Count;i++) if (_rows[i].Setting.IsDirty) return true;
+            return false;
+        }
+
+        public override void ConfirmChangeFocus(ConfirmFocusCallback confirmCallback)
+        {
+            if (_confirmingLeave || _confirmingShrink) { confirmCallback(false); return; }
+            if (!HasPendingChanges()) { confirmCallback(true); return; }
+            var dialog=T17DialogBoxManager.GetDialog(CurrentGamePlayer!=null,CurrentGamePlayer,true);
+            if (dialog==null) { SetStatus("未能打开确认窗口，请稍后重试。"); confirmCallback(false); return; }
+            dialog.Initialize(true,true,false,"未应用的修改","你有未应用的修改，是否应用？",
+                "Text.Dialog.Prompt.Yes","Text.Dialog.Prompt.No",string.Empty,T17DialogBox.Symbols.Warning,false,false);
+            var reference=_rowTemplate.transform.Find("SettingTitle").GetComponent<T17Text>();
+            ShrinkDialogText.Configure(dialog,reference.fontSize);
+            dialog.OnUpdate=delegate(T17DialogBox box) { ShrinkDialogText.Refresh(box); };
+            _confirmingLeave=true;
+            dialog.OnConfirm=delegate(T17DialogBox box) {
+                _confirmingLeave=false;
+                Apply(delegate(bool applied) { confirmCallback(applied); });
+            };
+            dialog.OnDecline=delegate(T17DialogBox box) {
+                _confirmingLeave=false;
+                for (int i=0;i<_rows.Count;i++) { _rows[i].Setting.Reload(); _rows[i].Refresh(); }
+                confirmCallback(true);
+            };
+            dialog.OnCancel=delegate(T17DialogBox box) { _confirmingLeave=false; confirmCallback(false); };
+            dialog.Show();
+        }
+
+        private void SetStatus(string message)
+        {
+            _statusMessage=message;
+            RefreshStatus();
+        }
+        internal void HoverSetting(ModSetting setting, bool entered)
+        {
+            if (entered) _hovered=setting;
+            else if (_hovered==setting) _hovered=null;
+            RefreshStatus();
+        }
+        private void RefreshStatus()
+        {
+            if (_status==null)return;
+            _status.text=_hovered!=null && !string.IsNullOrEmpty(_hovered.Hint) ? _hovered.Hint : _statusMessage;
+            NativeTypography.Fit(_status,_statusFont,true);
+        }
+        private void Edited() { SetStatus(HasPendingChanges()?"有未应用的修改。":"修改后点击“应用”立即生效。"); }
+
         private void BuildRows()
         {
+            _hovered=null;
             _rows.Clear();
             while (_content.childCount > 0) UnityEngine.Object.DestroyImmediate(_content.GetChild(0).gameObject);
             var groups = ModSettingsCatalog.Read();
@@ -241,12 +314,16 @@ namespace TE2_Qol
         private void Defaults()
         {
             for (int i = 0; i < _rows.Count; i++) { _rows[i].Setting.Defaults(); _rows[i].Refresh(); }
-            _status.text = "默认值已填入，点击“应用”生效。";
+            SetStatus("默认值已填入，点击“应用”生效。");
         }
 
         private void Apply()
         {
-            if(_confirmingShrink)return;
+            Apply(null);
+        }
+        private void Apply(Action<bool> finished)
+        {
+            if(_confirmingShrink) { if(finished!=null)finished(false); return; }
             try
             {
                 var values = new Dictionary<ModSetting, object>();
@@ -261,22 +338,24 @@ namespace TE2_Qol
                 }
                 if(CapacityPolicy.RequiresShrinkConfirmation(Plugin.BackpackCapacity(),Plugin.DrawerCapacity(),Plugin.HiddenCapacity(),backpack,drawer,hidden))
                 {
-                    ConfirmShrink(values,backpack,drawer,hidden);
+                    ConfirmShrink(values,backpack,drawer,hidden,finished);
                     return;
                 }
-                Commit(values,backpack,drawer,hidden);
+                bool applied=Commit(values,backpack,drawer,hidden);
+                if(finished!=null)finished(applied);
             }
             catch (Exception e)
             {
-                _status.text = "未能应用配置：" + e.Message;
+                SetStatus("未能应用配置：" + e.Message);
                 Plugin.Log.LogError("[modmenu] apply failed: " + e);
+                if(finished!=null)finished(false);
             }
         }
 
-        private void ConfirmShrink(Dictionary<ModSetting,object> values,int backpack,int drawer,int hidden)
+        private void ConfirmShrink(Dictionary<ModSetting,object> values,int backpack,int drawer,int hidden,Action<bool> finished)
         {
             var dialog=T17DialogBoxManager.GetDialog(CurrentGamePlayer!=null,CurrentGamePlayer,true);
-            if(dialog==null){_status.text="未能打开确认窗口，请稍后重试。";return;}
+            if(dialog==null){SetStatus("未能打开确认窗口，请稍后重试。");if(finished!=null)finished(false);return;}
             string changes=string.Empty;
             if(backpack<Plugin.BackpackCapacity())changes+="背包 "+Plugin.BackpackCapacity()+"→"+backpack+"  ";
             if(drawer<Plugin.DrawerCapacity())changes+="工作台 "+Plugin.DrawerCapacity()+"→"+drawer+"  ";
@@ -287,18 +366,18 @@ namespace TE2_Qol
             ShrinkDialogText.Configure(dialog,reference.fontSize);
             dialog.OnUpdate=delegate(T17DialogBox box){ShrinkDialogText.Refresh(box);};
             _confirmingShrink=true;
-            dialog.OnConfirm=delegate(T17DialogBox box){_confirmingShrink=false;Commit(values,backpack,drawer,hidden);};
-            dialog.OnDecline=delegate(T17DialogBox box){_confirmingShrink=false;_status.text="已取消缩容，配置未修改。";};
-            dialog.OnCancel=delegate(T17DialogBox box){_confirmingShrink=false;_status.text="已取消缩容，配置未修改。";};
+            dialog.OnConfirm=delegate(T17DialogBox box){_confirmingShrink=false;bool applied=Commit(values,backpack,drawer,hidden);if(finished!=null)finished(applied);};
+            dialog.OnDecline=delegate(T17DialogBox box){_confirmingShrink=false;SetStatus("已取消缩容，配置未修改。");if(finished!=null)finished(false);};
+            dialog.OnCancel=delegate(T17DialogBox box){_confirmingShrink=false;SetStatus("已取消缩容，配置未修改。");if(finished!=null)finished(false);};
             dialog.Show();
         }
 
-        private void Commit(Dictionary<ModSetting,object> values,int backpack,int drawer,int hidden)
+        private bool Commit(Dictionary<ModSetting,object> values,int backpack,int drawer,int hidden)
         {
             try
             {
                 string message;
-                if(!LiveCapacity.TryApply(backpack,drawer,hidden,out message)){_status.text=message;return;}
+                if(!LiveCapacity.TryApply(backpack,drawer,hidden,out message)){SetStatus(message);return false;}
                 var files = new HashSet<ConfigFile>();
                 foreach (var pair in values)
                 {
@@ -307,12 +386,14 @@ namespace TE2_Qol
                 }
                 foreach (var file in files) file.Save();
                 for (int i = 0; i < _rows.Count; i++) { _rows[i].Setting.Reload(); _rows[i].Refresh(); }
-                _status.text = message;
+                SetStatus("已应用");
+                return true;
             }
             catch (Exception e)
             {
-                _status.text = "未能应用配置：" + e.Message;
+                SetStatus("未能应用配置：" + e.Message);
                 Plugin.Log.LogError("[modmenu] apply failed: " + e);
+                return false;
             }
         }
 
@@ -348,7 +429,7 @@ namespace TE2_Qol
                     if (_refreshing || !setting.Numeric) return;
                     double raw = setting.Min + value * (setting.Max - setting.Min);
                     setting.SetNumber(Math.Round((raw - setting.Min) / setting.Step) * setting.Step + setting.Min);
-                    Refresh(); page._status.text = "有未应用的修改。";
+                    Refresh(); page.Edited();
                 });
                 if (setting.TextEditor)
                 {
@@ -360,9 +441,17 @@ namespace TE2_Qol
                     _input.onValueChanged.AddListener(delegate(string value)
                     {
                         if (_refreshing) return;
-                        setting.Text = value; page._status.text = "有未应用的修改。";
+                        setting.Text = value; page.Edited();
                     });
                 }
+                // 独立的透明命中区覆盖标签与行内留白，右侧数值控件不在其中。
+                Rect rowBounds=_rect.rect;
+                float controlLeft=Mathf.Min(ModTab.BoundsIn(_rect,_minus.transform as RectTransform).xMin,
+                    ModTab.BoundsIn(_rect,_stats.transform as RectTransform).xMin);
+                var hintGo=UiFactory.Node("TE2_SettingHint",go.transform);
+                Place(hintGo.transform as RectTransform,Rect.MinMaxRect(rowBounds.xMin,rowBounds.yMin,controlLeft,rowBounds.yMax));
+                UiFactory.Image(hintGo,null,Color.clear,true);
+                var hint=hintGo.AddComponent<SettingHintTarget>();hint.Page=page;hint.Setting=setting;
                 Refresh();
             }
 
@@ -370,7 +459,7 @@ namespace TE2_Qol
             {
                 button.onClick = new Button.ButtonClickedEvent();
                 button.OnButtonSelectEvent = new UnityEvent();
-                button.onClick.AddListener(delegate { Setting.Move(direction); Refresh(); _page._status.text = "有未应用的修改。"; });
+                button.onClick.AddListener(delegate { Setting.Move(direction); Refresh(); _page.Edited(); });
                 button.OnButtonSelect += delegate(T17Button sender) { _page.Reveal(_rect); };
             }
 

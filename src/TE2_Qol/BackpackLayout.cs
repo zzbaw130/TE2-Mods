@@ -8,6 +8,12 @@ namespace TE2_Qol
         internal Rect Frame, Title, Viewport, Hand;
         internal float Cell;
         internal int Rows, AvailableRows;
+        internal static Rect AlignTwoRows(Rect available,float leftBottom,int capacity)
+        {
+            if(capacity==Columns*2 && leftBottom>available.yMin && leftBottom<available.yMax)
+                return Rect.MinMaxRect(available.xMin,leftBottom,available.xMax,available.yMax);
+            return available;
+        }
         internal static BackpackLayout Calculate(Rect frame, float inset, float captionInset, float captionHeight,
             int capacity, float nativeCell, float gap)
         {

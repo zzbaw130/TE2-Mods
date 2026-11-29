@@ -42,7 +42,8 @@ namespace TE2_Qol
         private ItemContainer _container;
         private Item _first,_second,_third;
         private float _intellect;
-        private bool _dirty,_opaque;
+        private bool _dirty,_highlight;
+        private float _opacity;
         private int[] _nativeItemIndices=new int[16];
         private void BindPlayer()
         {
@@ -94,7 +95,8 @@ namespace TE2_Qol
             BindPlayer();if(_player==null||_player.m_CharacterStats==null)return;
             Item first=Linked(_menu.m_RecipeItemSlot1),second=Linked(_menu.m_RecipeItemSlot2),third=Linked(_menu.m_RecipeItemSlot3);
             float intellect=_player.m_CharacterStats.Intellect;
-            if(first!=_first||second!=_second||third!=_third||intellect!=_intellect||_opaque!=Plugin.CraftOpaque.Value)_dirty=true;
+            if(first!=_first||second!=_second||third!=_third||intellect!=_intellect
+                ||_opacity!=CraftOpacityPolicy.Clamp(Plugin.CraftOpacity.Value)||_highlight!=Plugin.CraftHighlight.Value)_dirty=true;
             _first=first;_second=second;_third=third;_intellect=intellect;
             if(_dirty)RefreshAvailability();
         }
@@ -102,7 +104,9 @@ namespace TE2_Qol
         {
             _dirty=false;
             var manager=CraftManager.GetInstance();if(manager==null||_tints==null)return;
-            _opaque=Plugin.CraftOpaque.Value;
+            _opacity=CraftOpacityPolicy.Clamp(Plugin.CraftOpacity.Value);
+            _highlight=Plugin.CraftHighlight.Value;
+            bool showHighlight=CraftOpacityPolicy.HighlightEnabled(_opacity,_highlight);
             var recipes=manager.GetCurrentRecipes();
             for(int i=0;i<_tints.Length;i++)
             {
@@ -112,16 +116,16 @@ namespace TE2_Qol
                 {
                     var recipe=recipes[index];
                     bool hidden=recipe.m_bHidden&&!recipe.m_bDiscovered;
-                    // 关闭时按原生背包材料判断恢复淡化，不重建按钮或中断制作选择。
+                    // 保留原生未淡化项目的 alpha=1，仅调整原本淡化的图标。
                     bool nativeReady=manager.HasItemsForRecipe(index,_container,ref _nativeItemIndices,true);
                     Color color=hidden?Color.black:Color.white;
-                    color.a=_opaque||(!hidden&&nativeReady)?1f:0.25f;
+                    color.a=CraftOpacityPolicy.Alpha(_opacity,hidden,nativeReady);
                     _slots[i].m_ContentObject.color=color;
-                    if(recipe!=null&&(!recipe.m_bHidden||recipe.m_bDiscovered)
+                    if(showHighlight&&recipe!=null&&(!recipe.m_bHidden||recipe.m_bDiscovered)
                         &&_player.m_CharacterStats.Intellect>=manager.GetIntellectRequiredForRecipe(index))
                         ready=Traverse.Create(_menu).Method("CheckHasItemsForRecipe",index).GetValue<bool>();
                 }
-                tint.SetEligible(_opaque&&ready,_menu.CachedEventSystem);
+                tint.SetEligible(CraftOpacityPolicy.Highlight(_opacity,_highlight,ready),_menu.CachedEventSystem);
             }
         }
         private void OnDisable(){Unbind();_dirty=true;}

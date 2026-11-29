@@ -18,8 +18,8 @@ namespace TE2_Qol
             try
             {
                 backpack=CapacityPolicy.Normalize(backpack,6,CapacityPolicy.BackpackMaximum);
-                drawer=CapacityPolicy.Normalize(drawer,12,CapacityPolicy.DeskMaximum);
-                hidden=CapacityPolicy.Normalize(hidden,6,CapacityPolicy.DeskMaximum);
+                drawer=CapacityPolicy.Normalize(drawer,0,CapacityPolicy.DeskMaximum);
+                hidden=CapacityPolicy.Normalize(hidden,0,CapacityPolicy.DeskMaximum);
                 var packs=new List<ItemContainer>();
                 foreach(var c in SceneObjects<ItemContainer>())
                 {
@@ -53,7 +53,7 @@ namespace TE2_Qol
                     Plugin.Cfg.Save();
                 }
                 finally{Plugin.Cfg.SaveOnConfigSet=save;}
-                message="已应用：背包 "+backpack+" 格，工作台 "+drawer+" 格，隐藏隔间 "+hidden+" 格。";return true;
+                message="已应用";return true;
             }
             catch(Exception e){Plugin.Log.LogError("[live] "+e);message="应用失败，请查看日志。";return false;}
             finally{Applying=false;}

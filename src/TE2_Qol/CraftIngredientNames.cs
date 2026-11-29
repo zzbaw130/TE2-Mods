@@ -22,6 +22,11 @@ namespace TE2_Qol
         private int _fontSize;
         private bool _ready;
         private CraftManager.Recipe _recipe;
+        private CraftingMenu _menu;
+        private bool _closePending;
+        private float _closeAt;
+        internal Gamer TrackingGamer {get{return _menu!=null?_menu.CurrentGamer:null;}}
+        internal void BindMenu(CraftingMenu menu){_menu=menu;}
         private readonly List<NativeChild> _children=new List<NativeChild>();
         internal bool Initialize(CraftingTooltip tooltip)
         {
@@ -55,7 +60,8 @@ namespace TE2_Qol
                 var go=UiFactory.Node("TE2_CraftingTooltipSurface",_root);go.transform.SetAsFirstSibling();
                 var rect=go.transform as RectTransform;rect.anchorMin=Vector2.zero;rect.anchorMax=Vector2.one;
                 rect.offsetMin=Vector2.zero;rect.offsetMax=Vector2.zero;
-                go.AddComponent<CraftTooltipSurface>().Configure(background,insets,_frame.width);background.enabled=false;
+                var surface=go.AddComponent<CraftTooltipSurface>();surface.Configure(background,insets,_frame.width);
+                surface.raycastTarget=true;background.enabled=false;
             }
             for(int i=0;i<_labels.Length;i++)
             {
@@ -117,7 +123,7 @@ namespace TE2_Qol
         }
         internal void Clear()
         {
-            _recipe=null;if(!_ready||_root==null)return;
+            _recipe=null;_closePending=false;if(!_ready||_root==null)return;
             ResizeKeepingTop(_frame.height);
             foreach(var child in _children)if(child.State.Target!=null)child.State.CopyLayoutTo(child.State.Target);
             foreach(var text in _labels)if(text!=null){text.text=string.Empty;text.gameObject.SetActive(false);}
@@ -128,10 +134,45 @@ namespace TE2_Qol
             var canvas=_root.GetComponentInParent<Canvas>();if(canvas==null)return;
             var safe=canvas.rootCanvas.transform as RectTransform;if(safe==null)return;
             Vector2 offset=CraftTooltipLayout.ClampOffset(NativeInventoryPanels.BoundsIn(safe,_root),safe.rect);
-            _root.position+=safe.TransformVector(new Vector3(offset.x,offset.y,0f));
+            if(offset.sqrMagnitude>0f)_root.position+=safe.TransformVector(new Vector3(offset.x,offset.y,0f));
         }
         private void LanguageChanged(){if(_ready&&gameObject.activeInHierarchy&&_recipe!=null)SetRecipe(_recipe);}
-        private void LateUpdate(){if(_ready)ClampToCanvas();}
+        internal bool ContainsPointer(Vector2 pointer)
+        {return _ready&&_root!=null&&gameObject.activeInHierarchy&&RectTransformUtility.RectangleContainsScreenPoint(_root,pointer,ItemTrackingInput.CameraFor(_root));}
+        internal ItemData TrackingItemAt(Vector2 pointer)
+        {
+            if(_recipe==null||_recipe.m_Ingredients==null||(_recipe.m_bHidden&&!_recipe.m_bDiscovered))return null;
+            var camera=ItemTrackingInput.CameraFor(_root);
+            for(int i=0;i<_slots.Length&&i<_recipe.m_Ingredients.Length;i++)
+            {
+                if(_recipe.m_Ingredients[i]==null)continue;
+                if(RectTransformUtility.RectangleContainsScreenPoint(_slots[i].transform as RectTransform,pointer,camera)
+                    ||RectTransformUtility.RectangleContainsScreenPoint(_labels[i].rectTransform,pointer,camera))return _recipe.m_Ingredients[i];
+            }
+            return null;
+        }
+        internal bool DeferClose(int representationIndex)
+        {
+            var gamer=TrackingGamer;
+            if(representationIndex<0||_recipe==null||gamer==null||gamer.m_RewiredPlayer==null||gamer.m_RewiredPlayer.controllers==null
+                ||gamer.m_RewiredPlayer.controllers.Mouse==null||!gameObject.activeInHierarchy)return false;
+            _closePending=true;_closeAt=Time.unscaledTime+0.2f;
+            // 离开配方格仍立即取消长按制作，只为鼠标移入材料提示保留短暂窗口。
+            var menu=Traverse.Create(_menu);
+            if(menu.Field("m_CurrentClickedRecipeID").GetValue<int>()==representationIndex)
+            {menu.Field("m_CurrentClickedRecipeID").SetValue(-1);menu.Field("m_HoldToCraftTime").SetValue(0f);}
+            return true;
+        }
+        private void LateUpdate()
+        {
+            if(!_ready)return;ClampToCanvas();
+            if(!_closePending||Time.unscaledTime<_closeAt)return;
+            var gamer=TrackingGamer;
+            if(gamer!=null&&gamer.m_RewiredPlayer!=null&&gamer.m_RewiredPlayer.controllers!=null&&gamer.m_RewiredPlayer.controllers.Mouse!=null
+                &&ContainsPointer(gamer.m_RewiredPlayer.controllers.Mouse.screenPosition))return;
+            _closePending=false;
+            if(_menu!=null)Traverse.Create(_menu).Method("CloseToolTip",-1).GetValue();
+        }
         private void OnDisable(){Clear();}
         private void OnDestroy(){if(_ready)Localization.OnLanguageChanged-=(Localization.LocalizationEvent)LanguageChanged;}
     }
@@ -155,13 +196,21 @@ namespace TE2_Qol
                 var recipes=manager.GetCurrentRecipes();if(representationIndex<0||representationIndex>=recipes.Count)return;
                 var labels=tooltip.GetComponent<CraftIngredientNames>();
                 if(labels==null)labels=tooltip.gameObject.AddComponent<CraftIngredientNames>();
+                labels.BindMenu(__instance);
                 if(labels.Initialize(tooltip))labels.SetRecipe(recipes[representationIndex]);
             }
             catch(Exception e){Plugin.Log.LogError("[craft tooltip] ingredient labels failed: "+e);}
         }
-        [HarmonyPostfix,HarmonyPatch(typeof(CraftingMenu),"CloseToolTip")]
-        private static void Closed(CraftingMenu __instance)
+        [HarmonyPrefix,HarmonyPatch(typeof(CraftingMenu),"CloseToolTip")]
+        private static bool BeforeClosed(CraftingMenu __instance,int representationIndex,out bool __state)
         {
+            var tooltip=Tooltip(__instance);var labels=tooltip!=null?tooltip.GetComponent<CraftIngredientNames>():null;
+            __state=labels!=null&&labels.DeferClose(representationIndex);return !__state;
+        }
+        [HarmonyPostfix,HarmonyPatch(typeof(CraftingMenu),"CloseToolTip")]
+        private static void Closed(CraftingMenu __instance,bool __state)
+        {
+            if(__state)return;
             var tooltip=Tooltip(__instance);if(tooltip==null)return;
             var labels=tooltip.GetComponent<CraftIngredientNames>();if(labels!=null)labels.Clear();
         }

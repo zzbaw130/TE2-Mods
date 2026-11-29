@@ -18,6 +18,11 @@ namespace TE2_Qol
         internal double Min, Max, Step;
         internal object[] Choices;
         internal bool Numeric;
+        internal string Hint { get { return Entry.Description.Description; } }
+        internal bool IsDirty
+        {
+            get { return TextEditor ? Text != Entry.GetSerializedValue() : !object.Equals(Pending, Entry.BoxedValue); }
+        }
         internal bool TextEditor { get { return !Numeric && Choices == null; } }
 
         internal ModSetting(ConfigEntryBase entry, string label, int capacityKind = -1)
@@ -28,7 +33,7 @@ namespace TE2_Qol
                 || type == typeof(long) || type == typeof(short) || type == typeof(byte) || type == typeof(decimal);
             if (capacityKind >= 0)
             {
-                Min = capacityKind == 2 ? 12 : 6;
+                Min = capacityKind == 0 ? 6 : 0;
                 Max = capacityKind == 0 ? CapacityPolicy.BackpackMaximum : CapacityPolicy.DeskMaximum;
                 Step = CapacityPolicy.Columns;
             }
@@ -133,7 +138,10 @@ namespace TE2_Qol
             own.Settings.Add(new ModSetting(Plugin.BackpackSlots, "背包容量", 0));
             own.Settings.Add(new ModSetting(Plugin.DeskDrawerSlots, "工作台容量", 2));
             own.Settings.Add(new ModSetting(Plugin.DeskHiddenSlots, "隐藏隔间容量", 1));
-            own.Settings.Add(new ModSetting(Plugin.CraftOpaque, "制造项不透明"));
+            own.Settings.Add(new ModSetting(Plugin.DefaultDeskTab, "默认工作台tab"));
+            own.Settings.Add(new ModSetting(Plugin.MultiTabLeftClick, "多tab左键优化"));
+            own.Settings.Add(new ModSetting(Plugin.CraftOpacity, "制作项不透明度") { Step=CraftOpacityPolicy.Step });
+            own.Settings.Add(new ModSetting(Plugin.CraftHighlight, "可制作项绿色高亮"));
             own.Settings.Add(new ModSetting(Plugin.MapZoomStep, "地图滚轮缩放步长"));
             groups.Add(own);
             var plugins = new List<PluginInfo>(Chainloader.PluginInfos.Values);

@@ -6,30 +6,36 @@ using HarmonyLib;
 using UnityEngine;
 namespace TE2_Qol
 {
-    [BepInPlugin("com.trisoil.esc2tweaks","TE2_Qol","1.5.1")]
+    [BepInPlugin("com.trisoil.esc2tweaks","TE2_Qol","1.8.5")]
     public class Plugin:BaseUnityPlugin
     {
         internal static ManualLogSource Log;
         internal static ConfigFile Cfg;
         internal static ConfigEntry<int> BackpackSlots,DeskHiddenSlots,DeskDrawerSlots,CraftRows,CellMax;
-        internal static ConfigEntry<float> PanelSpace,MapZoomStep;
-        internal static ConfigEntry<bool> Verbose,EnableModTab,SkipIntro,CraftOpaque;
+        internal static ConfigEntry<float> PanelSpace,MapZoomStep,CraftOpacity;
+        internal static ConfigEntry<bool> Verbose,EnableModTab,SkipIntro,MultiTabLeftClick,CraftHighlight;
+        internal static ConfigEntry<DeskDefaultTab> DefaultDeskTab;
         internal static int BackpackCapacity(){return CapacityPolicy.Normalize(BackpackSlots.Value,6,CapacityPolicy.BackpackMaximum);}
-        internal static int HiddenCapacity(){return CapacityPolicy.Normalize(DeskHiddenSlots.Value,6,CapacityPolicy.DeskMaximum);}
-        internal static int DrawerCapacity(){return CapacityPolicy.Normalize(DeskDrawerSlots.Value,12,CapacityPolicy.DeskMaximum);}
+        internal static int HiddenCapacity(){return CapacityPolicy.Normalize(DeskHiddenSlots.Value,0,CapacityPolicy.DeskMaximum);}
+        internal static int DrawerCapacity(){return CapacityPolicy.Normalize(DeskDrawerSlots.Value,0,CapacityPolicy.DeskMaximum);}
         private void Awake()
         {
             Log=Logger;Cfg=Config;
-            BackpackSlots=Config.Bind("容量","背包格数",6,"每次增加 6，范围 6~18；6 保留原生背包界面，扩容后六列展示且不滚动。");
-            DeskDrawerSlots=Config.Bind("容量","工作台格数",12,"每次增加 6，最低 12；最高为原版格子自然填满工作台背景的行数×6，标准布局为 24。");
-            DeskHiddenSlots=Config.Bind("容量","工作台隐藏格数",6,"每次增加 6，范围 6~原生面板最大行数×6，标准布局为 24；12 工作台+6 隐藏保留原版布局。");
+            BackpackSlots=Config.Bind("容量","背包格数",6,"6保持原生背包界面，大于6则将背包移动至右侧独立区域展示");
+            DeskDrawerSlots=Config.Bind("容量","工作台格数",12,"0格区域不展示，两区域总计≤18原生界面展示，大于18分页展示");
+            DeskHiddenSlots=Config.Bind("容量","工作台隐藏格数",6,"0格区域不展示，两区域总计≤18原生界面展示，大于18分页展示");
+            DefaultDeskTab=Config.Bind("工作台","默认工作台tab",DeskDefaultTab.工作台,"有两个工作台页签时，打开工作台默认选中的页签。");
+            MultiTabLeftClick=Config.Bind("工作台","多tab左键优化",false,"仅双页时生效：左键把背包物品转移到当前页，当前页物品统一转回背包；右键行为保持原生。");
             CraftRows=Config.Bind("容量","制作页显示行数",5,"兼容旧配置；新版不再使用滚动行数。");
             PanelSpace=Config.Bind("调试","界面间距",16f,"兼容旧配置；新增布局从原生控件间距计算。");
             CellMax=Config.Bind("调试","格子最大边长",122,"兼容旧配置；新版采用原生格子尺寸。");
             Verbose=Config.Bind("调试","详细日志",true,"输出补丁日志。");
             EnableModTab=Config.Bind("调试","启用模组页签",true,"在帮助与选项中增加模组配置页，应用后实时生效。");
             SkipIntro=Config.Bind("启动","跳过开场动画",true,"跳过开场动画。");
-            CraftOpaque=Config.Bind("制作","制造项不透明",true,"制作项图标保持不透明，可制作项使用浅绿色背景；关闭后恢复原生淡化效果。应用后实时生效。");
+            CraftOpacity=Config.Bind("制作","制作项不透明度",CraftOpacityPolicy.Minimum,new ConfigDescription(
+                "调整制作页淡化图标的不透明度，0.25为原版效果。设为1时，可制作项绿色高亮强制开启",
+                new AcceptableValueRange<float>(CraftOpacityPolicy.Minimum,CraftOpacityPolicy.Maximum)));
+            CraftHighlight=Config.Bind("制作","可制作项绿色高亮",false,"为满足材料和智力要求的制作项添加绿色背景。不透明度设为1时强制开启。");
             MapZoomStep=Config.Bind("地图","滚轮缩放步长",0.5f,new ConfigDescription("每格滚轮改变的地图缩放值，范围 0.1~2，数值越大缩放越快。应用后实时生效；键盘与手柄速度保持原生。",new AcceptableValueRange<float>(0.1f,2f)));
             bool save=Cfg.SaveOnConfigSet;Cfg.SaveOnConfigSet=false;
             int old=BackpackSlots.Value;
@@ -41,8 +47,12 @@ namespace TE2_Qol
             ApplyPatches(typeof(CraftTooltipPatches));
             ApplyPatches(typeof(CraftRecipeAppearancePatches));
             ApplyPatches(typeof(MapControlPatches));
-            Log.LogInfo("TE2_Qol 1.5.1 loaded.");
+            ApplyPatches(typeof(ItemTrackingPatches));
+            ApplyPatches(typeof(TrackingJournalPatches));
+            ApplyPatches(typeof(DeskClickPatches));
+            Log.LogInfo("TE2_Qol 1.8.5 loaded.");
         }
+        private void LateUpdate(){ItemTrackingInput.Tick();}
         internal static void ApplyPatches(Type type)
         {try{Harmony.CreateAndPatchAll(type);Log.LogInfo("[patch] ok: "+type.Name);}catch(Exception e){Log.LogError("[patch] failed "+type.Name+": "+e);}}
     }
