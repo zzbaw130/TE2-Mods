@@ -34,13 +34,14 @@ namespace TE2_Qol
             Plugin.PotatoReductionSeconds.SettingChanged+=LocalChanged;
             Plugin.DeskSearchRate.SettingChanged+=LocalChanged;
             Plugin.MovementRate.SettingChanged+=LocalChanged;
+            Plugin.SharePlayerDesks.SettingChanged+=LocalChanged;
         }
         private static void LocalChanged(object sender,EventArgs args){_localDirty=true;}
         internal static bool IsHostControlled(ConfigEntryBase entry)
         {
             return object.ReferenceEquals(entry,Plugin.BackpackSlots)||object.ReferenceEquals(entry,Plugin.DeskDrawerSlots)
                 ||object.ReferenceEquals(entry,Plugin.DeskHiddenSlots)||object.ReferenceEquals(entry,Plugin.PotatoReductionSeconds)
-                ||object.ReferenceEquals(entry,Plugin.DeskSearchRate)||object.ReferenceEquals(entry,Plugin.MovementRate);
+                ||object.ReferenceEquals(entry,Plugin.DeskSearchRate)||object.ReferenceEquals(entry,Plugin.MovementRate)||object.ReferenceEquals(entry,Plugin.SharePlayerDesks);
         }
         internal static object SettingValue(ConfigEntryBase entry)
         {
@@ -51,6 +52,7 @@ namespace TE2_Qol
             if(object.ReferenceEquals(entry,Plugin.PotatoReductionSeconds))return s.Potato;
             if(object.ReferenceEquals(entry,Plugin.DeskSearchRate))return s.Search;
             if(object.ReferenceEquals(entry,Plugin.MovementRate))return s.Movement;
+            if(object.ReferenceEquals(entry,Plugin.SharePlayerDesks))return s.SharedDesks;
             return entry.BoxedValue;
         }
         private static SessionSettings ReadLocal()
@@ -59,7 +61,7 @@ namespace TE2_Qol
                 CapacityPolicy.Normalize(Plugin.DeskDrawerSlots.Value,0,24),CapacityPolicy.Normalize(Plugin.DeskHiddenSlots.Value,0,24),
                 InteractionTimingPolicy.PotatoSeconds(Plugin.PotatoReductionSeconds.Value),
                 InteractionTimingPolicy.NormalizeDeskRate(Plugin.DeskSearchRate.Value),
-                InteractionTimingPolicy.NormalizeMovementRate(Plugin.MovementRate.Value));
+                InteractionTimingPolicy.NormalizeMovementRate(Plugin.MovementRate.Value),Plugin.SharePlayerDesks.Value);
         }
         internal static void Ensure()
         {

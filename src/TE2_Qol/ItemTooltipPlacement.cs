@@ -15,6 +15,8 @@ namespace TE2_Qol
             float y=Upper(direction)?item.yMax-item.height*Overlap:item.yMin+item.height*Overlap-size.y;
             return new Rect(Clamp(x,safe.xMin,safe.xMax-size.x),Clamp(y,safe.yMin,safe.yMax-size.y),size.x,size.y);
         }
+        internal static Rect FromCraftIngredient(Rect safe,Rect ingredient,Vector2 size)
+        {return Fixed(safe,ingredient,size,ItemTooltipDirection.LowerRight);}
         internal static Rect EntryBand(Rect item,ItemTooltipDirection direction)
         {
             float height=item.height*Overlap;

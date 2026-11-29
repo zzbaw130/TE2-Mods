@@ -1,0 +1,220 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using HarmonyLib;
+using UnityEngine;
+using UnityEngine.UI;
+namespace TE2_Qol
+{
+    // Clone the native looting page, retaining its artwork, tooltip slots and menu lifecycle.
+    // Inspection is read-only: native looting/crafting input is disabled for this clone only.
+    public sealed class NativePocketPreview:MonoBehaviour
+    {
+        private static readonly FieldInfo Information=AccessTools.Field(typeof(GameMenuBehaviour),"m_GameMenuInformation");
+        private static readonly FieldInfo[] PackFields={AccessTools.Field(typeof(BaseInventoryBehaviour),"m_CurrentItemClickAction"),
+            AccessTools.Field(typeof(BaseInventoryBehaviour),"m_ItemContainer"),AccessTools.Field(typeof(BaseInventoryBehaviour),"m_OtherItemContainer"),
+            AccessTools.Field(typeof(BaseInventoryBehaviour),"m_InteractingPlayer")};
+        private static readonly Dictionary<Player,NativePocketPreview> Open=new Dictionary<Player,NativePocketPreview>();
+        private readonly List<Item> _items=new List<Item>();
+        private LootingMenu _menu;
+        private Player _player;
+        private ItemContainer _container;
+        private BaseInventoryBehaviour _pack;
+        private object[] _previousPackState;
+        internal void BeforeShow(LootingMenu menu)
+        {
+            _menu=menu;var info=(GameMenuBehaviour.GameMenuInformation)Information.GetValue(menu);
+            _pack=info.m_PlayerInventoryBehaviour;
+            if(_pack!=null){_previousPackState=new object[PackFields.Length];for(int i=0;i<PackFields.Length;i++)_previousPackState[i]=PackFields[i].GetValue(_pack);}
+        }
+        internal void Shown(LootingMenu menu)
+        {
+            _menu=menu;var info=(GameMenuBehaviour.GameMenuInformation)Information.GetValue(menu);
+            NpcTalkPages.MatchTabFrame(menu);
+            _player=info.m_Player;_container=info.m_MenuRepresentativeContainer;
+            if(_pack!=null&&_previousPackState!=null)for(int i=0;i<PackFields.Length;i++)PackFields[i].SetValue(_pack,_previousPackState[i]);
+            if(_player!=null)Open[_player]=this;
+            var inventory=menu.GetPocketInventoryBehaviour();
+            if(inventory!=null){inventory.SetItemClickToNothing();inventory.SetItemContainerLinks(_container,null,_player);}
+            Paint(_container);
+            var owner=_container!=null?_container.GetCharacterOwner():null;
+            menu.SetMenuName((owner!=null&&owner.m_CharacterCustomisation!=null?owner.m_CharacterCustomisation.m_DisplayName:"NPC")+"的口袋",false);
+            if(_player!=null&&owner!=null)NpcPocketKnowledge.Reveal(_player,owner);
+        }
+        internal void Paint(ItemContainer container)
+        {
+            if(_menu==null)_menu=GetComponent<LootingMenu>();if(_menu==null||_menu.m_PocketsParent==null)return;
+            NpcPocketContents.Read(container,_items);
+            var sources=Traverse.Create(_menu).Field("m_CraftingContainerSources").GetValue<List<ItemContainer>>();
+            if(sources!=null)sources.Remove(container);
+            var root=_menu.m_PocketsParent.transform;
+            SlotExpander.Expand(root,Math.Max(CapacityPolicy.Columns,_items.Count),"npc pocket preview");
+            var slots=root.GetComponentsInChildren<InventoryItem>(true);
+            var grid=root.GetComponentInChildren<T17GridLayoutGroup>(true);
+            if(grid!=null)
+            {
+                grid.constraint=T17GridLayoutGroup.Constraint.FixedColumnCount;grid.constraintCount=CapacityPolicy.Columns;
+                grid.resizeToFitChildren=true;
+            }
+            var setup=new InventoryItem.ContainerSetup{m_DefaultContainerSetup=T17ItemTooltip.DisplaySetups.NoButtons,
+                m_PrimaryInputText=string.Empty,m_SecondaryInputText=string.Empty,m_CancelInputText=string.Empty};
+            for(int i=0;i<slots.Length;i++)
+            {
+                var slot=slots[i];slot.gameObject.SetActive(i<Math.Max(CapacityPolicy.Columns,_items.Count));
+                var item=i<_items.Count?_items[i]:null;
+                slot.ChangeDisplaySetup(setup);slot.SetItemContentImage(item!=null&&item.m_ItemData!=null?item.m_ItemData.m_ItemUIImage:null,true,true,false,false,true);
+                if(item!=null)slot.SetItem(item);slot.SetIndexOfRepresentation(i);slot.StopSmoke();
+                if(slot.InteractableElement!=null)slot.InteractableElement.onClick.RemoveAllListeners();
+            }
+            var visible=new InventoryItem[Math.Min(slots.Length,Math.Max(CapacityPolicy.Columns,_items.Count))];
+            Array.Copy(slots,visible,visible.Length);Traverse.Create(_menu).Field("m_PocketItems").SetValue(visible);
+            UiFactory.WireNavigation(visible,CapacityPolicy.Columns);if(grid!=null)grid.ForceRefresh();
+        }
+        internal static bool IsOpen(Player player)
+        {NativePocketPreview view;return player!=null&&Open.TryGetValue(player,out view)&&view!=null&&view.gameObject.activeInHierarchy;}
+        private void OnDisable()
+        {NativePocketPreview view;if(!object.ReferenceEquals(_player,null)&&Open.TryGetValue(_player,out view)&&view==this)Open.Remove(_player);}
+        private void OnDestroy(){OnDisable();NpcTalkPages.Forget(this);}
+    }
+
+    internal static class NpcTalkPages
+    {
+        private sealed class State
+        {
+            internal LootingMenu Preview;
+            internal NativePocketPreview Marker;
+            internal readonly Dictionary<int,Sprite> Splitters=new Dictionary<int,Sprite>();
+            internal readonly Dictionary<InGameRootMenu.InGameMenuTypeToOpen,List<BaseMenuBehaviour>> Original=new Dictionary<InGameRootMenu.InGameMenuTypeToOpen,List<BaseMenuBehaviour>>();
+            internal readonly Dictionary<InGameRootMenu.InGameMenuTypeToOpen,int> Defaults=new Dictionary<InGameRootMenu.InGameMenuTypeToOpen,int>();
+        }
+        private static readonly Dictionary<InGameRootMenu,State> States=new Dictionary<InGameRootMenu,State>();
+        internal static bool Human(Character npc)
+        {return NpcInspectionPolicy.Human(npc);}
+        internal static bool Prepare(Player player,Character npc)
+        {
+            try{return Build(player,npc);}
+            catch(Exception e)
+            {
+                if(player!=null&&InGameMenuFlow.Instance!=null)
+                {
+                    InGameMenuFlow.PlayerIGMData data;InGameMenuFlow.Instance.GetCorrectIGMData(player.m_PlayerCameraManagerBindingID,out data);
+                    var root=data!=null?data.m_PlayerRootMenu:null;State state;
+                    if(root!=null&&States.TryGetValue(root,out state))foreach(var pair in state.Original)
+                    {var group=root.m_InGameTabableMenuTypes[pair.Key];group.m_Menus=new List<BaseMenuBehaviour>(pair.Value);group.m_DefaultTab=state.Defaults[pair.Key];}
+                }
+                Plugin.Log.LogError("[npc pockets] native conversation retained after preview setup failed: "+e);return false;
+            }
+        }
+        private static bool Build(Player player,Character npc)
+        {
+            if(player==null||player.m_Gamer==null||!player.m_Gamer.IsLocal()||!Human(npc)||InGameMenuFlow.Instance==null)return false;
+            InGameMenuFlow.PlayerIGMData data;InGameMenuFlow.Instance.GetCorrectIGMData(player.m_PlayerCameraManagerBindingID,out data);
+            var root=data!=null?data.m_PlayerRootMenu:null;if(root==null||root.m_InGameTabableMenuTypes==null)return false;
+            State state;if(!States.TryGetValue(root,out state))
+            {
+                LootingMenu template=null;
+                foreach(var kind in new[]{InGameRootMenu.InGameMenuTypeToOpen.DownedInmate,InGameRootMenu.InGameMenuTypeToOpen.DownedGuard})
+                {
+                    RootMenu.MenuList_Container group;if(!root.m_InGameTabableMenuTypes.TryGetValue(kind,out group))continue;
+                    foreach(var page in group.m_Menus)if(page is LootingMenu){template=(LootingMenu)page;break;}
+                    if(template!=null)break;
+                }
+                if(template==null)foreach(var group in root.m_InGameTabableMenuTypes.Values)
+                {foreach(var page in group.m_Menus)if(page is LootingMenu){template=(LootingMenu)page;break;}if(template!=null)break;}
+                if(template==null)return false;
+                var staging=UiFactory.Node("TE2_PocketStaging",template.transform.parent);staging.SetActive(false);
+                var stagingRect=(RectTransform)staging.transform;
+                stagingRect.anchorMin=Vector2.zero;stagingRect.anchorMax=Vector2.one;
+                stagingRect.offsetMin=Vector2.zero;stagingRect.offsetMax=Vector2.zero;
+                var go=UnityEngine.Object.Instantiate(template.gameObject,staging.transform);go.SetActive(false);
+                go.name="TE2_NpcPocketPreview";go.transform.SetParent(template.transform.parent,false);go.transform.SetSiblingIndex(template.transform.GetSiblingIndex()+1);
+                CopyNativeLayout(template.transform,go.transform);
+                UnityEngine.Object.DestroyImmediate(staging);var marker=go.AddComponent<NativePocketPreview>();
+                state=new State{Preview=go.GetComponent<LootingMenu>(),Marker=marker};
+                foreach(var group in root.m_InGameTabableMenuTypes.Values)RememberSplitters(state,group.m_Menus);
+                RootMenu.MenuList_Container self;
+                if(root.m_InGameTabableMenuTypes.TryGetValue(InGameRootMenu.InGameMenuTypeToOpen.MainSelf,out self))RememberSplitters(state,self.m_Menus);
+                States[root]=state;
+                Plugin.Log.LogInfo("[npc pockets] native read-only pocket page created");
+            }
+            var kinds=new[]{InGameRootMenu.InGameMenuTypeToOpen.Inmate,InGameRootMenu.InGameMenuTypeToOpen.Guard,InGameRootMenu.InGameMenuTypeToOpen.ShopInmate,
+                InGameRootMenu.InGameMenuTypeToOpen.FavourInmate,InGameRootMenu.InGameMenuTypeToOpen.RobinsonFavour,
+                InGameRootMenu.InGameMenuTypeToOpen.RobinsonContinueFavour};
+            foreach(var kind in kinds)
+            {
+                RootMenu.MenuList_Container group;if(!root.m_InGameTabableMenuTypes.TryGetValue(kind,out group))continue;
+                if(!state.Original.ContainsKey(kind))
+                {state.Original[kind]=new List<BaseMenuBehaviour>(group.m_Menus);state.Defaults[kind]=group.m_DefaultTab;}
+            }
+            int capacity=1;
+            var profileKind=npc.m_CharacterRole==CharacterRole.Guard?InGameRootMenu.InGameMenuTypeToOpen.Guard:InGameRootMenu.InGameMenuTypeToOpen.Inmate;
+            List<BaseMenuBehaviour> profile;state.Original.TryGetValue(profileKind,out profile);
+            foreach(var kind in kinds)
+            {
+                RootMenu.MenuList_Container group;if(!root.m_InGameTabableMenuTypes.TryGetValue(kind,out group))continue;
+                bool favour=kind==InGameRootMenu.InGameMenuTypeToOpen.FavourInmate||kind==InGameRootMenu.InGameMenuTypeToOpen.RobinsonFavour
+                    ||kind==InGameRootMenu.InGameMenuTypeToOpen.RobinsonContinueFavour;
+                group.m_Menus=NpcPagePolicy.Compose(state.Original[kind],favour?profile:null,(BaseMenuBehaviour)state.Preview);
+                bool ordinary=kind==InGameRootMenu.InGameMenuTypeToOpen.Inmate||kind==InGameRootMenu.InGameMenuTypeToOpen.Guard;
+                group.m_DefaultTab=NpcPagePolicy.DefaultIndex(ordinary,state.Defaults[kind],group.m_Menus.IndexOf(state.Preview));capacity=Math.Max(capacity,group.m_Menus.Count);
+            }
+            EnsureTabCapacity(root.m_MainTabPanel,capacity);
+            NpcPocketKnowledge.Reveal(player,npc);return true;
+        }
+        // Match the actual native hierarchy before activating the cloned page.
+        // Bounds and padding come from the source controls, not screen offsets.
+        private static void CopyNativeLayout(Transform source,Transform target)
+        {
+            var rect=source as RectTransform;var targetRect=target as RectTransform;
+            if(rect!=null&&targetRect!=null)new RectState(rect).CopyLayoutTo(targetRect);
+            var grid=source.GetComponent<T17GridLayoutGroup>();
+            if(grid!=null)new GridState(grid).CopyTo(target.GetComponent<T17GridLayoutGroup>());
+            for(int i=0;i<source.childCount;i++)CopyNativeLayout(source.GetChild(i),target.GetChild(i));
+        }
+        private static void RememberSplitters(State state,List<BaseMenuBehaviour> pages)
+        {
+            for(int i=0;i<pages.Count;i++)
+            {
+                if(pages[i]==null||pages[i]==state.Preview)continue;
+                var split=pages[i].transform.Find("TabSplitter");var image=split!=null?split.GetComponent<T17Image>():null;
+                if(image!=null&&image.sprite!=null)state.Splitters[i]=image.sprite;
+            }
+        }
+        internal static void MatchTabFrame(LootingMenu menu)
+        {
+            foreach(var pair in States)
+            {
+                if(pair.Value.Preview!=menu)continue;
+                var panel=pair.Key.m_MainTabPanel;if(panel==null)return;
+                Sprite sprite;if(!pair.Value.Splitters.TryGetValue(panel.CurrentTabIndex,out sprite))return;
+                var split=menu.transform.Find("TabSplitter");var image=split!=null?split.GetComponent<T17Image>():null;
+                if(image!=null)image.sprite=sprite;
+                return;
+            }
+        }
+        private static void EnsureTabCapacity(T17TabPanel panel,int capacity)
+        {
+            if(panel==null||panel.m_Buttons==null||panel.m_Buttons.Length==0)return;
+            while(panel.m_Buttons.Length<capacity)
+            {
+                int index=panel.m_Buttons.Length,last=index-1;
+                var button=ModTab.CloneTab(panel,panel.m_Buttons[last],last);button.name="TE2_PocketTab";
+                Array.Resize(ref panel.m_Buttons,index+1);panel.m_Buttons[index]=button;
+                Array.Resize(ref panel.m_MenuBodies,index+1);
+                if(panel.m_MenuDelegates!=null)Array.Resize(ref panel.m_MenuDelegates,index+1);
+                if(panel.m_TabSplitterSprites!=null&&panel.m_TabSplitterSprites.Length>0)
+                {var sprite=panel.m_TabSplitterSprites[Math.Min(last,panel.m_TabSplitterSprites.Length-1)];Array.Resize(ref panel.m_TabSplitterSprites,index+1);panel.m_TabSplitterSprites[index]=sprite;}
+                if(panel.m_TabTitleTags!=null&&panel.m_TabTitleTags.Length>0)
+                {var tag=panel.m_TabTitleTags[Math.Min(last,panel.m_TabTitleTags.Length-1)];Array.Resize(ref panel.m_TabTitleTags,index+1);panel.m_TabTitleTags[index]=tag;}
+                var icons=Traverse.Create(panel).Field("m_ButtonChildImages").GetValue<T17Image[]>();
+                Array.Resize(ref icons,index+1);icons[index]=button.transform.childCount>0?button.transform.GetChild(0).GetComponent<T17Image>():null;
+                Traverse.Create(panel).Field("m_ButtonChildImages").SetValue(icons);
+            }
+        }
+        internal static void Forget(NativePocketPreview marker)
+        {
+            InGameRootMenu remove=null;foreach(var pair in States)if(object.ReferenceEquals(pair.Value.Marker,marker)){remove=pair.Key;break;}
+            if(!object.ReferenceEquals(remove,null))States.Remove(remove);
+        }
+    }
+}

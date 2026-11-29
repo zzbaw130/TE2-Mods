@@ -17,6 +17,52 @@ namespace TE2_Qol
         private static readonly Dictionary<int, int> PageOf = new Dictionary<int, int>();
         private static readonly Dictionary<int, GameObject> ArrowRoots = new Dictionary<int, GameObject>();
         private static readonly HashSet<int> Logged = new HashSet<int>();
+        private sealed class Geometry
+        {
+            internal Vector2 Origin,Pivot,Size;internal Vector3 Scale;internal float Step;
+        }
+        private static readonly Dictionary<int,Geometry> Geometries=new Dictionary<int,Geometry>();
+        private static bool _refresh;
+        internal static void RequestRefresh(){_refresh=true;}
+        private static bool Flat {get{return HudDisplayPolicy.Flat(Plugin.BackpackHudDisplay.Value,Plugin.BackpackCapacity());}}
+        internal static int VisibleSlots {get{return Flat?Plugin.BackpackCapacity():SlotsPerPage;}}
+        internal static void Prepare(PlayerInventoryHUD hud)
+        {
+            if(Plugin.BackpackCapacity()==6){NativeInventoryState.Restore(hud,"m_ExpandItemList");return;}
+            var root=Traverse.Create(hud).Field("m_ExpandParent").GetValue<GameObject>();if(root==null)return;
+            var old=root.GetComponentsInChildren<InventoryItem>(true);
+            if(old.Length==0)return;
+            int id=hud.GetInstanceID();
+            if(!Geometries.ContainsKey(id))
+            {
+                var first=(RectTransform)old[0].transform;
+                float step=old.Length>1?((RectTransform)old[1].transform).anchoredPosition.x-first.anchoredPosition.x:0;
+                if(step<=0)step=first.rect.width*first.localScale.x;
+                Geometries[id]=new Geometry{Origin=first.anchoredPosition,Pivot=first.pivot,Size=first.rect.size,Scale=first.localScale,Step=step};
+            }
+            SlotExpander.Expand(root.transform,VisibleSlots,"HUD.live");
+            var all=root.GetComponentsInChildren<InventoryItem>(true);
+            if(hud.HasPerformedFirstTimeInitialise())
+                for(int i=old.Length;i<all.Length;i++)
+                {
+                    var button=all[i].InteractableElement;if(button==null)continue;
+                    button.OnButtonPointerEnter+=(T17Button.T17ButtonDelegate)Delegate.CreateDelegate(typeof(T17Button.T17ButtonDelegate),hud,"OnPointerEnter");
+                    button.OnButtonPointerExit+=(T17Button.T17ButtonDelegate)Delegate.CreateDelegate(typeof(T17Button.T17ButtonDelegate),hud,"OnPointerExit");
+                    button.m_CanUIReselectDelegate=delegate{return false;};
+                }
+            var active=new InventoryItem[VisibleSlots];
+            for(int i=0;i<all.Length;i++){all[i].gameObject.SetActive(i<active.Length);if(i<active.Length)active[i]=all[i];}
+            Traverse.Create(hud).Field("m_ExpandItemList").SetValue(active);
+        }
+
+        internal static int AbsoluteIndex(PlayerInventoryHUD hud,int slot)
+        {
+            if(Plugin.BackpackCapacity()==CapacityPolicy.Columns)return slot;
+            int page;PageOf.TryGetValue(hud.GetInstanceID(),out page);
+            var player=hud.CurrentGamePlayer;
+            int capacity=player!=null&&player.m_ItemContainer!=null?player.m_ItemContainer.m_MaxSize:Plugin.BackpackCapacity();
+            return HudDisplayPolicy.Index(Flat,page,slot,capacity);
+        }
 
         private static void Log(string msg)
         {
@@ -39,12 +85,6 @@ namespace TE2_Qol
                 if (ArrowRoots.TryGetValue(hud.GetInstanceID(), out arrows) && arrows != null) arrows.SetActive(false);
                 return;
             }
-            var expand = Traverse.Create(hud).Field("m_ExpandParent").GetValue<GameObject>();
-            if (expand != null)
-            {
-                SlotExpander.Expand(expand.transform, SlotsPerPage, "HUD.live");
-                Traverse.Create(hud).Field("m_ExpandItemList").SetValue(expand.GetComponentsInChildren<InventoryItem>(true));
-            }
             var items = Traverse.Create(hud).Field("m_ExpandItemList").GetValue<InventoryItem[]>();
             if (items == null || items.Length == 0)
             {
@@ -66,7 +106,8 @@ namespace TE2_Qol
             int pages = Mathf.Max(1, Mathf.CeilToInt(container.m_MaxSize / (float)SlotsPerPage));
             int page;
             PageOf.TryGetValue(id, out page);
-            page = Mathf.Clamp(page, 0, pages - 1);
+            int oldPage=page;page = Mathf.Clamp(page, 0, pages - 1);
+            if(oldPage!=page)InventoryDiscardInput.CancelHudHold(player);
             PageOf[id] = page;
 
             if (Logged.Add(id))
@@ -80,8 +121,9 @@ namespace TE2_Qol
 
             float cell = Layout(id, items, pages);
             Refill(hud, items, container, page, pages);
-            UiFactory.WireNavigation(items, SlotsPerPage);
-            UpdateArrows(hud, items, cell, page, pages);
+            UiFactory.WireNavigation(items, HudDisplayPolicy.Columns(Flat,container.m_MaxSize));
+            if(Flat){GameObject label;if(ArrowRoots.TryGetValue(id,out label)&&label!=null)label.SetActive(false);}
+            else UpdateArrows(hud, items, cell, page, pages);
         }
 
         private static float Layout(int id, InventoryItem[] items, int pages)
@@ -89,23 +131,22 @@ namespace TE2_Qol
             var parent = items[0].transform.parent;
             var group = parent.GetComponent<LayoutGroup>();
             if (group != null) group.enabled = false;
-            var first = items[0].transform as RectTransform;
-            var second = items.Length > 1 ? items[1].transform as RectTransform : null;
-            float cell = first.rect.width;
-            float step = second != null ? second.anchoredPosition.x - first.anchoredPosition.x : cell;
-            if (step <= 0f) step = cell;
-            Vector2 origin = first.anchoredPosition;
+            Geometry g;if(!Geometries.TryGetValue(id,out g))return 0;
+            bool flat=Flat;int columns=HudDisplayPolicy.Columns(flat,items.Length);
+            float scale=flat?.5f:1f;
+            Vector2 origin=g.Origin+new Vector2(g.Size.x*g.Scale.x*g.Pivot.x*(scale-1),g.Size.y*g.Scale.y*(1-g.Pivot.y)*(1-scale));
+            float vertical=(g.Size.y*g.Scale.y+(g.Step-g.Size.x*g.Scale.x))*scale;
             for (int i = 0; i < items.Length; i++)
             {
-                items[i].gameObject.SetActive(i < SlotsPerPage);
-                if (i < SlotsPerPage) (items[i].transform as RectTransform).anchoredPosition = origin + new Vector2(i*step,0f);
+                var rect=(RectTransform)items[i].transform;rect.localScale=g.Scale*scale;
+                rect.anchoredPosition=origin+new Vector2((i%columns)*g.Step*scale,-(i/columns)*vertical);
             }
-            return cell;
+            return g.Size.x;
         }
 
         private static void Refill(PlayerInventoryHUD hud, InventoryItem[] items, ItemContainer container, int page, int pages)
         {
-            for (int i = 0; i < items.Length && i < SlotsPerPage; i++)
+            for (int i = 0; i < items.Length; i++)
             {
                 var slot = items[i];
                 if (slot == null)
@@ -113,7 +154,7 @@ namespace TE2_Qol
                     continue;
                 }
 
-                int itemIndex = page * SlotsPerPage + i;
+                int itemIndex = Flat?i:page * SlotsPerPage + i;
                 Item item = itemIndex < container.m_MaxSize ? container.GetItem(itemIndex) : null;
 
                 if (item != null && item.m_ItemData != null)
@@ -131,7 +172,9 @@ namespace TE2_Qol
                 if (slot.InteractableElement != null)
                 {
                     slot.InteractableElement.onClick.RemoveAllListeners();
-                    int captured = itemIndex;
+                    // Native HUD selection/navigation use page-local indices. Convert exactly
+                    // once at OnItemClicked, including keyboard/gamepad activation.
+                    int captured = i;
                     slot.InteractableElement.onClick.AddListener(delegate
                     {
                         try
@@ -150,7 +193,8 @@ namespace TE2_Qol
 
         internal static void Tick(PlayerInventoryHUD hud)
         {
-            if (hud == null || !hud.gameObject.activeInHierarchy || Plugin.BackpackCapacity() == 6)
+            if(_refresh){_refresh=false;foreach(var target in LiveCapacity.SceneObjects<PlayerInventoryHUD>())InventoryDiscardInput.CancelHudHold(target.CurrentGamePlayer);LiveCapacity.RefreshInterfaces();}
+            if (hud == null || !hud.gameObject.activeInHierarchy || Plugin.BackpackCapacity() == 6 || Flat)
             {
                 return;
             }
@@ -183,6 +227,7 @@ namespace TE2_Qol
                 return;
             }
             PageOf[id] = next;
+            InventoryDiscardInput.CancelHudHold(player);
             Log("id=" + id + " wheel -> page " + (next + 1));
             hud.RefreshAllSlotsWithCurrentContainer();
         }
@@ -283,6 +328,7 @@ namespace TE2_Qol
             if (next != page)
             {
                 PageOf[id] = next;
+                InventoryDiscardInput.CancelHudHold(player);
                 Log("id=" + id + " arrow -> page " + (next + 1));
                 hud.RefreshAllSlotsWithCurrentContainer();
             }

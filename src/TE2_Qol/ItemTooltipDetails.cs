@@ -138,7 +138,7 @@ namespace TE2_Qol
             _craftOwner=parent!=null?parent._craftOwner:craft;
             _ownerRect=owner.transform as RectTransform;_ownerCamera=EventCameraFor(_ownerRect);
             _anchorCamera=EventCameraFor(_anchorRect);
-            _direction=parent!=null?parent._direction:owner.GetComponentInParent<PlayerInventoryMenu>()!=null?ItemTooltipDirection.UpperLeft
+            _direction=_craftOwner!=null?ItemTooltipDirection.LowerRight:parent!=null?parent._direction:owner.GetComponentInParent<PlayerInventoryMenu>()!=null?ItemTooltipDirection.UpperLeft
                 :owner.GetComponentInParent<DeskMenu>()!=null?ItemTooltipDirection.LowerRight:ItemTooltipDirection.Automatic;
             _scope=parent!=null?parent._scope:Safe();
             tooltip.SetDelegateToHoldersRewiredId(OwnerRewiredId);
@@ -341,7 +341,8 @@ namespace TE2_Qol
                 Rect areaOfSlot=NativeInventoryPanels.BoundsIn(safe,slot.transform as RectTransform);
                 if(areaOfSlot.width>0f&&areaOfSlot.height>0f&&areaOfSlot.Overlaps(safe.rect))_obstacles.Add(areaOfSlot);
             }
-            var area=_direction==ItemTooltipDirection.Automatic?ItemTooltipPlacement.Calculate(safe.rect,item,tip.size,Vector2.zero,_obstacles)
+            var area=_craftOwner!=null&&_parent==null?ItemTooltipPlacement.FromCraftIngredient(safe.rect,item,tip.size)
+                :_direction==ItemTooltipDirection.Automatic?ItemTooltipPlacement.Calculate(safe.rect,item,tip.size,Vector2.zero,_obstacles)
                 :ItemTooltipPlacement.Fixed(safe.rect,item,tip.size,_direction);
             var offset=area.position-tip.position;
             if(offset.sqrMagnitude>0f)_root.position+=safe.TransformVector(new Vector3(offset.x,offset.y,0));

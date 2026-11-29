@@ -169,11 +169,11 @@ namespace TE2_Qol
                 if (pair.Value.Page == page) { pair.Value.Heading.Restore(); return; }
         }
 
-        private static T17Button CloneTab(T17TabPanel panel, T17Button source, int optionsIndex)
+        internal static T17Button CloneTab(T17TabPanel panel, T17Button source, int optionsIndex)
         {
             var parent = source.transform.parent as RectTransform;
             Rect sourceBounds = BoundsIn(parent, source.transform as RectTransform);
-            float gap = 6f;
+            float gap = 0f;
             if (optionsIndex > 0)
             {
                 Rect previous = BoundsIn(parent, panel.m_Buttons[optionsIndex - 1].transform as RectTransform);

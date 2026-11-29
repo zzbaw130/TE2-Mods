@@ -7,10 +7,11 @@ namespace TE2_Qol
         private static readonly Dictionary<ItemContainer,int> NativeSizes=new Dictionary<ItemContainer,int>();
         private static readonly Dictionary<ItemContainer,int> NativeHiddenSizes=new Dictionary<ItemContainer,int>();
         private static readonly HashSet<ItemContainer> Restoring=new HashSet<ItemContainer>();
+        private static readonly Dictionary<ItemContainer,int[]> PendingOwnership=new Dictionary<ItemContainer,int[]>();
         private static int _restoreDepth;
         internal static void Remember(ItemContainer c)
         {if(c!=null&&!NativeSizes.ContainsKey(c)){NativeSizes[c]=c.m_MaxSize;NativeHiddenSizes[c]=c.m_MaxHiddenSize;}}
-        internal static void Forget(ItemContainer c){NativeSizes.Remove(c);NativeHiddenSizes.Remove(c);Restoring.Remove(c);}
+        internal static void Forget(ItemContainer c){NativeSizes.Remove(c);NativeHiddenSizes.Remove(c);Restoring.Remove(c);PendingOwnership.Remove(c);}
         internal static int NativeSize(ItemContainer c){int n;return NativeSizes.TryGetValue(c,out n)?n:CapacityPolicy.Columns;}
         internal static bool IsPlayerBackpack(ItemContainer c)
         {
@@ -49,7 +50,15 @@ namespace TE2_Qol
         internal static void BeforeAdd(ItemContainer c,bool hidden)
         {
             Apply(c);
-            if(_restoreDepth==0||(!IsPlayerBackpack(c)&&!IsPlayerDesk(c)))return;
+            if(_restoreDepth==0)return;
+            if(!IsPlayerBackpack(c)&&!IsPlayerDesk(c))
+            {
+                // Some snapshots restore items before room ownership. Preserve the saved
+                // list during that narrow phase, then restore native limits for NPC desks.
+                var desk=c!=null?c.GetDeskInteraction():null;
+                if(c==null||c.GetCharacterOwner()!=null||desk==null||desk.GetOwner()!=null)return;
+                if(!PendingOwnership.ContainsKey(c))PendingOwnership[c]=new[]{c.m_MaxSize,c.m_MaxHiddenSize};
+            }
             // Preserve pre-existing items even in legacy saves or explicitly shrunken containers.
             // The configured limit is restored afterward; NPC containers are never enlarged.
             Restoring.Add(c);
@@ -60,6 +69,9 @@ namespace TE2_Qol
         {
             if(_restoreDepth>0)_restoreDepth--;
             if(_restoreDepth!=0)return;
+            foreach(var pair in PendingOwnership)
+                if(pair.Key!=null){pair.Key.m_MaxSize=pair.Value[0];pair.Key.m_MaxHiddenSize=pair.Value[1];}
+            PendingOwnership.Clear();
             foreach(var c in Restoring)if(c!=null)Apply(c);
             Restoring.Clear();
         }

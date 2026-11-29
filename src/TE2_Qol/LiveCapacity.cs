@@ -56,7 +56,8 @@ namespace TE2_Qol
             foreach(var desk in SceneObjects<DeskMenu>())
             {
                 if(!desk.HasPerformedFirstTimeInitialise())continue;
-                DeskTabs.Rebind(desk);DeskLayout.Prepare(desk);desk.RefreshAllSlotsWithCurrentContainer();DeskLayout.Apply(desk,"live");
+                DeskTabs.Rebind(desk);DeskLayout.Prepare(desk);desk.RefreshAllSlotsWithCurrentContainer();
+                if(desk.gameObject.activeInHierarchy)DeskTabs.Shown(desk);else DeskLayout.Apply(desk,"live");
             }
         }
     }

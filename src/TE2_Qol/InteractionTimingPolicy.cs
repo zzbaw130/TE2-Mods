@@ -22,8 +22,8 @@ namespace TE2_Qol
 
         internal static float DeskSeconds(float nativeSeconds,bool hasOwner,float configured)
         {
-            // 餐具托盘等无主容器复用了DeskInteraction，不能修改它们的搜索时间。
-            return hasOwner ? nativeSeconds*NormalizeDeskRate(configured) : nativeSeconds;
+            // Every DeskInteraction uses the same native timer, including unowned and medical desks.
+            return nativeSeconds*NormalizeDeskRate(configured);
         }
 
         internal static float NormalizeMovementRate(float configured)

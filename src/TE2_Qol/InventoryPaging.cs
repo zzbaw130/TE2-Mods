@@ -128,7 +128,18 @@ namespace TE2_Qol
             p.Grid.cellSize=new Vector2(l.Cell,l.Cell);p.Grid.spacing=new Vector2(p.Shell.NativeGap,p.Shell.NativeGap);
             p.Grid.ForceRefresh();LayoutRebuilder.ForceRebuildLayoutImmediate(p.Content);
             p.Area=area;p.LastCapacity=p.Items.Length;p.PlayerName=name;
+            DeskLayout.BackpackChanged(p.Menu);
             Plugin.Log.LogInfo("[inventory] fixed grid rows="+l.Rows+" capacity="+p.Items.Length+" cell="+l.Cell+" frame="+area);
+        }
+        internal static bool TryGrid(PlayerInventoryMenu menu,RectTransform space,out Rect last,out float cell,out Vector2 gap)
+        {
+            last=new Rect();cell=0;gap=Vector2.zero;Panel p;
+            if(menu==null||!Panels.TryGetValue(menu,out p)||p.Items==null||p.Items.Length<SlotsPerPage*2||p.Content==null)return false;
+            var first=NativeInventoryPanels.BoundsIn(space,p.Items[0].transform as RectTransform);
+            var second=NativeInventoryPanels.BoundsIn(space,p.Items[SlotsPerPage].transform as RectTransform);
+            last=NativeInventoryPanels.BoundsIn(space,p.Items[(p.Items.Length-1)/SlotsPerPage*SlotsPerPage].transform as RectTransform);
+            cell=first.height;gap=new Vector2(p.Shell.NativeGap,Mathf.Max(0f,first.yMin-second.yMax));
+            return cell>0f;
         }
         internal static void Tick(PlayerInventoryMenu menu)
         {

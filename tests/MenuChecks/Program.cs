@@ -2,7 +2,8 @@ using System;
 using BepInEx.Configuration;
 using UnityEngine;
 using TE2_Qol;
-namespace TE2_Qol {internal class Plugin {internal static ConfigEntry<int> BackpackSlots=null,DeskHiddenSlots=null,DeskDrawerSlots=null,PotatoReductionSeconds=null;internal static ConfigEntry<bool> MultiTabLeftClick=null,CraftHighlight=null;internal static ConfigEntry<float> MapZoomStep=null,CraftOpacity=null,DeskSearchRate=null,MovementRate=null;internal static ConfigEntry<DeskDefaultTab> DefaultDeskTab=null;}}
+using TE2_KeyboardTweak;
+namespace TE2_Qol {internal class Plugin {internal static ConfigEntry<int> BackpackSlots=null,DeskHiddenSlots=null,DeskDrawerSlots=null,PotatoReductionSeconds=null;internal static ConfigEntry<bool> CraftHighlight=null,SharePlayerDesks=null,AlwaysHud=null,LeftClickOptimization=null;internal static ConfigEntry<float> CraftOpacity=null,DeskSearchRate=null,MovementRate=null;internal static ConfigEntry<DeskDefaultTab> DefaultDeskTab=null;internal static ConfigEntry<BackpackHudMode> BackpackHudDisplay=null;}}
 namespace TE2_Qol
 {
     internal static class MultiplayerSession
@@ -23,10 +24,13 @@ class Program
     static void Near(float actual,float wanted,string name){Check(Math.Abs(actual-wanted)<0.01f,name);}
     static void Main()
     {
+        CheckRequestedLayouts();
         CheckMapControls();
         CheckDeskSearch();
         CheckCollectionProgress();
         CheckTrackingIndex();
+        CheckExpandedSources();
+        CheckNpcKeyDiscovery();
         CheckDeskPages();
         CheckItemKnowledge();
         CheckTooltipPlacement();
@@ -42,6 +46,23 @@ class Program
         CheckSettingsPresets();
         CheckMultiplayerSettings();
         CheckConfigMigration();
+        CheckInventoryDiscard();
+        foreach(bool own in new[]{false,true})foreach(bool playerDesk in new[]{false,true})foreach(bool share in new[]{false,true})
+        {
+            Check(PlayerDeskPolicy.HiddenVisible(own,playerDesk,share)==(own||playerDesk&&share),"hidden storage visibility follows own or host shared player desk policy");
+            Check(PlayerDeskPolicy.Instant(playerDesk,share)==(playerDesk&&share),"shared instant opening excludes NPC desks");
+        }
+        foreach(int capacity in new[]{6,12,18,24})
+        {
+            bool flat=HudDisplayPolicy.Flat(BackpackHudMode.平铺,capacity);
+            Check(flat==(capacity>6),"flat mode preserves native capacity six");
+            int columns=HudDisplayPolicy.Columns(flat,capacity);
+            Check(columns==(capacity>6?capacity/2:6),"flat HUD uses two equal rows");
+            for(int slot=0;slot<capacity;slot++)
+                Check(HudDisplayPolicy.Index(true,2,slot,capacity)==slot,"flat slot resolves absolute item independently of old page");
+            Check(HudDisplayPolicy.Index(true,2,-1,capacity)==-1,"flat HUD preserves held item");
+            Check(!HudDisplayPolicy.Flat(BackpackHudMode.分页,capacity),"paged mode remains paged");
+        }
         var config=new ConfigFile(System.IO.Path.GetFullPath("_mod_work/MenuChecks/test.cfg"),false);config.SaveOnConfigSet=false;
         var pack=config.Bind("Capacity","Backpack",6);var p=new ModSetting(pack,"Backpack",0);
         Check(!p.IsDirty,"opening a setting does not create pending changes");
@@ -263,31 +284,27 @@ class Program
     {
         var names=new MapNameState();
         Check(!names.Visible(1)&&!names.Visible(2),"map names initially preserve native hover mode");
-        names.Click(0,1,50,50,10);
-        Check(!names.Visible(1),"single NPC click waits for double-click window");
-        names.Tick(.31);
-        Check(names.Visible(1)&&!names.Visible(2),"single click only pins the selected NPC");
-        names.Click(1,1,50,50,10);names.Tick(1.31);
-        Check(!names.Visible(1),"second single click unpins that NPC");
-        names.Click(2,1,50,50,10);names.Click(2.2,1,50,50,10);
-        Check(names.AllVisible&&names.Visible(1)&&names.Visible(2),"double middle click shows all NPC names");
-        names.Tick(2.8);
-        Check(names.Visible(1),"double click consumes pending single action");
-        names.Click(3,1,50,50,10);names.Tick(3.31);
-        Check(!names.Visible(1)&&names.Visible(2),"individual NPC can be hidden under show-all mode");
-        names.Click(4,0,100,100,10);names.Click(4.2,0,100,100,10);
-        Check(!names.AllVisible&&!names.Visible(1)&&!names.Visible(2),"double click on empty map hides all and clears per-NPC overrides");
-        names.Click(5,0,100,100,10);names.Tick(5.31);
-        Check(!names.Visible(1),"single click on empty map does nothing");
-        names.Click(6,1,50,50,10);names.Click(6.2,2,100,100,10);names.Tick(6.6);
-        Check(!names.AllVisible&&names.Visible(1)&&names.Visible(2),"separated NPC clicks are not mistaken for a double click");
-        names.Reset();names.Click(7,1,0,0,10);names.CancelPending();names.Tick(8);
-        Check(!names.Visible(1),"closing the map cancels pending single click");
-        names.Click(9,1,0,0,10);names.Click(9.31,1,0,0,10);names.Tick(9.7);
-        Check(!names.AllVisible&&!names.Visible(1),"slow repeated clicks remain two individual toggles");
-        names.Click(10,0,0,0,10);names.Click(10.2,0,3,4,10);
-        Check(names.AllVisible,"double click tolerates normal pointer jitter");
-        names.Reset();Check(!names.AllVisible&&!names.Visible(1),"new level clears prior NPC identities and visibility state");
+        names.Toggle(1);Check(names.Visible(1)&&!names.Visible(2),"middle click immediately toggles only one NPC");
+        names.Toggle(1);Check(!names.Visible(1),"second middle click immediately hides that NPC");
+        names.ToggleAll();Check(names.AllVisible&&names.Visible(1)&&names.Visible(2),"NPC name shortcut shows every NPC");
+        names.Toggle(1);Check(!names.Visible(1)&&names.Visible(2),"middle click can hide one NPC under show-all mode");
+        names.ToggleAll();Check(!names.Visible(1)&&!names.Visible(2),"global shortcut hides names and clears individual overrides");
+        names.Toggle(0);Check(!names.Visible(1),"middle click on empty map does nothing");
+        names.Toggle(1);names.Toggle(1);Check(!names.AllVisible&&!names.Visible(1),"double middle click no longer changes global name mode");
+        names.ToggleAll();names.Reset();Check(!names.AllVisible&&!names.Visible(1),"new level clears prior NPC name state");
+        var migrationRoot=System.IO.Path.GetFullPath("_mod_work/MenuChecks/wheel-migration");System.IO.Directory.CreateDirectory(migrationRoot);
+        var own=System.IO.Path.Combine(migrationRoot,"keyboard.cfg");var legacy=System.IO.Path.Combine(migrationRoot,"qol.cfg");
+        System.IO.File.WriteAllText(own,"[操作]\n随身界面允许移动 = true");System.IO.File.WriteAllText(legacy,"[地图]\n滚轮缩放步长 = 0.7");
+        Check(WheelSettingsMigration.ReadLegacy(own,legacy)==.7f,"wheel setting imports the previous QoL value when no keyboard value exists");
+        System.IO.File.WriteAllText(own,"[地图]\n滚轮缩放步长 = 0.9");
+        Check(!WheelSettingsMigration.ReadLegacy(own,legacy).HasValue,"existing keyboard wheel setting always wins over legacy QoL config");
+        System.IO.File.WriteAllText(own,"");System.IO.File.WriteAllText(legacy,"[地图]\n滚轮缩放步长 = NaN");
+        Check(!WheelSettingsMigration.ReadLegacy(own,legacy).HasValue,"invalid legacy wheel settings do not poison new config");
+        System.IO.File.WriteAllText(legacy,"[地图]\n滚轮缩放步长 = 9");Check(WheelSettingsMigration.ReadLegacy(own,legacy)==2f,"imported wheel value stays within the original accepted range");
+        var oldInput=System.IO.Path.Combine(migrationRoot,"te2_KeyboardTweak.cfg");
+        System.IO.File.WriteAllText(oldInput,"[操作]\n背包HUD始终显示 = false\n多tab左键优化 = true");
+        Check(InputSettingMigration.Read(migrationRoot,"背包HUD始终显示")==false&&InputSettingMigration.Read(migrationRoot,"多tab左键优化")==true,"moving settings back to QoL preserves explicit false and true values");
+        Check(!InputSettingMigration.Read(migrationRoot,"不存在").HasValue,"missing migrated setting keeps its declared default");
         Near(MapZoomMath.Apply(3,1,8,1,.5f),3.5f,"wheel-up applies fixed configured zoom step");
         Near(MapZoomMath.Apply(3,1,8,-1,.5f),2.5f,"wheel-down applies inverse step");
         Near(MapZoomMath.Apply(3,1,8,3,.5f),4.5f,"multiple wheel detents in one frame are retained");
@@ -360,7 +377,7 @@ class Program
         for(int i=0;i<60;i++)
         {
             var owner=new Character{Identity=20000+i};owner.m_CharacterCustomisation.m_DisplayName="NPC "+i;
-            var container=new ItemContainer{Owner=owner};
+            var container=new ItemContainer{Owner=owner,m_ContainerType=ItemContainer.ItemContainerType.DeskInmate};
             for(int j=0;j<12;j++)container.Items.Add(new Item{ItemDataID=j});
             container.Hidden.Add(new Item{ItemDataID=99});
             var desk=new DeskInteraction{Identity=i+1,Owner=owner,m_LinkedItemContainer=container};
@@ -412,6 +429,106 @@ class Program
         Check(!TrackingPresentation.Same(new[]{"wood"},new string[0]),"completed target removal still refreshes HUD rows");
         DeskInteraction.Inmates.Clear();DeskInteraction.Players.Clear();
     }
+    static void CheckExpandedSources()
+    {
+        var player=new Player{Identity=9000};
+        var npc=new Character{Identity=9001};var guard=new Character{Identity=9002};var teammate=new Player{Identity=9003};
+        var pocket=new ItemContainer{Owner=npc,m_ContainerType=ItemContainer.ItemContainerType.Inmate};npc.m_ItemContainer=pocket;
+        var guardPocket=new ItemContainer{Owner=guard,m_ContainerType=ItemContainer.ItemContainerType.Guard};guard.m_ItemContainer=guardPocket;
+        var friendlyPocket=new ItemContainer{Owner=teammate,m_ContainerType=ItemContainer.ItemContainerType.Inmate};teammate.m_ItemContainer=friendlyPocket;
+        pocket.Items.Add(new Item{ItemDataID=11});guardPocket.Hidden.Add(new Item{ItemDataID=99});friendlyPocket.Items.Add(new Item{ItemDataID=999});
+        var stock=new ItemContainer{m_ContainerType=ItemContainer.ItemContainerType.Vendor};stock.Items.Add(new Item{ItemDataID=11});stock.Items.Add(new Item{ItemDataID=22});
+        var vendor=new Vendor{Character=npc,Container=stock};
+        NPCManager.Instance=new NPCManager();NPCManager.Instance.m_AICharacters.AddRange(new[]{new AICharacter{m_Character=npc},new AICharacter{m_Character=guard},new AICharacter{m_Character=teammate}});
+        VendorManager.Instance=new VendorManager();VendorManager.Instance.Vendors[npc]=vendor;
+        var index=new NpcInventoryIndex();index.Synchronize();index.RefreshDirty();
+        Check(index.Choose(player,11,null).Kind==TrackingSourceKind.Pocket,"NPC pocket is preferred over a merchant selling the same item");
+        Check(index.Choose(player,22,null).Vendor==vendor,"current merchant stock is a fallback tracking source");
+        Check(index.Choose(player,99,null)==null,"hidden NPC keys are not tracking targets");
+        Check(index.Choose(player,999,null)==null&&friendlyPocket.Reads==0,"teammate pockets are excluded before inventory reads");
+        int reads=pocket.Reads+guardPocket.Reads+stock.Reads,version=index.Version;
+        for(int i=0;i<10000;i++){index.RefreshDirty();index.Choose(player,11,null);}
+        Check(pocket.Reads+guardPocket.Reads+stock.Reads==reads&&index.Version==version,"10000 idle NPC target queries do not reread inventories");
+        pocket.Items.Clear();pocket.OnItemsChangedEvent();index.RefreshDirty();var merchant=index.Choose(player,11,null);
+        Check(merchant.Kind==TrackingSourceKind.Vendor,"last pocket item removed retargets a selling merchant");
+        pocket.Items.Add(new Item{ItemDataID=11});pocket.OnItemsChangedEvent();index.RefreshDirty();
+        Check(index.Choose(player,11,merchant).Kind==TrackingSourceKind.Pocket,"a restocked pocket takes priority over the previous merchant target");
+        stock.Items.Clear();stock.OnItemsChangedEvent();index.RefreshDirty();Check(index.Choose(player,22,merchant)==null,"sold-out merchant clears its marker");
+        reads=pocket.Reads+guardPocket.Reads+stock.Reads;npc.transform.position=new Vector3(15,0,0);version=index.Version;
+        index.Synchronize();index.RefreshDirty();
+        Check(index.Version==version&&pocket.Reads+guardPocket.Reads+stock.Reads==reads,"NPC movement neither rereads inventories nor invalidates tracking targets");
+        VendorManager.Instance.Vendors.Clear();index.Synchronize();index.RefreshDirty();Check(stock.OnItemsChangedEvent==null,"expired vendor stock is unregistered");
+        index.Dispose();Check(pocket.OnItemsChangedEvent==null&&guardPocket.OnItemsChangedEvent==null,"canceling tracking releases NPC inventory subscriptions");
+        var shown=new System.Collections.Generic.List<Item>();var shared=new Item{ItemDataID=7};pocket.Items.Clear();pocket.Hidden.Clear();
+        pocket.Items.Add(shared);pocket.Hidden.Add(shared);pocket.Hidden.Add(new Item{ItemDataID=8});NpcPocketContents.Read(pocket,shown);
+        Check(shown.Count==1&&shown[0]==shared,"read-only pocket preview includes hidden items without duplicate references");
+        Check(pocket.Items.Count==1&&pocket.Hidden.Count==2,"inspection projection never moves or deletes pocket items");
+        var publicDesk=new DeskInteraction{Identity=101,m_LinkedItemContainer=new ItemContainer()};publicDesk.m_LinkedItemContainer.Items.Add(new Item{ItemDataID=88});
+        var npcDesk=new DeskInteraction{Identity=102,Owner=npc,m_LinkedItemContainer=new ItemContainer{Owner=npc,m_ContainerType=ItemContainer.ItemContainerType.Desk}};
+        npcDesk.m_LinkedItemContainer.Items.Add(new Item{ItemDataID=88});npcDesk.transform.position=new Vector3(100,0,0);
+        var doctor=new Character{Identity=9004,m_CharacterRole=CharacterRole.Medic};
+        var doctorDesk=new DeskInteraction{Identity=103,Owner=doctor,m_LinkedItemContainer=new ItemContainer{Owner=doctor}};
+        doctorDesk.m_LinkedItemContainer.Items.Add(new Item{ItemDataID=88});doctorDesk.transform.position=new Vector3(20,0,0);
+        var all=new[]{publicDesk,npcDesk,doctorDesk};var desks=new DeskContentIndex();desks.Synchronize(player,all);desks.RefreshDirty();
+        Check(desks.Choose(player,88,publicDesk)==npcDesk,"NPC desk is preferred over nearer public or medical storage");
+        npcDesk.m_LinkedItemContainer.Items.Clear();npcDesk.m_LinkedItemContainer.OnItemsChangedEvent();desks.RefreshDirty();
+        Check(desks.Choose(player,88,npcDesk)==publicDesk,"unowned desk remains searchable after NPC stock is exhausted");
+        Check(desks.Choose(player,88,doctorDesk)==doctorDesk,"a valid medical desk remains stable among equal-tier sources");
+        var target=new TrackingSource{Desk=doctorDesk};Check(target.Desk==doctorDesk,"desk tracking target preserves the native desk reference");
+        desks.Dispose();NPCManager.Instance=null;VendorManager.Instance=null;
+    }
+    static void CheckRequestedLayouts()
+    {
+        foreach(float scale in new[]{.75f,1f,1.5f,2f})foreach(int drawer in new[]{6,12})
+        {
+            int hidden=18-drawer;var frame=new Rect(0,0,760*scale,650*scale);float cell=106*scale,bottom=20*scale,header=40*scale;
+            var layout=DeskPageLayout.AlignCombined(frame,header,cell,new Vector2(16*scale,16*scale),drawer,hidden,bottom);
+            Check(Math.Abs(layout.HiddenGrid.yMin-bottom)<.001f,"combined desk last row aligns with actual backpack bottom at every scale");
+            Check(Math.Abs(layout.Cell-cell)<.001f,"combined desk uses backpack cell size");
+            float a=layout.DrawerHeader.yMin-layout.DrawerGrid.yMax,b=layout.DrawerGrid.yMin-layout.HiddenHeader.yMax,d=layout.HiddenHeader.yMin-layout.HiddenGrid.yMax;
+            Check(Math.Abs(a-b)<.001f&&Math.Abs(b-d)<.001f&&a>=0,"section labels and grids have equal computed spacing");
+            Check(layout.DrawerHeader.yMax<=frame.yMax+.001f&&layout.HiddenGrid.yMin>=frame.yMin,"aligned sections remain inside native background");
+            Check(Math.Abs(layout.HiddenGrid.height-((hidden/6)*cell+(hidden/6-1)*16*scale))<.001f,"hidden rows match backpack row pitch");
+        }
+        var safe=new Rect(0,0,1920,1080);var ingredient=new Rect(600,500,70,70);
+        foreach(float height in new[]{150f,250f,400f})
+        {
+            var tip=ItemTooltipPlacement.FromCraftIngredient(safe,ingredient,new Vector2(280,height));
+            Check(tip.xMin==ingredient.xMax,"craft material tooltip starts at selected ingredient right edge");
+            Check(Math.Abs(tip.yMax-(ingredient.yMin+ingredient.height*.25f))<.001f,"craft material tooltip overlaps ingredient bottom by 25 percent and grows downward");
+        }
+        Check(BindingDescriptions.Name("ToggleKey",null)=="图例显隐","map key toggle describes its actual legend visibility function");
+        Check(BindingDescriptions.Caption("CycleFilter1","开关地图",true,false)=="向下切换图例","map filter name overrides misleading native localization");
+        Check(BindingDescriptions.Caption("CycleFilter2","切换筛选2",true,false)=="向上切换图例","reverse map filter uses concise direction name");
+        Check(BindingDescriptions.Caption("MoveMap0","地图移动",true,false)=="拖动地图","map mouse drag keeps a clear label");
+        Check(BindingDescriptions.Caption("Alternate_Key1","旧名称",true,false)=="小游戏左"&&BindingDescriptions.Caption("Alternate_Key2","旧名称",true,false)=="小游戏右","minigame actions have concise left and right labels");
+        Check(!BindingDescriptions.Name("UI_Horizontal",null).Contains("已禁用"),"Navigation is configurable rather than forcibly disabled");
+        Check(BindingDescriptions.Name("UnknownAction",null)==null,"unknown untranslated technical action is not exposed in compact controls");
+        Check(BindingDescriptions.Name("LocalizedAction","已翻译动作")=="已翻译动作","native translated labels remain available");
+        Check(BindingDescriptions.Category("MainMap")=="地图","native mapping categories have contextual labels");
+    }
+    static void CheckNpcKeyDiscovery()
+    {
+        var player=new Player{Identity=410,m_MapItemTracker=new MapItemTracker()};
+        var npc=new Character{Identity=411};var pocket=new ItemContainer{Owner=npc,m_ContainerType=ItemContainer.ItemContainerType.Guard};npc.m_ItemContainer=pocket;
+        var hiddenKey=new Item{ItemDataID=100,Key=true};var hiddenCard=new Item{ItemDataID=101,Keycard=true};var visibleKey=new Item{ItemDataID=102,Key=true};
+        pocket.Hidden.AddRange(new[]{hiddenKey,hiddenCard});pocket.Items.Add(visibleKey);
+        NpcPocketKnowledge.Reveal(player,npc);
+        Check(player.m_MapItemTracker.Viewed==1&&player.m_MapItemTracker.Closed==1,"chat uses native visible-inventory discovery callbacks");
+        var shown=new System.Collections.Generic.List<Item>();NpcPocketContents.Read(pocket,shown);
+        Check(shown.Count==1&&shown[0]==visibleKey,"internal keys and hidden cards are not exposed");
+        Check(pocket.Hidden.Count==2&&pocket.Items.Count==1,"discovery leaves ordinary and hidden data unchanged");
+        T17NetView.Views[500]=pocket;var saved=new MapItemTracker.NetSaveData();
+        var record=new MapItemTracker.NetSaveData.NetContainerData{viewID=500};record.itemViewIDs.AddRange(new[]{100,101,102});saved.m_SerializedData.Add(record);
+        var filtered=NpcPocketKnowledge.OrdinarySnapshot(saved);
+        Check(filtered.m_SerializedData.Count==1&&filtered.m_SerializedData[0].itemViewIDs.Count==1&&filtered.m_SerializedData[0].itemViewIDs[0]==102,"old saved map discovery excludes hidden NPC keys");
+        Check(record.itemViewIDs.Count==3,"saved discovery projection does not mutate incoming data");
+        record.itemViewIDs.Remove(102);Check(NpcPocketKnowledge.OrdinarySnapshot(saved).m_SerializedData.Count==0,"all-hidden legacy discovery is removed before native map restore");T17NetView.Views.Clear();
+        var teammate=new Player{Identity=412,m_ItemContainer=new ItemContainer()};NpcPocketKnowledge.Reveal(player,teammate);
+        Check(player.m_MapItemTracker.Viewed==1&&!NpcInspectionPolicy.Human(teammate),"discovery excludes player pockets");
+        NpcPocketKnowledge.Reveal(player,null);NpcPocketKnowledge.Reveal(null,npc);
+        Check(player.m_MapItemTracker.Viewed==1,"missing player or NPC is ignored");
+    }
     static void CheckMultiplayerSettings()
     {
         var cfg=new ConfigFile(System.IO.Path.GetFullPath("_mod_work/MenuChecks/multiplayer.cfg"),false);cfg.SaveOnConfigSet=false;
@@ -445,6 +562,36 @@ class Program
         System.IO.File.WriteAllText(target,"existing personal configuration");ConfigMigration.Prepare(directory,legacy);
         Check(System.IO.File.ReadAllText(target)=="existing personal configuration","existing short-name configuration wins over legacy settings");
         Check(ConfigMigration.Prepare(directory,null)==target,"migration also supports absence of a legacy filename");
+    }
+    static void CheckInventoryDiscard()
+    {
+        for(int capacity=6;capacity<=18;capacity+=6)
+        for(int page=0;page<capacity/6;page++)
+        {
+            Check(InventoryDiscardPolicy.HudIndex(page,-1,6,capacity)==-1,"hand selection stays independent of HUD page "+page);
+            for(int slot=0;slot<6;slot++)
+                Check(InventoryDiscardPolicy.HudIndex(page,slot,6,capacity)==page*6+slot,"HUD selected slot maps to actual item "+page+":"+slot+" capacity "+capacity);
+        }
+        Check(InventoryDiscardPolicy.HudIndex(1,0,6,12)==6,"second HUD page never drops first-page item zero");
+        Check(InventoryDiscardPolicy.HudIndex(2,5,6,18)==17,"third HUD page reaches the last actual inventory item");
+        Check(InventoryDiscardPolicy.HudIndex(2,0,6,12)==InventoryDiscardPolicy.Invalid,"stale out-of-capacity page is rejected");
+        Check(InventoryDiscardPolicy.HudIndex(0,6,6,18)==InventoryDiscardPolicy.Invalid,"nonexistent visual HUD slot is rejected");
+        var hold=new DiscardGesture();
+        Check(hold.Step(true,false,true,1,.5f)==DiscardGestureResult.None,"holding without an initial press cannot discard");
+        hold.Begin();Check(hold.Step(true,false,true,.2f,.5f)==DiscardGestureResult.None,"short press does not discard");
+        Check(hold.Step(false,true,true,0,.5f)==DiscardGestureResult.ShortClick&&!hold.Pressed,"short right click is deferred to release for native hide behavior");
+        hold.Begin();hold.Step(true,false,true,.3f,.5f);
+        Check(hold.Step(true,false,true,.2f,.5f)==DiscardGestureResult.Drop&&hold.Completed,"native hold duration emits one discard");
+        Check(hold.Step(true,false,true,5,.5f)==DiscardGestureResult.None,"holding after discard cannot discard the next shifted item");
+        Check(hold.Step(false,true,true,0,.5f)==DiscardGestureResult.None,"release after long hold cannot also hide or transfer an item");
+        hold.Begin();hold.Step(true,false,true,.2f,.5f);hold.Step(true,false,false,.1f,.5f);
+        Check(hold.Step(true,false,true,1,.5f)==DiscardGestureResult.None&&hold.Cancelled,"leaving the slot or changing its linked item cancels until release");
+        Check(hold.Step(false,true,true,0,.5f)==DiscardGestureResult.None,"cancelled gesture cannot perform a short right-click transfer");
+        hold.Begin();hold.Step(true,false,true,.1f,.5f);
+        Check(hold.Step(false,false,true,0,.5f)==DiscardGestureResult.None&&!hold.Pressed,"lost mouse capture cancels without a synthetic click");
+        hold.Begin();hold.Reset();Check(hold.Step(true,false,true,1,.5f)==DiscardGestureResult.None,"closing menu or losing focus cancels its active hold");
+        hold.Begin();Check(hold.Step(true,false,true,.25f,1f)==DiscardGestureResult.None,"configured native hold duration is respected");
+        Check(hold.Step(true,false,true,.75f,1f)==DiscardGestureResult.Drop,"custom one-second hold completes at the configured threshold");
     }
     static void CheckCollectionProgress()
     {
@@ -779,19 +926,25 @@ class Program
         Plugin.DeskDrawerSlots=config.Bind("Capacity","Drawer",12);
         Plugin.DeskHiddenSlots=config.Bind("Capacity","Hidden",6);
         Plugin.DefaultDeskTab=config.Bind("Desk","DefaultTab",DeskDefaultTab.工作台);
-        Plugin.MultiTabLeftClick=config.Bind("Desk","LeftClick",false);
+        Plugin.SharePlayerDesks=config.Bind("Multiplayer","SharedDesks",false);
+        Plugin.AlwaysHud=config.Bind("UI","AlwaysHud",true);Plugin.LeftClickOptimization=config.Bind("UI","MultiTab",true);
+        foreach(var entry in new[]{Plugin.AlwaysHud,Plugin.LeftClickOptimization})
+        {var setting=new ModSetting(entry,"QoL UI");Check(QoLSettingsPresets.Stage(setting,true)&&(bool)setting.Pending,"QoL UI recommendation enables the moved setting");Check(QoLSettingsPresets.Stage(setting,false)&&!(bool)setting.Pending,"native preset disables the optional UI behavior");}
+        var sharing=new ModSetting(Plugin.SharePlayerDesks,"玩家工作台共享");
+        Check(QoLSettingsPresets.Stage(sharing,true)&&(bool)sharing.Pending,"recommended preset enables shared player desks");
+        Check(QoLSettingsPresets.Stage(sharing,false)&&!(bool)sharing.Pending,"original preset keeps private player desks");
         Plugin.CraftOpacity=config.Bind("Craft","Opacity",.25f,new ConfigDescription("",new AcceptableValueRange<float>(.25f,1)));
         Plugin.CraftHighlight=config.Bind("Craft","Highlight",false);
-        Plugin.MapZoomStep=config.Bind("Map","Step",.4f,new ConfigDescription("",new AcceptableValueRange<float>(.1f,2)));
+        var wheel=config.Bind("地图","滚轮缩放步长",.4f,new ConfigDescription("",new AcceptableValueRange<float>(.1f,2),new System.Collections.Generic.KeyValuePair<string,object>("RecommendedValue",.4f)));
         Plugin.PotatoReductionSeconds=config.Bind("Interaction","Potato",10,new ConfigDescription("",new AcceptableValueRange<int>(10,60)));
         Plugin.DeskSearchRate=config.Bind("Desk","Search",1f,new ConfigDescription("",new AcceptableValueRange<float>(0,1)));
         Plugin.MovementRate=config.Bind("Player","Movement",1f,new ConfigDescription("",new AcceptableValueRange<float>(1,3)));
         var settings=new[]{new ModSetting(Plugin.BackpackSlots,"Backpack",0),new ModSetting(Plugin.DeskDrawerSlots,"Drawer",2),new ModSetting(Plugin.DeskHiddenSlots,"Hidden",1),
-            new ModSetting(Plugin.DefaultDeskTab,"Default tab"),new ModSetting(Plugin.MultiTabLeftClick,"Left click"),new ModSetting(Plugin.CraftOpacity,"Opacity"),
-            new ModSetting(Plugin.CraftHighlight,"Highlight"),new ModSetting(Plugin.MapZoomStep,"Zoom"),new ModSetting(Plugin.PotatoReductionSeconds,"Potato"),
+            new ModSetting(Plugin.DefaultDeskTab,"Default tab"),new ModSetting(Plugin.CraftOpacity,"Opacity"),
+            new ModSetting(Plugin.CraftHighlight,"Highlight"),new ModSetting(wheel,"Zoom"),new ModSetting(Plugin.PotatoReductionSeconds,"Potato"),
             new ModSetting(Plugin.DeskSearchRate,"Search"),new ModSetting(Plugin.MovementRate,"Movement")};
-        var original=new object[]{6,12,6,DeskDefaultTab.工作台,false,.25f,false,.4f,10,1f,1f};
-        var recommended=new object[]{12,6,12,DeskDefaultTab.隐藏隔间,true,.4f,true,.4f,60,.2f,1.25f};
+        var original=new object[]{6,12,6,DeskDefaultTab.工作台,.25f,false,.4f,10,1f,1f};
+        var recommended=new object[]{12,6,12,DeskDefaultTab.隐藏隔间,.4f,true,.4f,60,.2f,1.25f};
         for(int i=0;i<settings.Length;i++)
         {
             Check(QoLSettingsPresets.Stage(settings[i],true),"recommended preset recognizes setting "+i);
@@ -804,8 +957,8 @@ class Program
             Check(QoLSettingsPresets.Stage(settings[i],false)&&object.Equals(settings[i].Pending,original[i]),"original preset restores native setting "+i);
             Check(object.Equals(settings[i].Entry.BoxedValue,recommended[i]),"original preset does not apply or truncate items before confirmation "+i);
         }
-        Check(settings[7].Display=="0.4"&&(float)settings[7].Pending==.4f,"original preset preserves the default wheel convenience improvement");
-        Near(MapZoomMath.Apply(3,1,8,1,(float)settings[7].Pending),3.4f,"original preset still uses fixed wheel increments");
+        Check(settings[6].Display=="0.4"&&(float)settings[6].Pending==.4f,"original preset preserves the default wheel convenience improvement");
+        Near(MapZoomMath.Apply(3,1,8,1,(float)settings[6].Pending),3.4f,"original preset still uses fixed wheel increments");
         Check(CapacityPolicy.RequiresShrinkConfirmation(12,6,12,(int)settings[0].Pending,(int)settings[1].Pending,(int)settings[2].Pending),"applying original preset after recommended capacity requires existing shrink confirmation");
         CapacityPolicy.DeskMaximum=18;
         var small=new ModSetting(Plugin.DeskDrawerSlots,"Smaller panel",2);QoLSettingsPresets.Stage(small,true);
@@ -844,7 +997,7 @@ class Program
         foreach(float native in new[]{.5f,3f,5f})
         foreach(float rate in new[]{0f,.1f,.5f,1f})
             Near(InteractionTimingPolicy.DeskSeconds(native,true,rate),native*rate,"each desk native duration is scaled independently "+native+" / "+rate);
-        Near(InteractionTimingPolicy.DeskSeconds(.5f,false,0),.5f,"cutlery trays and other ownerless containers retain native search duration");
+        Near(InteractionTimingPolicy.DeskSeconds(.5f,false,0),0,"ownerless desks and cutlery accept instant search");
         Near(InteractionTimingPolicy.DeskSeconds(0,true,.5f),0,"an instant native interaction remains instant");
         Near(InteractionTimingPolicy.NormalizeDeskRate(float.NaN),1,"invalid manual float falls back to native setting");
         Near(InteractionTimingPolicy.NormalizeDeskRate(float.PositiveInfinity),1,"infinite search value cannot exceed native maximum");
@@ -876,10 +1029,10 @@ class Program
         desks.Add(new DeskSearchCandidate{Key=1,OwnerKey=10,HasOwner=true,HasItem=true,DistanceSquared=0});
         Check(DeskSearchPolicy.Choose(desks,10,0)==0,"player-owned desk is excluded even when it contains the requested item");
         Check(DeskSearchPolicy.Choose(desks,10,1)==0,"a previously targeted desk cannot bypass own-desk exclusion");
-        desks.Add(new DeskSearchCandidate{Key=2,HasOwner=false,HasItem=true,DistanceSquared=1});
-        Check(DeskSearchPolicy.Choose(desks,10,0)==0,"unowned storage is outside other people's desks search");
+        desks.Add(new DeskSearchCandidate{Key=2,HasOwner=false,HasItem=true,Priority=1,DistanceSquared=1});
+        Check(DeskSearchPolicy.Choose(desks,10,0)==2,"unowned storage participates in secondary desk search");
         desks.Add(new DeskSearchCandidate{Key=3,OwnerKey=20,HasOwner=true,HasItem=false,DistanceSquared=2});
-        Check(DeskSearchPolicy.Choose(desks,10,0)==0,"an empty foreign desk is not marked");
+        Check(DeskSearchPolicy.Choose(desks,10,0)==2,"empty NPC storage falls back to matching public storage");
         desks.Add(new DeskSearchCandidate{Key=4,OwnerKey=30,HasOwner=true,HasItem=true,DistanceSquared=20});
         desks.Add(new DeskSearchCandidate{Key=5,OwnerKey=40,HasOwner=true,HasItem=true,DistanceSquared=10});
         Check(DeskSearchPolicy.Choose(desks,10,0)==5,"initial tracking chooses one nearest foreign desk containing the item");
@@ -888,7 +1041,7 @@ class Program
         Check(DeskSearchPolicy.Choose(desks,10,4)==5,"removing the last requested item retargets another matching desk");
         Check(DeskSearchPolicy.Choose(desks,10,99)==5,"a destroyed or unregistered previous desk is replaced");
         emptied=desks[4];emptied.HasItem=false;desks[4]=emptied;
-        Check(DeskSearchPolicy.Choose(desks,10,5)==0,"no remaining foreign match clears the old marker");
+        Check(DeskSearchPolicy.Choose(desks,10,5)==2,"empty NPC storage retargets matching public storage");
         var refilled=desks[2];refilled.HasItem=true;desks[2]=refilled;
         Check(DeskSearchPolicy.Choose(desks,10,0)==3,"later desk restocking makes a missing item trackable");
         desks.Add(new DeskSearchCandidate{Key=6,OwnerKey=50,HasOwner=true,HasItem=true,DistanceSquared=2});

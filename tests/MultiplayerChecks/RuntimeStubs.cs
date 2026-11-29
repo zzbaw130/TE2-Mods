@@ -24,7 +24,7 @@ namespace UnityEngine
         public GameObject gameObject=new GameObject();
         public T GetComponent<T>() where T:class {Resources.ComponentLookups++;if(this is T)return this as T;object v;return gameObject.Components.TryGetValue(typeof(T),out v)?v as T:null;}
     }
-    public class GameObject {public Scene scene=new Scene();public readonly Dictionary<Type,object> Components=new Dictionary<Type,object>();}
+    public class GameObject {public bool activeInHierarchy;public Scene scene=new Scene();public readonly Dictionary<Type,object> Components=new Dictionary<Type,object>();}
     public struct Scene {public bool IsValid(){return true;}}
     public static class Resources
     {
@@ -87,13 +87,13 @@ namespace TE2_Qol
     {
         internal static BepInEx.Configuration.ConfigFile Cfg=new BepInEx.Configuration.ConfigFile();internal static TestLog Log=new TestLog();
         internal static BepInEx.Configuration.ConfigEntry<int> BackpackSlots,DeskDrawerSlots,DeskHiddenSlots,PotatoReductionSeconds;
-        internal static BepInEx.Configuration.ConfigEntry<float> DeskSearchRate,MovementRate;
+        internal static BepInEx.Configuration.ConfigEntry<float> DeskSearchRate,MovementRate;internal static BepInEx.Configuration.ConfigEntry<bool> SharePlayerDesks;
         internal static int BackpackCapacity(){return MultiplayerSession.Settings.Backpack;}internal static int DrawerCapacity(){return MultiplayerSession.Settings.Drawer;}internal static int HiddenCapacity(){return MultiplayerSession.Settings.Hidden;}
     }
     internal static class InventoryPaging {internal static void RestoreNative(PlayerInventoryMenu menu){}}
     internal static class NativeInventoryState {internal static void Restore(PlayerInventoryHUD menu,string name){}}
     internal static class HudPaging {internal static void Adjust(PlayerInventoryHUD menu){}}
-    internal static class DeskTabs {internal static void Rebind(DeskMenu menu){}}
+    internal static class DeskTabs {internal static void Rebind(DeskMenu menu){}internal static void Shown(DeskMenu menu){}}
     internal static class DeskLayout {internal static void Prepare(DeskMenu menu){}internal static void Apply(DeskMenu menu,string reason){}}
     internal static class QoLMenuPage {internal static int Refreshes;internal static void RefreshNetworkState(){Refreshes++;}}
 }

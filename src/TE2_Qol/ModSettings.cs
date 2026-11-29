@@ -131,6 +131,7 @@ namespace TE2_Qol
 
     internal sealed class ModSettingsGroup
     {
+        internal string Id;
         internal string Name;
         internal readonly List<ModSetting> Settings = new List<ModSetting>();
     }
@@ -146,14 +147,22 @@ namespace TE2_Qol
             else if(object.ReferenceEquals(entry,Plugin.DeskDrawerSlots))value=recommended?6d:12d;
             else if(object.ReferenceEquals(entry,Plugin.DeskHiddenSlots))value=recommended?12d:6d;
             else if(object.ReferenceEquals(entry,Plugin.DefaultDeskTab))value=recommended?DeskDefaultTab.隐藏隔间:DeskDefaultTab.工作台;
-            else if(object.ReferenceEquals(entry,Plugin.MultiTabLeftClick))value=recommended;
+            else if(object.ReferenceEquals(entry,Plugin.SharePlayerDesks))value=recommended;
+            else if(object.ReferenceEquals(entry,Plugin.AlwaysHud)||object.ReferenceEquals(entry,Plugin.LeftClickOptimization))value=recommended;
             else if(object.ReferenceEquals(entry,Plugin.CraftOpacity))value=recommended?.4f:CraftOpacityPolicy.Minimum;
             else if(object.ReferenceEquals(entry,Plugin.CraftHighlight))value=recommended;
-            else if(object.ReferenceEquals(entry,Plugin.MapZoomStep))value=.4f;
             else if(object.ReferenceEquals(entry,Plugin.PotatoReductionSeconds))value=recommended?60:10;
             else if(object.ReferenceEquals(entry,Plugin.DeskSearchRate))value=recommended?.2f:1f;
             else if(object.ReferenceEquals(entry,Plugin.MovementRate))value=recommended?1.25f:1f;
-            else return false;
+            else
+            {
+                // Other plugins may expose preset metadata without giving this
+                // settings UI ownership of their configuration or behavior.
+                bool tagged=false;value=entry.DefaultValue;
+                foreach(var tag in entry.Description.Tags)if(tag is KeyValuePair<string,object>)
+                {var preset=(KeyValuePair<string,object>)tag;if(preset.Key=="RecommendedValue"){if(recommended)value=preset.Value;tagged=true;break;}}
+                if(!tagged)return false;
+            }
             if(setting.Numeric)setting.SetNumber(Convert.ToDouble(value,CultureInfo.InvariantCulture));
             else setting.Pending=value;
             return true;
@@ -165,15 +174,17 @@ namespace TE2_Qol
         internal static List<ModSettingsGroup> Read()
         {
             var groups = new List<ModSettingsGroup>();
-            var own = new ModSettingsGroup { Name = "TE2_QoL" };
+            var own = new ModSettingsGroup { Name = "TE2_QoL",Id="com.trisoil.esc2tweaks" };
             own.Settings.Add(new ModSetting(Plugin.BackpackSlots, "背包容量", 0));
+            own.Settings.Add(new ModSetting(Plugin.BackpackHudDisplay, "背包HUD展示方式"));
+            own.Settings.Add(new ModSetting(Plugin.AlwaysHud,"背包HUD始终显示"));
             own.Settings.Add(new ModSetting(Plugin.DeskDrawerSlots, "工作台容量", 2));
             own.Settings.Add(new ModSetting(Plugin.DeskHiddenSlots, "隐藏隔间容量", 1));
             own.Settings.Add(new ModSetting(Plugin.DefaultDeskTab, "默认工作台tab"));
-            own.Settings.Add(new ModSetting(Plugin.MultiTabLeftClick, "多tab左键优化"));
+            own.Settings.Add(new ModSetting(Plugin.LeftClickOptimization,"多tab左键优化"));
+            own.Settings.Add(new ModSetting(Plugin.SharePlayerDesks, "玩家工作台共享"));
             own.Settings.Add(new ModSetting(Plugin.CraftOpacity, "制作项不透明度") { Step=CraftOpacityPolicy.Step });
             own.Settings.Add(new ModSetting(Plugin.CraftHighlight, "可制作项绿色高亮"));
-            own.Settings.Add(new ModSetting(Plugin.MapZoomStep, "地图滚轮缩放步长"));
             own.Settings.Add(new ModSetting(Plugin.PotatoReductionSeconds, "削土豆时间减少") { Step=InteractionTimingPolicy.PotatoStep });
             own.Settings.Add(new ModSetting(Plugin.DeskSearchRate, "工作台搜索速率") { Step=InteractionTimingPolicy.DeskStep });
             own.Settings.Add(new ModSetting(Plugin.MovementRate, "移动速率") { Step=InteractionTimingPolicy.MovementStep });
@@ -184,7 +195,7 @@ namespace TE2_Qol
             {
                 var info = plugins[i];
                 if (info.Instance == null || info.Metadata.GUID == "com.trisoil.esc2tweaks") continue;
-                var group = new ModSettingsGroup { Name = info.Metadata.Name };
+                var group = new ModSettingsGroup { Name = info.Metadata.Name,Id=info.Metadata.GUID };
                 foreach (var pair in info.Instance.Config)
                     group.Settings.Add(new ModSetting(pair.Value, pair.Key.Section + " / " + pair.Key.Key));
                 groups.Add(group);

@@ -33,6 +33,13 @@ namespace TE2_Qol
         private string _statusMessage;
         private ModSetting _hovered;
         private readonly List<EditorRow> _rows = new List<EditorRow>();
+        private readonly List<EditorGroup> _groups = new List<EditorGroup>();
+        private static readonly HashSet<string> CollapsedGroups = new HashSet<string>();
+        private sealed class EditorGroup
+        {
+            internal string Id;internal RectTransform Rect;internal T17Button Button;internal T17Text Arrow;
+            internal RectTransform Empty;internal readonly List<EditorRow> Rows=new List<EditorRow>();
+        }
         internal string Heading { get; private set; }
 
         internal static bool TryCreate(OptionsSettingsMenu source, out QoLMenuPage page)
@@ -267,40 +274,68 @@ namespace TE2_Qol
         private void BuildRows()
         {
             _hovered=null;
-            _rows.Clear();
+            _rows.Clear();_groups.Clear();
             while (_content.childCount > 0) UnityEngine.Object.DestroyImmediate(_content.GetChild(0).gameObject);
             var groups = ModSettingsCatalog.Read();
-            Heading = groups.Count == 1 ? groups[0].Name : "模组配置";
-            float offset = 0f;
+            Heading = "模组配置";
             for (int g = 0; g < groups.Count; g++)
             {
-                if (groups.Count > 1)
-                {
-                    var heading = UiFactory.Node("Mod_" + g, _content);
-                    var rect = heading.transform as RectTransform;
-                    SetRowRect(rect, offset, 44f);
-                    UiFactory.Text(heading, _font, groups[g].Name, 28, _textColor, TextAnchor.MiddleLeft);
-                    offset += 52f;
-                }
+                var group=CreateGroup(groups[g],g);_groups.Add(group);
                 if (groups[g].Settings.Count == 0)
                 {
                     var empty = UiFactory.Node("NoSettings", _content);
-                    SetRowRect(empty.transform as RectTransform, offset, 36f);
+                    group.Empty=empty.transform as RectTransform;
                     UiFactory.Text(empty, _font, "此模组没有可配置项目。", 22, _textColor, TextAnchor.MiddleLeft);
-                    offset += 44f;
                 }
                 for (int i = 0; i < groups[g].Settings.Count; i++)
                 {
                     var go = UnityEngine.Object.Instantiate(_rowTemplate, _content);
                     go.name = "Setting_" + g + "_" + i;
-                    SetRowRect(go.transform as RectTransform, offset, _rowHeight);
+                    SetRowRect(go.transform as RectTransform, 0f, _rowHeight);
                     var row = new EditorRow(this, go, groups[g].Settings[i]);
-                    _rows.Add(row); go.SetActive(true); offset += _rowHeight + 8f;
+                    _rows.Add(row);group.Rows.Add(row);go.SetActive(true);
                 }
             }
-            _content.sizeDelta = new Vector2(0f, Mathf.Max(0f, offset - 8f));
             _content.anchoredPosition = Vector2.zero;
-            WireNavigation();
+            LayoutGroups(null);
+        }
+
+        private EditorGroup CreateGroup(ModSettingsGroup settings,int index)
+        {
+            var group=new EditorGroup{Id=string.IsNullOrEmpty(settings.Id)?settings.Name:settings.Id};
+            var go=UiFactory.Node("Mod_"+index,_content);group.Rect=go.transform as RectTransform;
+            float height=_rowHeight*.75f,gap=_rowHeight/8f;
+            SetRowRect(group.Rect,0f,height);
+            var image=UiFactory.Image(go,null,new Color(_textColor.r,_textColor.g,_textColor.b,.08f),true);
+            group.Button=UiFactory.Button(go,image,null);
+            var title=UiFactory.Node("Title",go.transform);
+            var text=UiFactory.Text(title,_font,settings.Name,28,_textColor,TextAnchor.MiddleLeft);
+            var rect=title.transform as RectTransform;rect.anchorMin=Vector2.zero;rect.anchorMax=Vector2.one;rect.offsetMin=new Vector2(gap,0);rect.offsetMax=new Vector2(-height,0);
+            text.horizontalOverflow=HorizontalWrapMode.Wrap;text.resizeTextForBestFit=true;text.resizeTextMinSize=text.fontSize/2;text.resizeTextMaxSize=text.fontSize;
+            var arrow=UiFactory.Node("Expand",go.transform);group.Arrow=UiFactory.Text(arrow,_font,string.Empty,text.fontSize,_textColor);
+            rect=arrow.transform as RectTransform;rect.anchorMin=new Vector2(1,0);rect.anchorMax=Vector2.one;rect.pivot=new Vector2(1,.5f);rect.sizeDelta=new Vector2(height,0);rect.anchoredPosition=Vector2.zero;
+            group.Button.onClick.AddListener(delegate{if(!CollapsedGroups.Add(group.Id))CollapsedGroups.Remove(group.Id);LayoutGroups(group);});
+            group.Button.OnButtonSelect+=delegate(T17Button button){Reveal(group.Rect);};
+            return group;
+        }
+
+        private void LayoutGroups(EditorGroup anchor)
+        {
+            float current=_content.anchoredPosition.y,anchorY=anchor!=null?-anchor.Rect.anchoredPosition.y-current:0f;
+            float offset=0f,gap=_rowHeight/8f,headerHeight=_rowHeight*.75f;
+            foreach(var group in _groups)
+            {
+                bool expanded=!CollapsedGroups.Contains(group.Id);
+                SetRowRect(group.Rect,offset,headerHeight);offset+=headerHeight+gap;
+                group.Arrow.text=expanded?"▼":"▶";
+                if(group.Empty!=null){group.Empty.gameObject.SetActive(expanded);if(expanded){SetRowRect(group.Empty,offset,headerHeight);offset+=headerHeight+gap;}}
+                foreach(var row in group.Rows){row.RowRect.gameObject.SetActive(expanded);if(expanded){SetRowRect(row.RowRect,offset,_rowHeight);offset+=_rowHeight+gap;}}
+            }
+            _content.sizeDelta=new Vector2(0f,Mathf.Max(0f,offset-gap));
+            float desired=anchor!=null?-anchor.Rect.anchoredPosition.y-anchorY:current;
+            _scroll.velocity=Vector2.zero;
+            _content.anchoredPosition=new Vector2(0f,Mathf.Clamp(desired,0f,Mathf.Max(0f,_content.rect.height-_viewport.rect.height)));
+            WireNavigation();RefreshStatus();
         }
 
         private static void SetRowRect(RectTransform rect, float offset, float height)
@@ -312,20 +347,22 @@ namespace TE2_Qol
 
         private void WireNavigation()
         {
-            var available=new List<EditorRow>();
-            foreach(var row in _rows)if(!row.Setting.Locked)available.Add(row);
+            var available=new List<Selectable>();var editors=new Dictionary<Selectable,EditorRow>();
+            foreach(var group in _groups)
+            {available.Add(group.Button);foreach(var row in group.Rows)if(row.RowRect.gameObject.activeSelf&&!row.Setting.Locked){available.Add(row.First);editors[row.First]=row;}}
             for (int i = 0; i < available.Count; i++)
             {
-                var row = available[i];
-                Selectable above = i > 0 ? available[i - 1].First : null;
-                Selectable below = i + 1 < available.Count ? available[i + 1].First : _apply;
-                row.Wire(above, below);
+                var selectable=available[i];EditorRow row;
+                Selectable above = i > 0 ? available[i - 1] : null;
+                Selectable below = i + 1 < available.Count ? available[i + 1] : _apply;
+                if(editors.TryGetValue(selectable,out row))row.Wire(above,below);
+                else{var headerNav=selectable.navigation;headerNav.mode=Navigation.Mode.Explicit;headerNav.selectOnUp=above;headerNav.selectOnDown=below;headerNav.selectOnLeft=null;headerNav.selectOnRight=null;selectable.navigation=headerNav;}
             }
-            m_TopSelectable = available.Count > 0 ? available[0].First : _apply;
+            m_TopSelectable = available.Count > 0 ? available[0] : _apply;
             m_BottomSelectable = _apply; m_LeftSelectable = m_TopSelectable; m_RightSelectable = _apply;
             var nav = _apply.navigation; nav.mode = Navigation.Mode.Explicit;
             nav.selectOnLeft = _recommended; nav.selectOnRight = null;
-            nav.selectOnUp = available.Count > 0 ? available[available.Count - 1].First : null;
+            nav.selectOnUp = available.Count > 0 ? available[available.Count - 1] : null;
             nav.selectOnDown = null; _apply.navigation = nav;
             nav = _defaults.navigation; nav.mode = Navigation.Mode.Explicit;
             nav.selectOnRight = _recommended; nav.selectOnLeft = null;
@@ -443,6 +480,7 @@ namespace TE2_Qol
         private sealed class EditorRow
         {
             internal readonly ModSetting Setting;
+            internal RectTransform RowRect {get{return _rect;}}
             private readonly QoLMenuPage _page;
             private readonly RectTransform _rect;
             private readonly T17StatsSlider _stats;

@@ -4,26 +4,25 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 namespace TE2_Qol
 {
-    internal static class DeskClickPatches
+    internal static class DeskLeftClick
     {
-        [HarmonyPrefix,HarmonyPatch(typeof(T17Button),"OnPointerClick")]
-        private static bool PointerClick(T17Button __instance,PointerEventData eventData)
+        public static bool PointerClick(T17Button __instance,PointerEventData eventData,bool enabled)
         {
-            if(eventData==null||eventData.button!=PointerEventData.InputButton.Left||!Plugin.MultiTabLeftClick.Value)return true;
+            if(eventData==null||eventData.button!=PointerEventData.InputButton.Left||!enabled)return true;
             var slot=__instance.GetComponentInParent<InventoryItem>();if(slot==null)return true;
             var root=slot.GetComponentInParent<InGameRootMenu>();
             if(root==null||root.m_CurrentInGameMenuType!=InGameRootMenu.InGameMenuTypeToOpen.Desk)return true;
             var desk=root.GetCurrentOpenMenu() as DeskMenu;
-            if(desk==null||!DeskClickRoute.Enabled(DeskLayout.Split(desk),Plugin.MultiTabLeftClick.Value,true))return true;
+            if(desk==null||!DeskClickRoute.Enabled(DeskLayout.Split(desk),enabled,true))return true;
             if(!__instance.IsActive()||!__instance.IsInteractable()||!__instance.m_bCanInteractWithMouse
-                ||!T17RewiredStandaloneInputModule.ShouldSelectableAcceptPointer(__instance))return true;
+                )return true;
             var pack=slot.GetComponentInParent<PlayerInventoryMenu>();
             bool fromBackpack=pack!=null;
             if(!fromBackpack&&slot.GetComponentInParent<DeskMenu>()!=desk)return true;
             var item=slot.GetLinkedItem();if(item==null)return true;
             try
             {
-                var info=DeskLayout.Information(desk);var player=info.m_Player;var container=info.m_MenuRepresentativeContainer;
+                var info=Traverse.Create(desk).Field("m_GameMenuInformation").GetValue<GameMenuBehaviour.GameMenuInformation>();var player=info.m_Player;var container=info.m_MenuRepresentativeContainer;
                 if(player==null||container==null||player.m_NetView==null||item.m_NetView==null)return true;
                 if(item.IsInUse())return false;
                 if(item.IsQuestItem()&&QuestManager.GetInstance()!=null

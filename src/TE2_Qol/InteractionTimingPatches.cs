@@ -33,7 +33,9 @@ namespace TE2_Qol
 
         internal static float DeskSeconds(DeskInteraction desk)
         {
-            return InteractionTimingPolicy.DeskSeconds(desk.m_DeskOpeningTime,desk.m_DeskOwner!=null,MultiplayerSession.Settings.Search);
+            var settings=MultiplayerSession.Settings;
+            if(PlayerDeskPolicy.Instant(desk.m_DeskOwner is Player,settings.SharedDesks))return 0;
+            return InteractionTimingPolicy.DeskSeconds(desk.m_DeskOpeningTime,desk.m_DeskOwner!=null,settings.Search);
         }
 
         [HarmonyTranspiler,HarmonyPatch(typeof(DeskInteraction),"UpdateInteraction")]

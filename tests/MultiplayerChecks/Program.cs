@@ -26,6 +26,7 @@ class Program
         var s=local??Native;
         Plugin.BackpackSlots=new ConfigEntry<int>(s.Backpack);Plugin.DeskDrawerSlots=new ConfigEntry<int>(s.Drawer);Plugin.DeskHiddenSlots=new ConfigEntry<int>(s.Hidden);
         Plugin.PotatoReductionSeconds=new ConfigEntry<int>(s.Potato);Plugin.DeskSearchRate=new ConfigEntry<float>(s.Search);Plugin.MovementRate=new ConfigEntry<float>(s.Movement);
+        Plugin.SharePlayerDesks=new ConfigEntry<bool>(s.SharedDesks);
         Plugin.Cfg=new ConfigFile();Plugin.Log=new TestLog();QoLMenuPage.Refreshes=0;MultiplayerSession.Initialize();
     }
     static ItemContainer Bag(bool player=true,bool guard=false)
@@ -48,13 +49,33 @@ class Program
         PhotonNetwork.room=room;MultiplayerSession.Ensure();return room;
     }
     static void Main()
-    {Codec();Scopes();Joining();EnvelopeOrdering();SaveAndRestore();AuthorityChanges();Timeouts();Performance();Console.WriteLine("TOTAL "+passed+" checks passed");}
+    {Codec();Scopes();Joining();EnvelopeOrdering();SaveAndRestore();Sharing();AuthorityChanges();Timeouts();Performance();Console.WriteLine("TOTAL "+passed+" checks passed");}
+    static void Sharing()
+    {
+        Reset();var room=Host();MultiplayerSession.Tick();int before=QoLMenuPage.Refreshes;
+        Plugin.SharePlayerDesks.Value=true;MultiplayerSession.HostCommitted();MultiplayerSession.Tick();SessionFrame frame;
+        Check(SessionFrame.TryDecode((string)room.CustomProperties[SessionFrame.Property],out frame)&&frame.Settings.SharedDesks,"host sharing change publishes in the room settings");
+        Check(QoLMenuPage.Refreshes==before+1,"host sharing edit refreshes the menu");
+        string payload=frame.Encode();Reset();Guest(payload);MultiplayerSession.Tick();
+        Check(MultiplayerSession.Settings.SharedDesks&&!Plugin.SharePlayerDesks.Value,"guest uses host sharing without changing its personal config");
+        Check(MultiplayerSession.IsHostControlled(Plugin.SharePlayerDesks)&&(bool)MultiplayerSession.SettingValue(Plugin.SharePlayerDesks),"guest sharing control is read-only and displays the effective value");
+        Plugin.SharePlayerDesks.Value=false;MultiplayerSession.HostCommitted();
+        Check(MultiplayerSession.Settings.SharedDesks,"guest cannot disable host sharing locally");
+        var off=new SessionFrame(1,frame.Epoch,frame.Revision+1,new SessionSettings(6,12,6,10,1,1,false));
+        MultiplayerSession.ReceiveRpc(new PhotonHash{{MultiplayerSession.RpcKey,off.Encode()}},PhotonNetwork.masterClient);MultiplayerSession.Tick();
+        Check(!MultiplayerSession.Settings.SharedDesks,"host disabling sharing updates existing guests");
+    }
     static void Codec()
     {
         var frame=new SessionFrame(1,Epoch,7,Expanded);SessionFrame decoded;var culture=CultureInfo.CurrentCulture;
         try {CultureInfo.CurrentCulture=new CultureInfo("fr-FR");Check(SessionFrame.TryDecode(frame.Encode(),out decoded)&&decoded.Settings.Same(Expanded),"wire values survive comma-decimal cultures");}finally {CultureInfo.CurrentCulture=culture;}
         Check(!SessionFrame.TryDecode(frame.Encode().Replace(SessionFrame.Version,"0.0.0"),out decoded),"network versions must match");
         Check(SessionFrame.TryDecode(frame.Encode().Replace(SessionFrame.Version,"0.0.0"),out decoded,true),"saved settings survive compatible version upgrades");
+        var shared=new SessionFrame(1,Epoch,8,new SessionSettings(12,6,12,60,.2f,1.25f,true));
+        Check(SessionFrame.TryDecode(shared.Encode(),out decoded)&&decoded.Settings.SharedDesks,"shared hidden storage flag survives room and RPC encoding");
+        string legacy="1|1.15.2|1|"+Epoch+"|1|12|6|12|60|0.2|1.25";
+        Check(SessionFrame.TryDecode(legacy,out decoded,true)&&!decoded.Settings.SharedDesks,"old saved gameplay settings migrate with private desks");
+        Check(!SessionFrame.TryDecode(legacy,out decoded),"old network protocol is rejected while old saves remain readable");
         Check(!SessionFrame.TryDecode("malformed",out decoded),"truncated payload is rejected");
         Check(!new SessionSettings(7,12,6,10,1,1).Valid,"fractional capacity rows are rejected");
         Check(!new SessionSettings(24,12,6,10,1,1).Valid,"oversized backpack is rejected");
@@ -124,6 +145,10 @@ class Program
         Reset();var bag=Bag();var desk=Desk();MultiplayerSession.RestorePayload(saved);
         Check(bag.m_MaxSize==18&&desk.m_MaxSize==24&&MultiplayerSession.Settings.Movement==1.25f,"save settings restore before inventory");
         Check(Plugin.BackpackSlots.Value==6,"save restoration keeps personal presets");
+        var sharedSave=new SessionFrame(0,Epoch,1,new SessionSettings(12,6,12,60,.2f,1.25f,true)).Encode();
+        MultiplayerSession.RestorePayload(sharedSave);
+        Check(MultiplayerSession.Settings.SharedDesks&&!Plugin.SharePlayerDesks.Value,"saved sharing policy restores independently of personal preset");
+        MultiplayerSession.RestorePayload(saved);
         ContainerCapacity.BeginRestore();try {for(int i=0;i<18;i++)Check(bag.RestoreItem(i),"expanded saved item "+i+" is retained");}finally{ContainerCapacity.EndRestore();}
         Reset();bag=Bag();desk=Desk();var npc=Bag(false);MultiplayerSession.Ensure();ContainerCapacity.BeginRestore();
         try
@@ -134,6 +159,13 @@ class Program
         }
         finally {ContainerCapacity.EndRestore();}
         Check(bag.Items.Count==24&&bag.m_MaxSize==6&&desk.Hidden.Count==24&&desk.m_MaxHiddenSize==6,"overflow survives while configured limits are restored");
+        var unassigned=Desk();unassigned.Owner=null;unassigned.Desk.Owner=null;
+        ContainerCapacity.BeginRestore();
+        for(int i=0;i<24;i++)Check(unassigned.RestoreItem(i,true),"unassigned desk retains snapshot item until ownership is restored");
+        ContainerCapacity.EndRestore();
+        Check(unassigned.Hidden.Count==24&&unassigned.m_MaxHiddenSize==6,"unassigned desk preserves data without permanent capacity expansion");
+        unassigned.Owner=new Player();unassigned.Desk.Owner=unassigned.Owner;ContainerCapacity.Apply(unassigned);
+        Check(unassigned.Hidden.Count==24,"late player ownership preserves the complete restored list");
         for(int i=0;i<6;i++)bag.Hidden.Add(i);
         ContainerCapacity.BeginReplicated(bag,1);
         Check(bag.m_MaxSize>bag.Items.Count,"accepted hand-to-container replay passes its native precheck after shrink");

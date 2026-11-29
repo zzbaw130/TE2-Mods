@@ -1,8 +1,20 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><EnableDefaultCompileItems>false</EnableDefaultCompileItems><Nullable>disable</Nullable><ImplicitUsings>disable</ImplicitUsings><GameDir>D:\SteamLibrary\steamapps\common\The Escapists 2</GameDir></PropertyGroup>
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><EnableDefaultCompileItems>false</EnableDefaultCompileItems><Nullable>disable</Nullable><ImplicitUsings>disable</ImplicitUsings></PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs" />
+    <Compile Include="..\..\src\te2_KeyboardTweak\InventoryDiscardPolicy.cs" Link="DiscardGesture.cs" />
+    <Compile Include="..\..\src\TE2_Qol\DeskClickRoute.cs" Link="DeskClickRoute.cs" />
+    <Compile Include="..\..\src\TE2_Qol\InputSettingMigration.cs" Link="InputSettingMigration.cs" />
+    <Compile Include="..\..\src\te2_KeyboardTweak\BindingDescriptions.cs" Link="BindingDescriptions.cs" />
+    <Compile Include="..\..\src\TE2_Qol\HudDisplayPolicy.cs" Link="HudDisplayPolicy.cs" />
+    <Compile Include="..\..\src\TE2_Qol\PlayerDeskPolicy.cs" Link="PlayerDeskPolicy.cs" />
+    <Compile Include="..\..\src\TE2_Qol\TrackingSource.cs" Link="TrackingSource.cs" />
+    <Compile Include="..\..\src\TE2_Qol\NpcInventoryIndex.cs" Link="NpcInventoryIndex.cs" />
+    <Compile Include="..\..\src\TE2_Qol\NpcPocketContents.cs" Link="NpcPocketContents.cs" />
+    <Compile Include="..\..\src\TE2_Qol\NpcInspectionPolicy.cs" Link="NpcInspectionPolicy.cs" />
+    <Compile Include="..\..\src\TE2_Qol\NpcPocketKnowledge.cs" Link="NpcPocketKnowledge.cs" />
     <Compile Include="..\..\src\TE2_Qol\ConfigMigration.cs" Link="ConfigMigration.cs" />
+    <Compile Include="..\..\src\TE2_Qol\InventoryDiscardPolicy.cs" Link="InventoryDiscardPolicy.cs" />
     <Compile Include="TrackingStubs.cs" />
     <Compile Include="..\..\src\TE2_Qol\DeskContentIndex.cs" Link="DeskContentIndex.cs" />
     <Compile Include="..\..\src\TE2_Qol\ItemIdSnapshot.cs" Link="ItemIdSnapshot.cs" />
@@ -20,10 +32,12 @@
     <Compile Include="..\..\src\TE2_Qol\ItemTooltipLayout.cs" Link="ItemTooltipLayout.cs" />
     <Compile Include="..\..\src\TE2_Qol\ItemTooltipPlacement.cs" Link="ItemTooltipPlacement.cs" />
     <Compile Include="..\..\src\TE2_Qol\ItemTooltipTransition.cs" Link="ItemTooltipTransition.cs" />
-    <Compile Include="..\..\src\TE2_Qol\MapControlState.cs" Link="MapControlState.cs" />
+    <Compile Include="..\..\src\te2_KeyboardTweak\MapControlState.cs" Link="MapControlState.cs" />
+    <Compile Include="..\..\src\te2_KeyboardTweak\WheelSettingsMigration.cs" Link="WheelSettingsMigration.cs" />
+    <Compile Include="..\..\src\te2_KeyboardTweak\MapNameState.cs" Link="MapNameState.cs" />
     <Compile Include="..\..\src\TE2_Qol\DeskSearchPolicy.cs" Link="DeskSearchPolicy.cs" />
     <Compile Include="..\..\src\TE2_Qol\ItemCollectionProgress.cs" Link="ItemCollectionProgress.cs" />
-    <Reference Include="BepInEx"><HintPath>$(GameDir)\BepInEx\core\BepInEx.dll</HintPath></Reference>
-    <Reference Include="UnityEngine"><HintPath>$(GameDir)\TheEscapists2_Data\Managed\UnityEngine.dll</HintPath></Reference>
+    <Reference Include="BepInEx"><HintPath>D:\SteamLibrary\steamapps\common\The Escapists 2\BepInEx\core\BepInEx.dll</HintPath></Reference>
+    <Reference Include="UnityEngine"><HintPath>D:\SteamLibrary\steamapps\common\The Escapists 2\TheEscapists2_Data\Managed\UnityEngine.dll</HintPath></Reference>
   </ItemGroup>
 </Project>
