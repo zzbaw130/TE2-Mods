@@ -25,7 +25,7 @@ namespace TE2_Qol
         internal int Version {get;private set;}
         internal void Synchronize(Player player)
         {
-            _pass++;Register(DeskInteraction.GetInmateDesks(),player);Register(DeskInteraction.GetPlayerDesks(),player);
+            _pass++;Register(DeskInteraction.GetInmateDesks(),player);
             _stale.Clear();
             foreach(var pair in _entries)if(pair.Value.Seen!=_pass)_stale.Add(pair.Key);
             foreach(int key in _stale){var entry=_entries[key];Unbind(entry);_audit.Remove(entry);_entries.Remove(key);Version++;}
@@ -37,7 +37,7 @@ namespace TE2_Qol
             {
                 if(desk==null||desk.m_LinkedItemContainer==null)continue;
                 var container=desk.m_LinkedItemContainer;var owner=desk.GetOwner();
-                if(owner==null||owner==player||container.GetCharacterOwner()==player)continue;
+                if(owner==null||owner is Player||container.GetCharacterOwner() is Player)continue;
                 int key=desk.GetInstanceID();Entry entry;
                 if(!_entries.TryGetValue(key,out entry))
                 {
@@ -63,6 +63,7 @@ namespace TE2_Qol
             foreach(var entry in _entries.Values)
             {
                 if(!entry.Dirty||entry.Container==null)continue;entry.Dirty=false;
+                if(entry.Desk==null||entry.Desk.GetOwner() is Player||entry.Container.GetCharacterOwner() is Player)continue;
                 var container=entry.Container;entry.Items.Begin();
                 for(int i=0;i<container.GetItemCount();i++){var item=container.GetItem(i);if(item!=null)entry.Items.Add(item.ItemDataID);}
                 for(int i=0;i<container.GetHiddenItemCount();i++){var item=container.GetHiddenItem(i);if(item!=null)entry.Items.Add(item.ItemDataID);}
@@ -78,8 +79,8 @@ namespace TE2_Qol
         }
         private static bool Eligible(Entry entry,Player player,int itemId)
         {
-            return entry.Desk!=null&&entry.Container!=null&&entry.Owner!=null&&entry.Desk.GetOwner()!=null&&entry.Desk.GetOwner()!=player
-                &&entry.Container.GetCharacterOwner()!=player&&entry.Items.Contains(itemId);
+            return entry.Desk!=null&&entry.Container!=null&&entry.Owner!=null&&entry.Desk.GetOwner()!=null
+                &&!(entry.Desk.GetOwner() is Player)&&!(entry.Container.GetCharacterOwner() is Player)&&entry.Items.Contains(itemId);
         }
         internal DeskInteraction Choose(Player player,int itemId,DeskInteraction current)
         {

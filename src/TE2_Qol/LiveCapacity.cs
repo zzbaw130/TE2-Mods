@@ -17,39 +17,21 @@ namespace TE2_Qol
             message=string.Empty;if(Applying){message="正在应用配置。";return false;}Applying=true;
             try
             {
+                MultiplayerSession.Ensure();
+                if(MultiplayerSession.IsGuest)
+                {
+                    if(backpack!=Plugin.BackpackCapacity()||drawer!=Plugin.DrawerCapacity()||hidden!=Plugin.HiddenCapacity())
+                    {message="联机容量由房主设置，当前不可修改。";return false;}
+                    return true;
+                }
                 backpack=CapacityPolicy.Normalize(backpack,6,CapacityPolicy.BackpackMaximum);
                 drawer=CapacityPolicy.Normalize(drawer,0,CapacityPolicy.DeskMaximum);
                 hidden=CapacityPolicy.Normalize(hidden,0,CapacityPolicy.DeskMaximum);
-                var packs=new List<ItemContainer>();
-                foreach(var c in SceneObjects<ItemContainer>())
-                {
-                    if(c.m_ContainerType!=ItemContainer.ItemContainerType.Inmate && c.m_ContainerType!=ItemContainer.ItemContainerType.Guard)continue;
-                    packs.Add(c);
-                }
-                var ownDesks=new HashSet<ItemContainer>();
-                foreach(var p in SceneObjects<Player>()){var d=p.GetMyDesk();if(d!=null && d.m_LinkedItemContainer!=null)ownDesks.Add(d.m_LinkedItemContainer);}
                 bool save=Plugin.Cfg.SaveOnConfigSet;Plugin.Cfg.SaveOnConfigSet=false;
                 try
                 {
                     Plugin.BackpackSlots.Value=backpack;Plugin.DeskDrawerSlots.Value=drawer;Plugin.DeskHiddenSlots.Value=hidden;
-                    foreach(var c in packs)ContainerCapacity.SetBackpack(c);
-                    foreach(var c in ownDesks){c.m_MaxSize=drawer;c.m_MaxHiddenSize=hidden;}
-                    foreach(var menu in SceneObjects<PlayerInventoryMenu>())
-                    {
-                        if(!menu.HasPerformedFirstTimeInitialise())continue;
-                        InventoryPaging.RestoreNative(menu);menu.RefreshAllSlotsWithCurrentContainer();
-                    }
-                    foreach(var hud in SceneObjects<PlayerInventoryHUD>())
-                    {
-                        if(!hud.HasPerformedFirstTimeInitialise())continue;
-                        if(backpack==6)NativeInventoryState.Restore(hud,"m_ExpandItemList");
-                        hud.PopulateWithItemContainer(false);HudPaging.Adjust(hud);
-                    }
-                    foreach(var desk in SceneObjects<DeskMenu>())
-                    {
-                        if(!desk.HasPerformedFirstTimeInitialise())continue;
-                        DeskTabs.Rebind(desk);DeskLayout.Prepare(desk);desk.RefreshAllSlotsWithCurrentContainer();DeskLayout.Apply(desk,"live");
-                    }
+                    MultiplayerSession.HostCommitted();
                     Plugin.Cfg.Save();
                 }
                 finally{Plugin.Cfg.SaveOnConfigSet=save;}
@@ -57,6 +39,25 @@ namespace TE2_Qol
             }
             catch(Exception e){Plugin.Log.LogError("[live] "+e);message="应用失败，请查看日志。";return false;}
             finally{Applying=false;}
+        }
+        internal static void RefreshInterfaces()
+        {
+            foreach(var menu in SceneObjects<PlayerInventoryMenu>())
+            {
+                if(!menu.HasPerformedFirstTimeInitialise())continue;
+                InventoryPaging.RestoreNative(menu);menu.RefreshAllSlotsWithCurrentContainer();
+            }
+            foreach(var hud in SceneObjects<PlayerInventoryHUD>())
+            {
+                if(!hud.HasPerformedFirstTimeInitialise())continue;
+                if(Plugin.BackpackCapacity()==6)NativeInventoryState.Restore(hud,"m_ExpandItemList");
+                hud.PopulateWithItemContainer(false);HudPaging.Adjust(hud);
+            }
+            foreach(var desk in SceneObjects<DeskMenu>())
+            {
+                if(!desk.HasPerformedFirstTimeInitialise())continue;
+                DeskTabs.Rebind(desk);DeskLayout.Prepare(desk);desk.RefreshAllSlotsWithCurrentContainer();DeskLayout.Apply(desk,"live");
+            }
         }
     }
 }

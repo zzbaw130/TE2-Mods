@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><EnableDefaultCompileItems>false</EnableDefaultCompileItems><Nullable>disable</Nullable><ImplicitUsings>disable</ImplicitUsings><GameDir>D:\SteamLibrary\steamapps\common\The Escapists 2</GameDir></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="..\..\src\TE2_Qol\ConfigMigration.cs" Link="ConfigMigration.cs" />
+    <Compile Include="TrackingStubs.cs" />
+    <Compile Include="..\..\src\TE2_Qol\DeskContentIndex.cs" Link="DeskContentIndex.cs" />
+    <Compile Include="..\..\src\TE2_Qol\ItemIdSnapshot.cs" Link="ItemIdSnapshot.cs" />
+    <Compile Include="..\..\src\TE2_Qol\ModSettings.cs" Link="ModSettings.cs" />
+    <Compile Include="..\..\src\TE2_Qol\InteractionTimingPolicy.cs" Link="InteractionTimingPolicy.cs" />
+    <Compile Include="..\..\src\TE2_Qol\CapacityPolicy.cs" Link="CapacityPolicy.cs" />
+    <Compile Include="..\..\src\TE2_Qol\BackpackLayout.cs" Link="BackpackLayout.cs" />
+    <Compile Include="..\..\src\TE2_Qol\NativePanelGeometry.cs" Link="NativePanelGeometry.cs" />
+    <Compile Include="..\..\src\TE2_Qol\StorageLayout.cs" Link="StorageLayout.cs" />
+    <Compile Include="..\..\src\TE2_Qol\DeskPageLayout.cs" Link="DeskPageLayout.cs" />
+    <Compile Include="..\..\src\TE2_Qol\TextLayoutMath.cs" Link="TextLayoutMath.cs" />
+    <Compile Include="..\..\src\TE2_Qol\CraftTooltipLayout.cs" Link="CraftTooltipLayout.cs" />
+    <Compile Include="..\..\src\TE2_Qol\CraftOpacityPolicy.cs" Link="CraftOpacityPolicy.cs" />
+    <Compile Include="..\..\src\TE2_Qol\ItemKnowledgeIndex.cs" Link="ItemKnowledgeIndex.cs" />
+    <Compile Include="..\..\src\TE2_Qol\ItemTooltipLayout.cs" Link="ItemTooltipLayout.cs" />
+    <Compile Include="..\..\src\TE2_Qol\ItemTooltipPlacement.cs" Link="ItemTooltipPlacement.cs" />
+    <Compile Include="..\..\src\TE2_Qol\ItemTooltipTransition.cs" Link="ItemTooltipTransition.cs" />
+    <Compile Include="..\..\src\TE2_Qol\MapControlState.cs" Link="MapControlState.cs" />
+    <Compile Include="..\..\src\TE2_Qol\DeskSearchPolicy.cs" Link="DeskSearchPolicy.cs" />
+    <Compile Include="..\..\src\TE2_Qol\ItemCollectionProgress.cs" Link="ItemCollectionProgress.cs" />
+    <Reference Include="BepInEx"><HintPath>$(GameDir)\BepInEx\core\BepInEx.dll</HintPath></Reference>
+    <Reference Include="UnityEngine"><HintPath>$(GameDir)\TheEscapists2_Data\Managed\UnityEngine.dll</HintPath></Reference>
+  </ItemGroup>
+</Project>

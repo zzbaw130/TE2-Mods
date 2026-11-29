@@ -59,15 +59,14 @@ namespace TE2_Qol
         private static bool TryResolve(Gamer gamer,T17EventSystem events,Vector2 pointer,out ItemData item)
         {
             item=null;
-            // 提示框的三个材料没有绑定真实 Item；从当前已发现的配方直接读取 ItemData。
-            foreach(var tooltip in UnityEngine.Object.FindObjectsOfType<CraftIngredientNames>())
-            {
-                if(tooltip.TrackingGamer!=gamer||!tooltip.ContainsPointer(pointer))continue;
-                item=tooltip.TrackingItemAt(pointer);return true;
-            }
             Hits.Clear();events.RaycastAll(new PointerEventData(events){position=pointer},Hits);
             if(Hits.Count==0)return false;
             var hit=Hits[0].gameObject;if(hit==null)return false;
+            // 优先读取最上层提示框中的材料/产物，不能穿过它追踪底下的配方材料。
+            var card=hit.GetComponentInParent<ItemTooltipCard>();
+            if(card!=null){if(card.Owner==null||card.Owner.TrackingGamer!=gamer)return false;item=card.Item;return item!=null;}
+            var craft=hit.GetComponentInParent<CraftIngredientNames>();
+            if(craft!=null){if(craft.TrackingGamer!=gamer)return false;item=craft.TrackingItemAt(pointer);return item!=null;}
             var slot=hit.GetComponentInParent<InventoryItem>();
             if(slot==null||slot.m_ContentObject==null||slot.m_ContentObject.sprite==null||!slot.m_ContentObject.gameObject.activeInHierarchy)return false;
             var owner=Traverse.Create(slot).Field("AttachedGamer").GetValue<Gamer>();

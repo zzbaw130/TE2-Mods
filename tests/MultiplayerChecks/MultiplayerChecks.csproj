@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><EnableDefaultCompileItems>false</EnableDefaultCompileItems><ImplicitUsings>disable</ImplicitUsings><Nullable>disable</Nullable></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" /><Compile Include="RuntimeStubs.cs" />
+    <Compile Include="..\..\src\TE2_Qol\SessionSettings.cs" Link="SessionSettings.cs" />
+    <Compile Include="..\..\src\TE2_Qol\MultiplayerSession.cs" Link="MultiplayerSession.cs" />
+    <Compile Include="..\..\src\TE2_Qol\PlayerContainerCapacity.cs" Link="PlayerContainerCapacity.cs" />
+    <Compile Include="..\..\src\TE2_Qol\LiveCapacity.cs" Link="LiveCapacity.cs" />
+    <Compile Include="..\..\src\TE2_Qol\CapacityPolicy.cs" Link="CapacityPolicy.cs" />
+    <Compile Include="..\..\src\TE2_Qol\InteractionTimingPolicy.cs" Link="InteractionTimingPolicy.cs" />
+  </ItemGroup>
+</Project>

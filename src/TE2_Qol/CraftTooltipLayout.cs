@@ -14,11 +14,16 @@ namespace TE2_Qol
             float gap=Math.Max(0f,bottom-footer.yMax);
             var r=new CraftTooltipLayout{Labels=new Rect[icons.Length]};
             r.AddedHeight=labelHeight>0f?labelHeight+gap:0f;
-            r.Frame=Rect.MinMaxRect(frame.xMin,frame.yMin-r.AddedHeight,frame.xMax,frame.yMax);
-            r.Footer=new Rect(footer.xMin,footer.yMin-r.AddedHeight,footer.width,footer.height);
+            r.Frame=Rect.MinMaxRect(frame.xMin,frame.yMin,frame.xMax,frame.yMax+r.AddedHeight);
+            r.Footer=footer;
             for(int i=0;i<icons.Length;i++)
-                r.Labels[i]=new Rect(icons[i].xMin,bottom-gap-labelHeight,icons[i].width,labelHeight);
+                r.Labels[i]=new Rect(icons[i].xMin,bottom-gap-labelHeight+r.AddedHeight,icons[i].width,labelHeight);
             return r;
+        }
+        internal static Rect Place(Rect safe,Rect item,Vector2 tooltipSize)
+        {
+            var area=new Rect(item.xMax,item.yMax-item.height*ItemTooltipPlacement.Overlap,tooltipSize.x,tooltipSize.y);
+            return new Rect(area.position+ClampOffset(area,safe),area.size);
         }
         internal static Vector2 ClampOffset(Rect bounds,Rect safe)
         {

@@ -7,13 +7,18 @@ namespace TE2_Qol
 {
     internal sealed class CraftIngredientNames:MonoBehaviour
     {
+        private static readonly List<CraftIngredientNames> Active=new List<CraftIngredientNames>();
         private sealed class NativeChild
         {
             internal RectState State;
             internal Rect Bounds;
         }
         private CraftingTooltip _tooltip;
-        private RectTransform _root,_footer;
+        private RectTransform _root,_footer,_recipeSlot,_safe;
+        private Transform _nativeParent;
+        private int _nativeSibling;
+        private static readonly System.Reflection.FieldInfo RecipeSlots=AccessTools.Field(typeof(CraftingMenu),"m_RecipeSlots");
+        private static readonly System.Reflection.FieldInfo Representation=AccessTools.Field(typeof(InventoryItem),"m_IndexOfRepresentation");
         private Rect _frame,_footerBounds;
         private InventoryItem[] _slots;
         private Rect[] _icons;
@@ -23,10 +28,25 @@ namespace TE2_Qol
         private bool _ready;
         private CraftManager.Recipe _recipe;
         private CraftingMenu _menu;
-        private bool _closePending;
-        private float _closeAt;
+        private ItemTooltipDetails _ingredientTooltip;
+        private readonly ItemTooltipTransition _transition=new ItemTooltipTransition();
+        private Rect _transitionItem,_transitionTip;
+        private float _transitionPadding;
+        private bool _hasTransition;
+        private int _representationIndex;
+        private InventoryItem _sourceSlot;
         internal Gamer TrackingGamer {get{return _menu!=null?_menu.CurrentGamer:null;}}
-        internal void BindMenu(CraftingMenu menu){_menu=menu;}
+        internal RectTransform TooltipRect{get{return _root;}}
+        internal void BindMenu(CraftingMenu menu,int representationIndex)
+        {
+            _menu=menu;_representationIndex=representationIndex;_recipeSlot=null;_sourceSlot=null;_safe=null;
+            var slots=RecipeSlots.GetValue(menu) as InventoryItem[];
+            if(slots!=null)foreach(var slot in slots)
+                if(slot!=null&&(int)Representation.GetValue(slot)==representationIndex){_sourceSlot=slot;_recipeSlot=slot.transform as RectTransform;break;}
+            for(Transform node=menu.transform;node!=null;node=node.parent)
+                if(node.name=="SafeZone"&&node is RectTransform){_safe=node as RectTransform;break;}
+            if(_safe==null){var canvas=menu.GetComponentInParent<Canvas>();if(canvas!=null)_safe=canvas.rootCanvas.transform as RectTransform;}
+        }
         private readonly List<NativeChild> _children=new List<NativeChild>();
         internal bool Initialize(CraftingTooltip tooltip)
         {
@@ -34,6 +54,9 @@ namespace TE2_Qol
             _tooltip=tooltip;_root=tooltip.m_Rect!=null?tooltip.m_Rect:tooltip.transform as RectTransform;
             _reference=tooltip.m_CraftName!=null?tooltip.m_CraftName:tooltip.m_CraftType;
             if(_root==null||_reference==null||_root.rect.height<=0f||tooltip.m_HoldToCraftBar==null)return false;
+            _nativeParent=_root.parent;_nativeSibling=_root.GetSiblingIndex();
+            Vector3 bottomLeft=_root.TransformPoint(_root.rect.min);
+            _root.pivot=Vector2.zero;_root.position+=bottomLeft-_root.TransformPoint(_root.rect.min);
             _frame=_root.rect;_fontSize=_reference.fontSize;
             _slots=new[]{tooltip.m_RecipeItem1,tooltip.m_RecipeItem2,tooltip.m_RecipeItem3};
             _icons=new Rect[_slots.Length];_labels=new Text[_slots.Length];
@@ -80,6 +103,7 @@ namespace TE2_Qol
         internal void SetRecipe(CraftManager.Recipe recipe)
         {
             Clear();_recipe=recipe;if(recipe==null)return;
+            if(!Active.Contains(this))Active.Add(this);
             float height=0f;bool known=!recipe.m_bHidden||recipe.m_bDiscovered;
             for(int i=0;i<_labels.Length;i++)
             {
@@ -101,94 +125,147 @@ namespace TE2_Qol
                 height=Mathf.Max(height,measured);
             }
             var layout=CraftTooltipLayout.Calculate(_frame,_icons,_footerBounds,height);
-            ResizeKeepingTop(_frame.height+layout.AddedHeight);
-            float shift=_root.rect.yMax-_frame.yMax;
+            ResizeKeepingBottomLeft(_frame.height+layout.AddedHeight);
+            float shift=_root.rect.yMin-_frame.yMin;
             foreach(var child in _children)
             {
                 Rect bounds=child.State.Target==_footer?layout.Footer:child.Bounds;
-                bounds.y+=shift;NativeInventoryPanels.Place(child.State.Target,_root,bounds);
+                bounds.y+=shift+(child.State.Target==_footer?0f:layout.AddedHeight);NativeInventoryPanels.Place(child.State.Target,_root,bounds);
             }
             for(int i=0;i<_labels.Length;i++)
             {
                 Rect bounds=layout.Labels[i];bounds.y+=shift;
                 NativeInventoryPanels.Place(_labels[i].rectTransform,_root,bounds);
             }
-            ClampToCanvas();
+            if(_safe!=null)
+            {
+                // 与整个菜单并列的浮层，覆盖背包和手持格；材料子提示框随后仍位于它上面。
+                if(_root.parent!=_safe)_root.SetParent(_safe,true);
+                var element=_root.GetComponent<LayoutElement>();if(element==null)element=_root.gameObject.AddComponent<LayoutElement>();
+                element.ignoreLayout=true;_root.SetAsLastSibling();
+            }
+            PositionAtRecipe();
         }
-        private void ResizeKeepingTop(float height)
+        private void ResizeKeepingBottomLeft(float height)
         {
-            Vector3 before=_root.TransformPoint(new Vector3(0f,_root.rect.yMax,0f));
+            Vector3 before=_root.TransformPoint(_root.rect.min);
             _root.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,height);
-            _root.position+=before-_root.TransformPoint(new Vector3(0f,_root.rect.yMax,0f));
+            _root.position+=before-_root.TransformPoint(_root.rect.min);
         }
         internal void Clear()
         {
-            _recipe=null;_closePending=false;if(!_ready||_root==null)return;
-            ResizeKeepingTop(_frame.height);
+            var ingredient=_ingredientTooltip;_ingredientTooltip=null;if(ingredient!=null)ingredient.CloseIngredient();
+            _recipe=null;_hasTransition=false;Active.Remove(this);if(!_ready||_root==null)return;
+            ResizeKeepingBottomLeft(_frame.height);
             foreach(var child in _children)if(child.State.Target!=null)child.State.CopyLayoutTo(child.State.Target);
             foreach(var text in _labels)if(text!=null){text.text=string.Empty;text.gameObject.SetActive(false);}
         }
-        private void ClampToCanvas()
+        private void PositionAtRecipe()
         {
-            if(_root==null)return;
-            var canvas=_root.GetComponentInParent<Canvas>();if(canvas==null)return;
-            var safe=canvas.rootCanvas.transform as RectTransform;if(safe==null)return;
-            Vector2 offset=CraftTooltipLayout.ClampOffset(NativeInventoryPanels.BoundsIn(safe,_root),safe.rect);
-            if(offset.sqrMagnitude>0f)_root.position+=safe.TransformVector(new Vector3(offset.x,offset.y,0f));
+            if(_root==null||_safe==null||_recipeSlot==null||_recipe==null)return;
+            Rect current=NativeInventoryPanels.BoundsIn(_safe,_root),item=NativeInventoryPanels.BoundsIn(_safe,_recipeSlot);
+            Rect desired=CraftTooltipLayout.Place(_safe.rect,item,current.size);
+            Vector2 offset=desired.position-current.position;
+            if(offset.sqrMagnitude>0f)_root.position+=_safe.TransformVector(new Vector3(offset.x,offset.y,0f));
+            if(!_hasTransition||_transitionItem!=item||_transitionTip!=desired)
+            {
+                _transitionItem=item;_transitionTip=desired;_transitionPadding=item.height*ItemTooltipPlacement.Overlap*ItemTooltipPlacement.Overlap;
+                Vector2 pointer;
+                if(RectTransformUtility.ScreenPointToLocalPointInRectangle(_safe,ItemTooltipDetails.Pointer,ItemTooltipDetails.EventCameraFor(_safe),out pointer))_transition.Reset(pointer);
+                _hasTransition=true;
+            }
         }
         private void LanguageChanged(){if(_ready&&gameObject.activeInHierarchy&&_recipe!=null)SetRecipe(_recipe);}
         internal bool ContainsPointer(Vector2 pointer)
-        {return _ready&&_root!=null&&gameObject.activeInHierarchy&&RectTransformUtility.RectangleContainsScreenPoint(_root,pointer,ItemTrackingInput.CameraFor(_root));}
+        {
+            if(!_ready||_recipe==null||!_hasTransition||!gameObject.activeInHierarchy)return false;
+            if(_ingredientTooltip!=null&&_ingredientTooltip.KeepsIngredientOpen(pointer))return true;
+            Vector2 local;
+            return RectTransformUtility.ScreenPointToLocalPointInRectangle(_safe,pointer,ItemTooltipDetails.EventCameraFor(_safe),out local)
+                &&_transition.Keep(_transitionItem,_transitionTip,ItemTooltipDirection.UpperRight,local,_transitionPadding,Time.frameCount);
+        }
+        private bool UsesMouse(){return TrackingGamer!=null&&!T17RewiredStandaloneInputModule.IsControllerDrivingInput(TrackingGamer);}
+        internal bool BlocksRecipeSelection(int representationIndex)
+        {return representationIndex!=_representationIndex&&UsesMouse()&&ContainsPointer(ItemTooltipDetails.Pointer);}
+        internal static bool BlocksInventoryHit(InventoryItem slot,Vector2 pointer)
+        {
+            foreach(var view in Active)
+            {
+                if(view==null||!view.UsesMouse()||view._sourceSlot==slot)continue;
+                bool material=false;foreach(var ingredient in view._slots)if(ingredient==slot){material=true;break;}
+                if(!material&&view.ContainsPointer(pointer))return true;
+            }
+            return false;
+        }
+        private int IngredientIndexAt(Vector2 pointer)
+        {
+            if(!_ready||_recipe==null||_recipe.m_Ingredients==null||(_recipe.m_bHidden&&!_recipe.m_bDiscovered))return -1;
+            var camera=ItemTooltipDetails.EventCameraFor(_root);
+            for(int i=0;i<_slots.Length&&i<_recipe.m_Ingredients.Length;i++)
+                if(_recipe.m_Ingredients[i]!=null&&RectTransformUtility.RectangleContainsScreenPoint(_slots[i].transform as RectTransform,pointer,camera))return i;
+            return -1;
+        }
         internal ItemData TrackingItemAt(Vector2 pointer)
         {
-            if(_recipe==null||_recipe.m_Ingredients==null||(_recipe.m_bHidden&&!_recipe.m_bDiscovered))return null;
-            var camera=ItemTrackingInput.CameraFor(_root);
-            for(int i=0;i<_slots.Length&&i<_recipe.m_Ingredients.Length;i++)
-            {
-                if(_recipe.m_Ingredients[i]==null)continue;
-                if(RectTransformUtility.RectangleContainsScreenPoint(_slots[i].transform as RectTransform,pointer,camera)
-                    ||RectTransformUtility.RectangleContainsScreenPoint(_labels[i].rectTransform,pointer,camera))return _recipe.m_Ingredients[i];
-            }
-            return null;
+            int index=IngredientIndexAt(pointer);return index>=0?_recipe.m_Ingredients[index]:null;
         }
-        internal bool DeferClose(int representationIndex)
+        internal void IngredientClosed(ItemTooltipDetails tooltip){if(_ingredientTooltip==tooltip)_ingredientTooltip=null;}
+        internal bool KeepOnNativeClose(int representationIndex)
         {
             var gamer=TrackingGamer;
             if(representationIndex<0||_recipe==null||gamer==null||gamer.m_RewiredPlayer==null||gamer.m_RewiredPlayer.controllers==null
-                ||gamer.m_RewiredPlayer.controllers.Mouse==null||!gameObject.activeInHierarchy)return false;
-            _closePending=true;_closeAt=Time.unscaledTime+0.2f;
-            // 离开配方格仍立即取消长按制作，只为鼠标移入材料提示保留短暂窗口。
+                ||gamer.m_RewiredPlayer.controllers.Mouse==null||!gameObject.activeInHierarchy||!UsesMouse())return false;
+            // 离开制作格即取消长按，只按入口几何及移动方向保留提示，不使用关闭计时器。
             var menu=Traverse.Create(_menu);
             if(menu.Field("m_CurrentClickedRecipeID").GetValue<int>()==representationIndex)
             {menu.Field("m_CurrentClickedRecipeID").SetValue(-1);menu.Field("m_HoldToCraftTime").SetValue(0f);}
-            return true;
+            return ContainsPointer(ItemTooltipDetails.Pointer);
         }
         private void LateUpdate()
         {
-            if(!_ready)return;ClampToCanvas();
-            if(!_closePending||Time.unscaledTime<_closeAt)return;
+            if(!_ready)return;PositionAtRecipe();
             var gamer=TrackingGamer;
-            if(gamer!=null&&gamer.m_RewiredPlayer!=null&&gamer.m_RewiredPlayer.controllers!=null&&gamer.m_RewiredPlayer.controllers.Mouse!=null
-                &&ContainsPointer(gamer.m_RewiredPlayer.controllers.Mouse.screenPosition))return;
-            _closePending=false;
+            Vector2 pointer=ItemTooltipDetails.Pointer;
+            if(UsesMouse())
+            {
+                int index=IngredientIndexAt(pointer);
+                if(index>=0&&!ItemTooltipDetails.BlocksInventoryHit(_slots[index],pointer)
+                    &&(_ingredientTooltip==null||!_ingredientTooltip.IsOwner(_slots[index])))
+                {
+                    var old=_ingredientTooltip;_ingredientTooltip=null;if(old!=null)old.CloseIngredient();
+                    _ingredientTooltip=ItemTooltipDetails.ShowIngredient(this,_slots[index],_recipe.m_Ingredients[index]);
+                }
+            }
+            if(_recipe==null||!UsesMouse()||ContainsPointer(pointer))return;
             if(_menu!=null)Traverse.Create(_menu).Method("CloseToolTip",-1).GetValue();
         }
+        internal void RestoreParent()
+        {
+            // 隐藏后归还原层级，使关闭或销毁菜单时原生生命周期仍能管理该对象。
+            if(_root!=null&&_nativeParent!=null&&_root.parent!=_nativeParent)
+            {_root.SetParent(_nativeParent,true);_root.SetSiblingIndex(_nativeSibling);}
+        }
         private void OnDisable(){Clear();}
-        private void OnDestroy(){if(_ready)Localization.OnLanguageChanged-=(Localization.LocalizationEvent)LanguageChanged;}
+        private void OnDestroy(){Active.Remove(this);if(_ready)Localization.OnLanguageChanged-=(Localization.LocalizationEvent)LanguageChanged;}
     }
     internal static class CraftTooltipPatches
     {
         private static CraftingTooltip Tooltip(CraftingMenu menu)
         {return Traverse.Create(menu).Field("m_TooltipToShow").GetValue<CraftingTooltip>();}
         [HarmonyPrefix,HarmonyPatch(typeof(CraftingMenu),"InventoryItemWasSelected")]
-        private static void BeforeSelected(CraftingMenu __instance)
+        private static bool BeforeSelected(CraftingMenu __instance,int representationIndex,out bool __state)
         {
-            var tooltip=Tooltip(__instance);if(tooltip==null)return;
-            var labels=tooltip.GetComponent<CraftIngredientNames>();if(labels!=null)labels.Clear();
+            __state=!ItemTooltipDetails.ClaimsPointerFor(__instance.CurrentGamer);if(!__state)return false;
+            var tooltip=Tooltip(__instance);if(tooltip==null)return true;
+            var labels=tooltip.GetComponent<CraftIngredientNames>();
+            if(labels!=null&&labels.BlocksRecipeSelection(representationIndex)){__state=false;return false;}
+            if(labels!=null)labels.Clear();
+            return true;
         }
         [HarmonyPostfix,HarmonyPatch(typeof(CraftingMenu),"InventoryItemWasSelected")]
-        private static void AfterSelected(CraftingMenu __instance,int representationIndex)
+        private static void AfterSelected(CraftingMenu __instance,int representationIndex,bool __state)
         {
+            if(!__state)return;
             try
             {
                 var tooltip=Tooltip(__instance);var manager=CraftManager.GetInstance();
@@ -196,7 +273,7 @@ namespace TE2_Qol
                 var recipes=manager.GetCurrentRecipes();if(representationIndex<0||representationIndex>=recipes.Count)return;
                 var labels=tooltip.GetComponent<CraftIngredientNames>();
                 if(labels==null)labels=tooltip.gameObject.AddComponent<CraftIngredientNames>();
-                labels.BindMenu(__instance);
+                labels.BindMenu(__instance,representationIndex);
                 if(labels.Initialize(tooltip))labels.SetRecipe(recipes[representationIndex]);
             }
             catch(Exception e){Plugin.Log.LogError("[craft tooltip] ingredient labels failed: "+e);}
@@ -205,14 +282,14 @@ namespace TE2_Qol
         private static bool BeforeClosed(CraftingMenu __instance,int representationIndex,out bool __state)
         {
             var tooltip=Tooltip(__instance);var labels=tooltip!=null?tooltip.GetComponent<CraftIngredientNames>():null;
-            __state=labels!=null&&labels.DeferClose(representationIndex);return !__state;
+            __state=labels!=null&&labels.KeepOnNativeClose(representationIndex);return !__state;
         }
         [HarmonyPostfix,HarmonyPatch(typeof(CraftingMenu),"CloseToolTip")]
         private static void Closed(CraftingMenu __instance,bool __state)
         {
             if(__state)return;
             var tooltip=Tooltip(__instance);if(tooltip==null)return;
-            var labels=tooltip.GetComponent<CraftIngredientNames>();if(labels!=null)labels.Clear();
+            var labels=tooltip.GetComponent<CraftIngredientNames>();if(labels!=null){labels.Clear();labels.RestoreParent();}
         }
     }
 }

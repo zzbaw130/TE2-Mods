@@ -6,7 +6,7 @@ using HarmonyLib;
 using UnityEngine;
 namespace TE2_Qol
 {
-    [BepInPlugin("com.trisoil.esc2tweaks","TE2_Qol","1.8.5")]
+    [BepInPlugin("com.trisoil.esc2tweaks","TE2_Qol",SessionFrame.Version)]
     public class Plugin:BaseUnityPlugin
     {
         internal static ManualLogSource Log;
@@ -15,33 +15,53 @@ namespace TE2_Qol
         internal static ConfigEntry<float> PanelSpace,MapZoomStep,CraftOpacity;
         internal static ConfigEntry<bool> Verbose,EnableModTab,SkipIntro,MultiTabLeftClick,CraftHighlight;
         internal static ConfigEntry<DeskDefaultTab> DefaultDeskTab;
-        internal static int BackpackCapacity(){return CapacityPolicy.Normalize(BackpackSlots.Value,6,CapacityPolicy.BackpackMaximum);}
-        internal static int HiddenCapacity(){return CapacityPolicy.Normalize(DeskHiddenSlots.Value,0,CapacityPolicy.DeskMaximum);}
-        internal static int DrawerCapacity(){return CapacityPolicy.Normalize(DeskDrawerSlots.Value,0,CapacityPolicy.DeskMaximum);}
+        internal static ConfigEntry<int> PotatoReductionSeconds;
+        internal static ConfigEntry<float> DeskSearchRate,MovementRate;
+        internal static int BackpackCapacity(){return MultiplayerSession.Settings.Backpack;}
+        internal static int HiddenCapacity(){return MultiplayerSession.Settings.Hidden;}
+        internal static int DrawerCapacity(){return MultiplayerSession.Settings.Drawer;}
         private void Awake()
         {
-            Log=Logger;Cfg=Config;
-            BackpackSlots=Config.Bind("容量","背包格数",6,"6保持原生背包界面，大于6则将背包移动至右侧独立区域展示");
-            DeskDrawerSlots=Config.Bind("容量","工作台格数",12,"0格区域不展示，两区域总计≤18原生界面展示，大于18分页展示");
-            DeskHiddenSlots=Config.Bind("容量","工作台隐藏格数",6,"0格区域不展示，两区域总计≤18原生界面展示，大于18分页展示");
-            DefaultDeskTab=Config.Bind("工作台","默认工作台tab",DeskDefaultTab.工作台,"有两个工作台页签时，打开工作台默认选中的页签。");
-            MultiTabLeftClick=Config.Bind("工作台","多tab左键优化",false,"仅双页时生效：左键把背包物品转移到当前页，当前页物品统一转回背包；右键行为保持原生。");
-            CraftRows=Config.Bind("容量","制作页显示行数",5,"兼容旧配置；新版不再使用滚动行数。");
-            PanelSpace=Config.Bind("调试","界面间距",16f,"兼容旧配置；新增布局从原生控件间距计算。");
-            CellMax=Config.Bind("调试","格子最大边长",122,"兼容旧配置；新版采用原生格子尺寸。");
-            Verbose=Config.Bind("调试","详细日志",true,"输出补丁日志。");
-            EnableModTab=Config.Bind("调试","启用模组页签",true,"在帮助与选项中增加模组配置页，应用后实时生效。");
-            SkipIntro=Config.Bind("启动","跳过开场动画",true,"跳过开场动画。");
-            CraftOpacity=Config.Bind("制作","制作项不透明度",CraftOpacityPolicy.Minimum,new ConfigDescription(
+            Log=Logger;
+            Cfg=new ConfigFile(ConfigMigration.Prepare(Paths.ConfigPath,base.Config.ConfigFilePath),true,Info.Metadata);
+            BackpackSlots=Cfg.Bind("容量","背包格数",6,"6保持原生背包界面，大于6则将背包移动至右侧独立区域展示");
+            DeskDrawerSlots=Cfg.Bind("容量","工作台格数",12,"0格区域不展示，两区域总计≤18原生界面展示，大于18分页展示");
+            DeskHiddenSlots=Cfg.Bind("容量","工作台隐藏格数",6,"0格区域不展示，两区域总计≤18原生界面展示，大于18分页展示");
+            DefaultDeskTab=Cfg.Bind("工作台","默认工作台tab",DeskDefaultTab.工作台,"有两个工作台页签时，打开工作台默认选中的页签。");
+            MultiTabLeftClick=Cfg.Bind("工作台","多tab左键优化",false,"仅双页时生效：左键把背包物品转移到当前页，当前页物品统一转回背包；右键行为保持原生。");
+            CraftRows=Cfg.Bind("容量","制作页显示行数",5,"兼容旧配置；新版不再使用滚动行数。");
+            PanelSpace=Cfg.Bind("调试","界面间距",16f,"兼容旧配置；新增布局从原生控件间距计算。");
+            CellMax=Cfg.Bind("调试","格子最大边长",122,"兼容旧配置；新版采用原生格子尺寸。");
+            Verbose=Cfg.Bind("调试","详细日志",true,"输出补丁日志。");
+            EnableModTab=Cfg.Bind("调试","启用模组页签",true,"在帮助与选项中增加模组配置页，应用后实时生效。");
+            SkipIntro=Cfg.Bind("启动","跳过开场动画",true,"跳过开场动画。");
+            CraftOpacity=Cfg.Bind("制作","制作项不透明度",CraftOpacityPolicy.Minimum,new ConfigDescription(
                 "调整制作页淡化图标的不透明度，0.25为原版效果。设为1时，可制作项绿色高亮强制开启",
                 new AcceptableValueRange<float>(CraftOpacityPolicy.Minimum,CraftOpacityPolicy.Maximum)));
-            CraftHighlight=Config.Bind("制作","可制作项绿色高亮",false,"为满足材料和智力要求的制作项添加绿色背景。不透明度设为1时强制开启。");
-            MapZoomStep=Config.Bind("地图","滚轮缩放步长",0.5f,new ConfigDescription("每格滚轮改变的地图缩放值，范围 0.1~2，数值越大缩放越快。应用后实时生效；键盘与手柄速度保持原生。",new AcceptableValueRange<float>(0.1f,2f)));
+            CraftHighlight=Cfg.Bind("制作","可制作项绿色高亮",false,"为满足材料和智力要求的制作项添加绿色背景。不透明度设为1时强制开启。");
+            MapZoomStep=Cfg.Bind("地图","滚轮缩放步长",.4f,new ConfigDescription("每格滚轮改变指定缩放值，数值越大缩放越快，默认0.4；原版与推荐预设均保留此便利性优化。应用后实时生效；键盘与手柄速度保持原生。",new AcceptableValueRange<float>(.1f,2f)));
+            PotatoReductionSeconds=Cfg.Bind("交互","削土豆时间减少",InteractionTimingPolicy.PotatoMinimum,new ConfigDescription(
+                "每次成功削土豆后减少的禁闭时间，单位为秒，按10秒调整；10秒为原版效果。应用后下次成功时生效。",
+                new AcceptableValueRange<int>(InteractionTimingPolicy.PotatoMinimum,InteractionTimingPolicy.PotatoMaximum)));
+            DeskSearchRate=Cfg.Bind("工作台","工作台搜索速率",1f,new ConfigDescription(
+                "搜索别人工作台的等待时间＝原版搜索时间×此值；1为原版效果，0.5为等待时间减半，0表示立即打开。应用后实时生效。",
+                new AcceptableValueRange<float>(0f,1f)));
+            MovementRate=Cfg.Bind("角色","移动速率",1f,new ConfigDescription(
+                "玩家最终移动速度的倍率，在原版属性、行走和冲刺等速度计算完成后相乘；1为原版速度，按0.25调整。不影响NPC，应用后实时生效。",
+                new AcceptableValueRange<float>(1f,3f)));
             bool save=Cfg.SaveOnConfigSet;Cfg.SaveOnConfigSet=false;
             int old=BackpackSlots.Value;
-            BackpackSlots.Value=BackpackCapacity();DeskDrawerSlots.Value=DrawerCapacity();DeskHiddenSlots.Value=HiddenCapacity();
+            BackpackSlots.Value=CapacityPolicy.Normalize(BackpackSlots.Value,6,18);
+            DeskDrawerSlots.Value=CapacityPolicy.Normalize(DeskDrawerSlots.Value,0,24);
+            DeskHiddenSlots.Value=CapacityPolicy.Normalize(DeskHiddenSlots.Value,0,24);
+            PotatoReductionSeconds.Value=InteractionTimingPolicy.PotatoSeconds(PotatoReductionSeconds.Value);
+            DeskSearchRate.Value=InteractionTimingPolicy.NormalizeDeskRate(DeskSearchRate.Value);
+            MovementRate.Value=InteractionTimingPolicy.NormalizeMovementRate(MovementRate.Value);
             Cfg.SaveOnConfigSet=save;Cfg.Save();
             if(old!=BackpackSlots.Value)Log.LogInfo("[migration] backpack setting "+old+" -> "+BackpackSlots.Value);
+            MultiplayerSession.Initialize();
+            ApplyPatches(typeof(MultiplayerPatches));
+            ApplyPatches(typeof(ReplicatedInventoryPatches));
             ApplyPatches(typeof(CapacityPatches));ApplyPatches(typeof(UiPatches));ApplyPatches(typeof(PagingPatches));
             ApplyPatches(typeof(ModTabPatches));ApplyPatches(typeof(BootFlowPatches));
             ApplyPatches(typeof(CraftTooltipPatches));
@@ -50,9 +70,11 @@ namespace TE2_Qol
             ApplyPatches(typeof(ItemTrackingPatches));
             ApplyPatches(typeof(TrackingJournalPatches));
             ApplyPatches(typeof(DeskClickPatches));
-            Log.LogInfo("TE2_Qol 1.8.5 loaded.");
+            ApplyPatches(typeof(ItemTooltipPatches));
+            ApplyPatches(typeof(InteractionTimingPatches));
+            Log.LogInfo("TE2_Qol "+SessionFrame.Version+" loaded.");
         }
-        private void LateUpdate(){ItemTrackingInput.Tick();}
+        private void LateUpdate(){MultiplayerSession.Tick();ItemTrackingInput.Tick();}
         internal static void ApplyPatches(Type type)
         {try{Harmony.CreateAndPatchAll(type);Log.LogInfo("[patch] ok: "+type.Name);}catch(Exception e){Log.LogError("[patch] failed "+type.Name+": "+e);}}
     }
@@ -62,20 +84,21 @@ namespace TE2_Qol
         private static void ContainerAwake(ItemContainer __instance)
         {
             ContainerCapacity.Remember(__instance);
-            var t=__instance.m_ContainerType;
-            if(t==ItemContainer.ItemContainerType.Inmate||t==ItemContainer.ItemContainerType.Guard)
-                if(Plugin.BackpackCapacity()>6)__instance.m_MaxSize=Plugin.BackpackCapacity();
+            MultiplayerSession.Ensure();ContainerCapacity.Apply(__instance);
         }
+        [HarmonyPostfix,HarmonyPatch(typeof(ItemContainer),"OnDestroy")]
+        private static void ContainerDestroyed(ItemContainer __instance){ContainerCapacity.Forget(__instance);}
+        [HarmonyPostfix,HarmonyPatch(typeof(ItemContainer),"SetCharacterOwner")]
+        private static void ContainerOwner(ItemContainer __instance){MultiplayerSession.Ensure();ContainerCapacity.Apply(__instance);}
         [HarmonyPostfix,HarmonyPatch(typeof(GameMenuBehaviour),"SetGameMenuInformation")]
         private static void Information(GameMenuBehaviour __instance)
         {var desk=__instance as DeskMenu;if(desk!=null)DeskTabs.Register(desk);}
         [HarmonyPostfix,HarmonyPatch(typeof(DeskInteraction),"SetOwner")]
         private static void DeskOwner(DeskInteraction __instance,Character owner)
         {
-            if(owner is Player && __instance.m_LinkedItemContainer!=null)SetDeskCapacity(__instance.m_LinkedItemContainer);
+            MultiplayerSession.Ensure();
+            if(owner is Player && __instance.m_LinkedItemContainer!=null)ContainerCapacity.Apply(__instance.m_LinkedItemContainer);
         }
-        private static void SetDeskCapacity(ItemContainer c)
-        {c.m_MaxSize=Plugin.DrawerCapacity();c.m_MaxHiddenSize=Plugin.HiddenCapacity();}
     }
     internal static class UiPatches
     {

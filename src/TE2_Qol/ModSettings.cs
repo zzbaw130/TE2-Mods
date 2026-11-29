@@ -18,10 +18,12 @@ namespace TE2_Qol
         internal double Min, Max, Step;
         internal object[] Choices;
         internal bool Numeric;
-        internal string Hint { get { return Entry.Description.Description; } }
+        internal bool HostControlled {get {return MultiplayerSession.IsHostControlled(Entry);}}
+        internal bool Locked {get {return HostControlled&&MultiplayerSession.IsGuest;}}
+        internal string Hint { get { return Entry.Description.Description+(Locked?" 联机时由房主统一设置，当前只读。":string.Empty); } }
         internal bool IsDirty
         {
-            get { return TextEditor ? Text != Entry.GetSerializedValue() : !object.Equals(Pending, Entry.BoxedValue); }
+            get { return !Locked&&(TextEditor ? Text != Entry.GetSerializedValue() : !object.Equals(Pending, MultiplayerSession.SettingValue(Entry))); }
         }
         internal bool TextEditor { get { return !Numeric && Choices == null; } }
 
@@ -74,16 +76,18 @@ namespace TE2_Qol
 
         internal void Reload()
         {
-            Pending = Entry.BoxedValue; Text = Entry.GetSerializedValue();
-            if (CapacityKind >= 0) SetNumber(Convert.ToDouble(Pending, CultureInfo.InvariantCulture));
+            Pending = MultiplayerSession.SettingValue(Entry); Text = Entry.GetSerializedValue();
+            if (CapacityKind >= 0&&!Locked) SetNumber(Convert.ToDouble(Pending, CultureInfo.InvariantCulture));
         }
         internal void Defaults()
         {
+            if(Locked)return;
             Pending = Entry.DefaultValue;
             Text = TomlTypeConverter.ConvertToString(Pending, Entry.SettingType);
         }
         internal void Move(int direction)
         {
+            if(Locked)return;
             if (Choices != null && Choices.Length > 0)
             {
                 int index = Array.IndexOf(Choices, Pending);
@@ -93,6 +97,7 @@ namespace TE2_Qol
         }
         internal void SetNumber(double value)
         {
+            if(Locked)return;
             if (CapacityKind >= 0) value = Math.Round(value / Step, MidpointRounding.AwayFromZero) * Step;
             value = Math.Max(Min, Math.Min(Max, value));
             Pending = Convert.ChangeType(value, Entry.SettingType, CultureInfo.InvariantCulture);
@@ -116,6 +121,7 @@ namespace TE2_Qol
         }
         internal object ValueToApply()
         {
+            if(Locked)return MultiplayerSession.SettingValue(Entry);
             object value = TextEditor ? TomlTypeConverter.ConvertToValue(Text, Entry.SettingType) : Pending;
             var acceptable = Entry.Description.AcceptableValues;
             if (acceptable != null && !acceptable.IsValid(value)) throw new ArgumentException(Label + "超出允许范围。");
@@ -127,6 +133,31 @@ namespace TE2_Qol
     {
         internal string Name;
         internal readonly List<ModSetting> Settings = new List<ModSetting>();
+    }
+
+    internal static class QoLSettingsPresets
+    {
+        // 仅填入待应用值；沿用原有应用、缩容和离开页面时的确认流程。
+        internal static bool Stage(ModSetting setting,bool recommended)
+        {
+            if(setting.Locked)return false;
+            var entry=setting.Entry;object value;
+            if(object.ReferenceEquals(entry,Plugin.BackpackSlots))value=recommended?12d:6d;
+            else if(object.ReferenceEquals(entry,Plugin.DeskDrawerSlots))value=recommended?6d:12d;
+            else if(object.ReferenceEquals(entry,Plugin.DeskHiddenSlots))value=recommended?12d:6d;
+            else if(object.ReferenceEquals(entry,Plugin.DefaultDeskTab))value=recommended?DeskDefaultTab.隐藏隔间:DeskDefaultTab.工作台;
+            else if(object.ReferenceEquals(entry,Plugin.MultiTabLeftClick))value=recommended;
+            else if(object.ReferenceEquals(entry,Plugin.CraftOpacity))value=recommended?.4f:CraftOpacityPolicy.Minimum;
+            else if(object.ReferenceEquals(entry,Plugin.CraftHighlight))value=recommended;
+            else if(object.ReferenceEquals(entry,Plugin.MapZoomStep))value=.4f;
+            else if(object.ReferenceEquals(entry,Plugin.PotatoReductionSeconds))value=recommended?60:10;
+            else if(object.ReferenceEquals(entry,Plugin.DeskSearchRate))value=recommended?.2f:1f;
+            else if(object.ReferenceEquals(entry,Plugin.MovementRate))value=recommended?1.25f:1f;
+            else return false;
+            if(setting.Numeric)setting.SetNumber(Convert.ToDouble(value,CultureInfo.InvariantCulture));
+            else setting.Pending=value;
+            return true;
+        }
     }
 
     internal static class ModSettingsCatalog
@@ -143,6 +174,9 @@ namespace TE2_Qol
             own.Settings.Add(new ModSetting(Plugin.CraftOpacity, "制作项不透明度") { Step=CraftOpacityPolicy.Step });
             own.Settings.Add(new ModSetting(Plugin.CraftHighlight, "可制作项绿色高亮"));
             own.Settings.Add(new ModSetting(Plugin.MapZoomStep, "地图滚轮缩放步长"));
+            own.Settings.Add(new ModSetting(Plugin.PotatoReductionSeconds, "削土豆时间减少") { Step=InteractionTimingPolicy.PotatoStep });
+            own.Settings.Add(new ModSetting(Plugin.DeskSearchRate, "工作台搜索速率") { Step=InteractionTimingPolicy.DeskStep });
+            own.Settings.Add(new ModSetting(Plugin.MovementRate, "移动速率") { Step=InteractionTimingPolicy.MovementStep });
             groups.Add(own);
             var plugins = new List<PluginInfo>(Chainloader.PluginInfos.Values);
             plugins.Sort(delegate(PluginInfo a, PluginInfo b) { return string.Compare(a.Metadata.Name, b.Metadata.Name, StringComparison.OrdinalIgnoreCase); });

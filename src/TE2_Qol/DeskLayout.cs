@@ -33,7 +33,11 @@ namespace TE2_Qol
             return CapacityPolicy.SplitDesk(Plugin.DrawerCapacity(),Plugin.HiddenCapacity());
         }
         private static bool Customized(DeskMenu desk)
-        {return IsOwn(desk)&&!CapacityPolicy.NativeDesk(Plugin.DrawerCapacity(),Plugin.HiddenCapacity());}
+        {
+            if(IsOwn(desk))return !CapacityPolicy.NativeDesk(Plugin.DrawerCapacity(),Plugin.HiddenCapacity());
+            // Visitors can see all expanded ordinary slots, never a teammate's hidden compartment.
+            return ContainerCapacity.IsPlayerDesk(Information(desk).m_MenuRepresentativeContainer)&&Plugin.DrawerCapacity()!=12;
+        }
         private static Rect Normalized(Rect r,Rect parent)
         {return new Rect((r.xMin-parent.xMin)/parent.width,(r.yMin-parent.yMin)/parent.height,r.width/parent.width,r.height/parent.height);}
         private static Rect Expanded(Rect r,Rect parent)
@@ -115,7 +119,7 @@ namespace TE2_Qol
             Capture(desk);if(!States.ContainsKey(desk))return;
             if(!Customized(desk)){Restore(desk);DeskTitleText.Restore(desk);return;}
             Traverse.Create(desk).Field("m_DrawerItems").SetValue(Resize(desk.m_DrawerParent,Plugin.DrawerCapacity()));
-            Traverse.Create(desk).Field("m_HiddenItems").SetValue(Resize(desk.m_HiddenCompartementParent,Plugin.HiddenCapacity()));
+            Traverse.Create(desk).Field("m_HiddenItems").SetValue(Resize(desk.m_HiddenCompartementParent,IsOwn(desk)?Plugin.HiddenCapacity():0));
             Traverse.Create(desk).Field("m_HiddenPassThroughNavigations").SetValue(desk.m_HiddenCompartementParent.GetComponentsInChildren<T17_PassThroughNavigation>(true));
         }
         private static void Restore(DeskMenu desk)
@@ -142,7 +146,7 @@ namespace TE2_Qol
             if(!Customized(desk)){Restore(desk);DeskTitleText.Restore(desk);return;}
             Prepare(desk);
             bool splitPages=Split(desk),hidden=splitPages&&DeskTabs.HiddenSelected(desk);s.Modified=true;
-            int drawer=Plugin.DrawerCapacity(),concealed=Plugin.HiddenCapacity();
+            int drawer=Plugin.DrawerCapacity(),concealed=IsOwn(desk)?Plugin.HiddenCapacity():0;
             int shownDrawer=hidden?0:drawer,shownHidden=splitPages&&!hidden?0:concealed;
             var root=desk.transform as RectTransform;Rect header=Expanded(s.Header,root.rect),area=Expanded(s.Area,root.rect);
             var layout=DeskPageLayout.Calculate(Rect.MinMaxRect(header.xMin,area.yMin,header.xMax,header.yMax),header.height,s.Cell,s.Gap,shownDrawer,shownHidden);

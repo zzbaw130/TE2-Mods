@@ -1,0 +1,472 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace TE2_Qol
+{
+    internal sealed class ItemTooltipDetails:MonoBehaviour,ICanvasRaycastFilter
+    {
+        private sealed class Child{internal RectState State;internal Rect Area;}
+        private sealed class Product{internal RectTransform Root;internal Image Frame,Icon;internal Text Name;internal ItemTooltipCard Link;}
+        private static readonly List<ItemTooltipDetails> Roots=new List<ItemTooltipDetails>();
+        private static int _geometryRevision,_claimRevision=-1,_claimFrame=-1,_pointerFrame=-1;
+        private static Vector2 _claimPoint,_pointer;
+        private static ItemTooltipDetails _claimedRoot;
+        private T17ItemTooltip _tooltip;
+        private RectTransform _root,_footer,_viewport,_content,_bridge,_productViewport,_productContent,_scope;
+        private Rect _frame,_typeArea,_footerArea,_transferAnchor;
+        private float _gap,_transferPadding;
+        private float _reclaimedTypeHeight;
+        private bool _typeWasActive;
+        private readonly ItemTooltipTransition _transition=new ItemTooltipTransition();
+        private T17Image _background;
+        private CraftTooltipSurface _surface;
+        private T17Text _reference;
+        private ScrollRect _scroll,_productScroll;
+        private Image _hitArea;
+        private Text _heading,_sources,_materials;
+        private ItemPropertyPanel _properties;
+        private readonly List<Child> _children=new List<Child>();
+        private readonly List<Product> _products=new List<Product>();
+        private readonly List<Product> _ingredients=new List<Product>();
+        private readonly List<Text> _recipeLabels=new List<Text>();
+        private readonly List<Rect> _obstacles=new List<Rect>();
+        private ItemTooltipDetails _parent,_child;
+        private CraftIngredientNames _craftOwner;
+        private ItemTooltipDirection _direction;
+        private ItemTooltipCard _childLink;
+        private RectTransform _anchorRect;
+        private InventoryItem _owner;
+        private RectTransform _ownerRect;
+        private Camera _ownerCamera,_anchorCamera,_tooltipCamera;
+        private ItemData _item;
+        private Gamer _gamer;
+        private bool _ready,_scrollable,_forceClose,_footerWasActive;
+        internal bool Suspended;
+        internal Gamer TrackingGamer{get{return _gamer;}}
+        internal static Vector2 Pointer{get{return CurrentPointer();}}
+
+        internal static ItemTooltipDetails ShowIngredient(CraftIngredientNames craft,InventoryItem slot,ItemData item)
+        {
+            var manager=T17TooltipManager.Instance;if(manager==null)return null;
+            var tooltip=manager.GetTooltip();if(tooltip==null)return null;
+            try
+            {
+                var source=craft.TooltipRect;var gamer=craft.TrackingGamer;
+                tooltip.transform.SetParent(source.parent,false);tooltip.transform.localPosition=Vector3.zero;
+                tooltip.transform.localScale=source.localScale;
+                if(gamer!=null&&gamer.m_PlayerObject!=null)tooltip.SetCameraBinding(gamer.m_PlayerObject.m_PlayerCameraManagerBindingID);
+                tooltip.gameObject.SetActive(true);
+                var view=tooltip.GetComponent<ItemTooltipDetails>();if(view==null)view=tooltip.gameObject.AddComponent<ItemTooltipDetails>();
+                view.BindCore(tooltip,slot,item,gamer,null,slot.transform as RectTransform,craft);
+                if(view._item==null){ReturnToPool(tooltip);return null;}
+                return view;
+            }
+            catch(System.Exception e){ReturnToPool(tooltip);Plugin.Log.LogError("[craft ingredient tooltip] "+e);return null;}
+        }
+        internal bool KeepsIngredientOpen(Vector2 pointer){return _item!=null&&KeepForPointer(pointer);}
+        internal void CloseIngredient(){Close();}
+
+        private bool Initialize(T17ItemTooltip tooltip)
+        {
+            if(_ready)return true;
+            _tooltip=tooltip;_root=transform as RectTransform;_reference=tooltip.m_ItemType!=null?tooltip.m_ItemType:tooltip.m_ItemName;
+            if(_reference==null||_root.rect.height<=0f||tooltip.m_PrimaryInputContainer==null)return false;
+            _frame=_root.rect;_typeArea=NativeInventoryPanels.BoundsIn(_root,_reference.rectTransform);
+            Transform footer=tooltip.m_PrimaryInputContainer.transform;while(footer.parent!=_root&&footer.parent!=null)footer=footer.parent;
+            _footer=footer as RectTransform;_footerArea=NativeInventoryPanels.BoundsIn(_root,_footer);
+            _footerWasActive=_footer.gameObject.activeSelf;
+            Rect title=NativeInventoryPanels.BoundsIn(_root,tooltip.m_ItemName.rectTransform);
+            _reclaimedTypeHeight=Mathf.Max(0f,title.yMin-_typeArea.yMin);
+            _typeArea=new Rect(_typeArea.xMin,title.yMin,_typeArea.width,title.height);
+            _typeWasActive=tooltip.m_ItemType!=null&&tooltip.m_ItemType.gameObject.activeSelf;
+            _gap=Mathf.Max(0f,_frame.yMax-title.yMax);
+            for(int i=0;i<_root.childCount;i++)
+            {var child=_root.GetChild(i) as RectTransform;if(child!=null)_children.Add(new Child{State=new RectState(child),Area=NativeInventoryPanels.BoundsIn(_root,child)});}
+            _background=tooltip.m_ToolTipImage;
+            var surface=UiFactory.Node("TE2_ItemTooltipSurface",_root);surface.transform.SetAsFirstSibling();
+            var rect=surface.transform as RectTransform;rect.anchorMin=Vector2.zero;rect.anchorMax=Vector2.one;rect.offsetMin=rect.offsetMax=Vector2.zero;
+            _surface=surface.AddComponent<CraftTooltipSurface>();
+            _bridge=UiFactory.Node("TE2_ItemTooltipBridge",_root).transform as RectTransform;
+            _bridge.SetAsFirstSibling();
+            var bridgeHit=_bridge.gameObject.AddComponent<Image>();bridgeHit.color=Color.clear;bridgeHit.raycastTarget=true;
+            _bridge.gameObject.SetActive(false);
+            _viewport=UiFactory.Node("TE2_ItemDetails",_root).transform as RectTransform;
+            _hitArea=_viewport.gameObject.AddComponent<Image>();_hitArea.color=Color.clear;
+            _viewport.gameObject.AddComponent<RectMask2D>();
+            _content=UiFactory.Node("Content",_viewport).transform as RectTransform;
+            _content.anchorMin=new Vector2(0,1);_content.anchorMax=Vector2.one;_content.pivot=new Vector2(0,1);
+            _content.anchoredPosition=Vector2.zero;
+            _scroll=_viewport.gameObject.AddComponent<ScrollRect>();_scroll.viewport=_viewport;_scroll.content=_content;
+            _scroll.horizontal=false;_scroll.vertical=true;_scroll.inertia=false;_scroll.movementType=ScrollRect.MovementType.Clamped;
+            _scroll.scrollSensitivity=_reference.fontSize*_reference.lineSpacing;
+            _scroll.onValueChanged.AddListener(Scrolled);
+            _productViewport=UiFactory.Node("TE2_CraftableViewport",_content).transform as RectTransform;
+            var productHit=_productViewport.gameObject.AddComponent<Image>();productHit.color=Color.clear;productHit.raycastTarget=true;
+            _productViewport.gameObject.AddComponent<RectMask2D>();
+            _productContent=UiFactory.Node("Products",_productViewport).transform as RectTransform;
+            _productContent.anchorMin=new Vector2(0,1);_productContent.anchorMax=Vector2.one;_productContent.pivot=new Vector2(0,1);
+            _productContent.anchoredPosition=Vector2.zero;
+            _productScroll=_productViewport.gameObject.AddComponent<ScrollRect>();_productScroll.viewport=_productViewport;_productScroll.content=_productContent;
+            _productScroll.horizontal=false;_productScroll.vertical=true;_productScroll.inertia=false;_productScroll.movementType=ScrollRect.MovementType.Clamped;
+            _productScroll.onValueChanged.AddListener(Scrolled);
+            _heading=Label("Craftable");_sources=Label("Sources");_materials=Label("Materials");
+            _properties=UiFactory.Node("ItemProperties",_content).AddComponent<ItemPropertyPanel>();
+            Localization.OnLanguageChanged+=(Localization.LocalizationEvent)LanguageChanged;
+            _ready=true;return true;
+        }
+        private void Scrolled(Vector2 value){CloseChild();}
+        private Text Label(string name,Transform parent=null)
+        {
+            var text=UiFactory.Node(name,parent!=null?parent:_content).AddComponent<Text>();
+            text.alignment=TextAnchor.UpperLeft;text.horizontalOverflow=HorizontalWrapMode.Wrap;
+            text.verticalOverflow=VerticalWrapMode.Overflow;text.resizeTextForBestFit=false;text.supportRichText=false;text.raycastTarget=false;
+            Style(text);return text;
+        }
+        private void Style(Text text)
+        {text.font=_reference.font;text.fontSize=_reference.fontSize;text.fontStyle=_reference.fontStyle;text.lineSpacing=_reference.lineSpacing;text.color=_reference.color;}
+        private float Height(Text text,float width)
+        {return text.cachedTextGeneratorForLayout.GetPreferredHeight(text.text,text.GetGenerationSettings(new Vector2(width,_frame.height)))/text.pixelsPerUnit;}
+        internal void Bind(T17ItemTooltip tooltip,InventoryItem owner,ItemData item,Gamer gamer)
+        {
+            BindCore(tooltip,owner,item,gamer,null,owner.transform as RectTransform);
+        }
+        private void BindCore(T17ItemTooltip tooltip,InventoryItem owner,ItemData item,Gamer gamer,ItemTooltipDetails parent,RectTransform anchor,CraftIngredientNames craft=null)
+        {
+            Suspended=false;if(!Initialize(tooltip))return;
+            CloseChild();RestoreLayout();_owner=owner;_item=item;_gamer=gamer;_parent=parent;_anchorRect=anchor;
+            _craftOwner=parent!=null?parent._craftOwner:craft;
+            _ownerRect=owner.transform as RectTransform;_ownerCamera=EventCameraFor(_ownerRect);
+            _anchorCamera=EventCameraFor(_anchorRect);
+            _direction=parent!=null?parent._direction:owner.GetComponentInParent<PlayerInventoryMenu>()!=null?ItemTooltipDirection.UpperLeft
+                :owner.GetComponentInParent<DeskMenu>()!=null?ItemTooltipDirection.LowerRight:ItemTooltipDirection.Automatic;
+            _scope=parent!=null?parent._scope:Safe();
+            tooltip.SetDelegateToHoldersRewiredId(OwnerRewiredId);
+            if(parent==null)
+            {
+                for(int i=Roots.Count-1;i>=0;i--)if(Roots[i]!=this&&(SameGamer(Roots[i]._gamer,gamer)
+                    ||(Roots[i]._scope==_scope&&(Roots[i]._gamer==null||gamer==null))))Roots[i].Close();
+                if(!Roots.Contains(this))Roots.Add(this);
+            }
+            if(parent!=null||_craftOwner!=null)
+            {
+                tooltip.m_ItemName.gameObject.SetActive(true);tooltip.m_ItemName.SetLocalisedTextCatchAll(item.m_ItemLocalizationTag);
+                tooltip.SetTooltipBackground(item.IsContraband());_footer.gameObject.SetActive(false);
+            }
+            // 分类名称在正文中与对应内容一起展示，回收原先堆叠标签的高度。
+            if(tooltip.m_ItemType!=null)tooltip.m_ItemType.gameObject.SetActive(false);
+            var info=ItemKnowledgeCatalog.Get(item.m_ItemDataID);
+            Style(_heading);Style(_sources);Style(_materials);
+            _heading.text=ItemSpecificDetails.CraftHeading(item.IsComponent(),info.Products.Length);_sources.text="来源："+info.Sources;
+            var style=NativeRecipeSlotStyle.Read(owner,gamer,_root,_gap);
+            float width=_typeArea.width,gapX=style!=null?style.Gap.x:_gap,gapY=style!=null?style.Gap.y:_gap;
+            var size=style!=null?ItemTooltipLayout.ProductSize(style.Size,width,gapX)
+                :Vector2.one*((width-_gap*(ItemTooltipLayout.Columns-1))/ItemTooltipLayout.Columns);
+            float cell=size.x;
+            float specificHeight=_properties.Bind(item,_reference,width),blankLine=_properties.BlankLine;
+            float craftTop=specificHeight>0f?specificHeight+blankLine:0f;
+            float headingHeight=Height(_heading,width),nameHeight=0f;
+            for(int i=0;i<info.Products.Length;i++)
+            {
+                if(i>=_products.Count)
+                {
+                    _products.Add(CreateCard("Product_"+i,_productContent));
+                }
+                var product=_products[i];ConfigureCard(product,info.Products[i],info.Names[i],style);
+                nameHeight=Mathf.Max(nameHeight,Height(product.Name,cell));
+            }
+            for(int i=info.Products.Length;i<_products.Count;i++)_products[i].Root.gameObject.SetActive(false);
+            int rows=(info.Products.Length+ItemTooltipLayout.Columns-1)/ItemTooltipLayout.Columns;
+            float rowHeight=size.y+_gap*.5f+nameHeight+gapY;
+            float productHeight=ItemTooltipLayout.ProductHeight(info.Products.Length,rowHeight-gapY,gapY,false);
+            float productVisible=ItemTooltipLayout.ProductHeight(info.Products.Length,rowHeight-gapY,gapY,true);
+            float sourceTop=craftTop+headingHeight+(rows>0?_gap+productVisible:0f)+blankLine;
+            float sourceHeight=Height(_sources,width),total=sourceTop+sourceHeight;
+            int ingredientCount=0;_materials.text="制作材料";_materials.gameObject.SetActive(info.Recipes.Length>0);
+            float materialHeadingHeight=Height(_materials,width),materialTop=total+blankLine;
+            if(info.Recipes.Length>0)total=materialTop+materialHeadingHeight+_gap;
+            for(int r=0;r<info.Recipes.Length;r++)
+            {
+                if(r>=_recipeLabels.Count)_recipeLabels.Add(Label("Recipe_"+r));
+                var caption=_recipeLabels[r];caption.gameObject.SetActive(info.Recipes.Length>1);Style(caption);caption.text="配方 "+(r+1);
+                if(info.Recipes.Length>1){float h=Height(caption,width);Put(caption.rectTransform,0,-total,width,h);total+=h+_gap;}
+                int start=ingredientCount;float labelHeight=0f;
+                for(int i=0;i<info.Recipes[r].Length;i++)
+                {
+                    if(ingredientCount>=_ingredients.Count)_ingredients.Add(CreateCard("Ingredient_"+ingredientCount));
+                    var card=_ingredients[ingredientCount++];ConfigureCard(card,info.Recipes[r][i],info.IngredientNames[r][i],style);
+                    labelHeight=Mathf.Max(labelHeight,Height(card.Name,cell));
+                }
+                float ingredientRow=size.y+_gap*.5f+labelHeight+gapY;
+                for(int i=0;i<ingredientCount-start;i++)PlaceCard(_ingredients[start+i],i,-total,width,size,gapX,ingredientRow,labelHeight);
+                total+=((ingredientCount-start+ItemTooltipLayout.Columns-1)/ItemTooltipLayout.Columns)*ingredientRow;
+            }
+            for(int i=ingredientCount;i<_ingredients.Count;i++)_ingredients[i].Root.gameObject.SetActive(false);
+            for(int i=info.Recipes.Length;i<_recipeLabels.Count;i++)_recipeLabels[i].gameObject.SetActive(false);
+            var safe=Safe();Rect bounds=NativeInventoryPanels.BoundsIn(_root,safe);
+            float maximum=bounds.height-_frame.height+_reclaimedTypeHeight-_gap*4f;
+            var layout=ItemTooltipLayout.Calculate(_frame,_typeArea,_footerArea,_gap,total,maximum,_reclaimedTypeHeight);
+            ResizeBottom(_frame.height+layout.AddedHeight);
+            float shift=_root.rect.yMax-_frame.yMax;
+            foreach(var child in _children)
+            {Rect area=child.State.Target==_footer?layout.Footer:child.Area;area.y+=shift;NativeInventoryPanels.Place(child.State.Target,_root,area);}
+            Rect details=layout.Details;details.y+=shift;NativeInventoryPanels.Place(_viewport,_root,details);
+            _content.sizeDelta=new Vector2(0,total);_content.anchoredPosition=Vector2.zero;
+            if(specificHeight>0f)Put(_properties.transform as RectTransform,0,0,width,specificHeight);
+            Put(_heading.rectTransform,0,-craftTop,width,headingHeight);
+            Put(_productViewport,0,-craftTop-headingHeight-_gap,width,productVisible);
+            _productViewport.gameObject.SetActive(rows>0);
+            _productContent.sizeDelta=new Vector2(0,productHeight);_productContent.anchoredPosition=Vector2.zero;
+            _productScroll.enabled=rows>ItemTooltipLayout.ProductRows;_productScroll.scrollSensitivity=rowHeight;
+            for(int i=0;i<info.Products.Length;i++)
+            {
+                PlaceCard(_products[i],i,0,width,size,gapX,rowHeight,nameHeight,_productContent);
+            }
+            Put(_sources.rectTransform,0,-sourceTop,width,sourceHeight);
+            if(info.Recipes.Length>0)Put(_materials.rectTransform,0,-materialTop,width,materialHeadingHeight);
+            _scrollable=total>layout.VisibleHeight;_hitArea.raycastTarget=true;_scroll.enabled=_scrollable;
+            _viewport.gameObject.SetActive(true);
+            if(_background!=null&&_background.sprite!=null)
+            {
+                _surface.Configure(_background,new Vector4(_typeArea.xMin-_frame.xMin,_footerArea.yMin-_frame.yMin,
+                    _frame.xMax-_typeArea.xMax,_frame.yMax-_typeArea.yMin),_frame.width);
+                _surface.gameObject.SetActive(true);_surface.raycastTarget=true;_background.enabled=false;
+            }
+            Position(safe);
+        }
+        private Product CreateCard(string name,Transform parent=null)
+        {
+            var root=UiFactory.Node(name,parent!=null?parent:_content).transform as RectTransform;
+            var frame=UiFactory.Node("Frame",root).AddComponent<Image>();frame.raycastTarget=true;
+            var link=frame.gameObject.AddComponent<ItemTooltipCard>();link.Owner=this;
+            var icon=UiFactory.Node("Icon",frame.transform).AddComponent<Image>();icon.raycastTarget=false;icon.preserveAspect=true;
+            var label=Label("Name",root);label.alignment=TextAnchor.UpperCenter;
+            return new Product{Root=root,Frame=frame,Icon=icon,Name=label,Link=link};
+        }
+        private void ConfigureCard(Product card,ItemData item,string name,NativeRecipeSlotStyle style)
+        {
+            card.Root.gameObject.SetActive(true);card.Link.Item=item;
+            if(style!=null)style.Apply(card.Frame,card.Icon);
+            else
+            {
+                card.Frame.sprite=null;card.Frame.color=Color.clear;
+                var rect=card.Icon.rectTransform;rect.anchorMin=Vector2.zero;rect.anchorMax=Vector2.one;rect.offsetMin=rect.offsetMax=Vector2.zero;
+            }
+            card.Icon.sprite=item.m_ItemUIImage;Style(card.Name);card.Name.text=name;
+        }
+        private void PlaceCard(Product card,int index,float top,float width,Vector2 size,float gapX,float rowHeight,float nameHeight,RectTransform space=null)
+        {
+            float inset=(width-(ItemTooltipLayout.Columns*size.x+(ItemTooltipLayout.Columns-1)*gapX))*.5f;
+            float x=inset+(index%ItemTooltipLayout.Columns)*(size.x+gapX),y=top-(index/ItemTooltipLayout.Columns)*rowHeight;
+            float height=size.y+_gap*.5f+nameHeight;
+            NativeInventoryPanels.Place(card.Root,space!=null?space:_content,new Rect(x,y-height,size.x,height));
+            NativeInventoryPanels.Place(card.Frame.rectTransform,card.Root,new Rect(0,-size.y,size.x,size.y));
+            NativeInventoryPanels.Place(card.Name.rectTransform,card.Root,new Rect(0,-size.y-_gap*.5f-nameHeight,size.x,nameHeight));
+        }
+        internal void OpenChild(ItemTooltipCard link)
+        {
+            if(_item==null||link.Item==null||_owner==null)return;
+            if(_child!=null&&_childLink==link)return;
+            CloseChild();var manager=T17TooltipManager.Instance;if(manager==null)return;
+            var tooltip=manager.GetTooltip();if(tooltip==null)return;
+            try
+            {
+                tooltip.transform.SetParent(_root.parent,false);tooltip.transform.localPosition=Vector3.zero;tooltip.transform.localScale=_root.localScale;
+                tooltip.SetDelegateToHoldersRewiredId(_owner.GetOwnersRewiredId);
+                if(_gamer!=null&&_gamer.m_PlayerObject!=null)tooltip.SetCameraBinding(_gamer.m_PlayerObject.m_PlayerCameraManagerBindingID);
+                tooltip.gameObject.SetActive(true);
+                var view=tooltip.GetComponent<ItemTooltipDetails>();if(view==null)view=tooltip.gameObject.AddComponent<ItemTooltipDetails>();
+                _child=view;_childLink=link;
+                view.BindCore(tooltip,_owner,link.Item,_gamer,this,link.transform as RectTransform);
+            }
+            catch(System.Exception e)
+            {
+                ReturnToPool(tooltip);_child=null;_childLink=null;
+                Plugin.Log.LogError("[nested item tooltip] "+e);
+            }
+        }
+        private void CloseChild()
+        {
+            var child=_child;_child=null;_childLink=null;if(child==null)return;
+            ReturnToPool(child._tooltip);
+        }
+        internal void CloseChildIfOutside(ItemTooltipCard link,Vector2 pointer)
+        {ObservePointer(pointer);if(_childLink==link&&_child!=null&&!_child.KeepForPointer(pointer))CloseChild();}
+        private static void ReturnToPool(T17ItemTooltip tooltip)
+        {
+            if(tooltip==null)return;
+            var manager=T17TooltipManager.Instance;
+            if(manager!=null)manager.ReleaseTooltip(tooltip);
+            else{var view=tooltip.GetComponent<ItemTooltipDetails>();if(view!=null)view.Release();}
+            tooltip.gameObject.SetActive(false);
+            // 原生管理器只在 LateUpdate 回收仍激活的对象。主动关闭的子提示框需同时归还父节点，
+            // 避免跟随菜单销毁，造成原生固定大小的提示框池逐渐耗尽。
+            if(manager!=null)tooltip.transform.SetParent(manager.transform,true);
+        }
+        private void Put(RectTransform rect,float x,float top,float width,float height)
+        {NativeInventoryPanels.Place(rect,_content,new Rect(x,top-height,width,height));}
+        private RectTransform Safe()
+        {
+            for(Transform t=_root.parent;t!=null;t=t.parent)if(t.name=="SafeZone"&&t is RectTransform)return t as RectTransform;
+            var canvas=_root.GetComponentInParent<Canvas>();return canvas!=null?canvas.rootCanvas.transform as RectTransform:_root.parent as RectTransform;
+        }
+        internal static Camera EventCameraFor(RectTransform rect)
+        {
+            var canvas=rect.GetComponentInParent<Canvas>();if(canvas==null)return null;
+            var raycaster=canvas.GetComponent<GraphicRaycaster>();
+            if(raycaster==null&&canvas!=canvas.rootCanvas)raycaster=canvas.rootCanvas.GetComponent<GraphicRaycaster>();
+            return raycaster!=null?raycaster.eventCamera:ItemTrackingInput.CameraFor(rect);
+        }
+        private void Position(RectTransform safe)
+        {
+            // 移出工作台/背包内部层级，成为同一 SafeZone 下位于菜单之后的浮层。
+            // 保留世界缩放，避免分屏或不同 Canvas 缩放下改变文字、格子的实际尺寸。
+            if(_root.parent!=safe)_root.SetParent(safe,true);
+            _tooltipCamera=EventCameraFor(_root);
+            var element=_root.GetComponent<LayoutElement>();if(element!=null)element.ignoreLayout=true;
+            _root.SetAsLastSibling();
+            Rect tip=NativeInventoryPanels.BoundsIn(safe,_root),item=NativeInventoryPanels.BoundsIn(safe,_anchorRect);
+            _obstacles.Clear();
+            if(_direction==ItemTooltipDirection.Automatic&&_parent!=null)
+            {
+                _obstacles.AddRange(_parent._obstacles);
+                _obstacles.Add(NativeInventoryPanels.BoundsIn(safe,_parent._root));
+                _obstacles.Add(NativeInventoryPanels.BoundsIn(safe,_ownerRect));
+            }
+            else if(_direction==ItemTooltipDirection.Automatic&&_craftOwner!=null)
+                _obstacles.Add(NativeInventoryPanels.BoundsIn(safe,_craftOwner.TooltipRect));
+            else if(_direction==ItemTooltipDirection.Automatic)foreach(var slot in safe.GetComponentsInChildren<InventoryItem>(false))
+            {
+                if(slot==_owner||!slot.isActiveAndEnabled)continue;
+                Rect areaOfSlot=NativeInventoryPanels.BoundsIn(safe,slot.transform as RectTransform);
+                if(areaOfSlot.width>0f&&areaOfSlot.height>0f&&areaOfSlot.Overlaps(safe.rect))_obstacles.Add(areaOfSlot);
+            }
+            var area=_direction==ItemTooltipDirection.Automatic?ItemTooltipPlacement.Calculate(safe.rect,item,tip.size,Vector2.zero,_obstacles)
+                :ItemTooltipPlacement.Fixed(safe.rect,item,tip.size,_direction);
+            var offset=area.position-tip.position;
+            if(offset.sqrMagnitude>0f)_root.position+=safe.TransformVector(new Vector3(offset.x,offset.y,0));
+            _transferAnchor=NativeInventoryPanels.BoundsIn(_root,_anchorRect);
+            _transferPadding=Mathf.Min(_gap,_transferAnchor.height*ItemTooltipPlacement.Overlap*ItemTooltipPlacement.Overlap);
+            Rect bridge=_parent!=null||_craftOwner!=null?ItemTooltipPlacement.ActualHitBounds(_transferAnchor,_root.rect,_transferPadding)
+                :ItemTooltipPlacement.PredictionRegion(_transferAnchor,_root.rect,_direction,_transferPadding);
+            bool connect=bridge.width>0f&&bridge.height>0f;
+            _bridge.gameObject.SetActive(connect);
+            if(connect)NativeInventoryPanels.Place(_bridge,_root,bridge);
+            Vector2 pointer;
+            if(RectTransformUtility.ScreenPointToLocalPointInRectangle(_root,CurrentPointer(),_tooltipCamera,out pointer))_transition.Reset(pointer);
+            InvalidateClaim();
+        }
+        public bool IsRaycastLocationValid(Vector2 screenPoint,Camera eventCamera)
+        {
+            ObservePointer(screenPoint);
+            // 提示框接收悬停和滚动，但原物品与父级材料格始终穿透，避免进入/离开反复触发。
+            return _ownerRect!=null&&!RectTransformUtility.RectangleContainsScreenPoint(_ownerRect,screenPoint,_ownerCamera)
+                &&(_anchorRect==null||!RectTransformUtility.RectangleContainsScreenPoint(_anchorRect,screenPoint,_anchorCamera))
+                &&Contains(screenPoint);
+        }
+        private void ResizeBottom(float height)
+        {
+            var before=_root.TransformPoint(new Vector3(0,_root.rect.yMin,0));
+            _root.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,height);
+            _root.position+=before-_root.TransformPoint(new Vector3(0,_root.rect.yMin,0));
+        }
+        internal void RestoreLayout()
+        {
+            if(!_ready)return;ResizeBottom(_frame.height);
+            foreach(var child in _children)if(child.State.Target!=null)child.State.CopyLayoutTo(child.State.Target);
+            _viewport.gameObject.SetActive(false);_surface.gameObject.SetActive(false);if(_background!=null)_background.enabled=true;
+            _bridge.gameObject.SetActive(false);
+            _footer.gameObject.SetActive(_footerWasActive);
+            if(_tooltip.m_ItemType!=null)_tooltip.m_ItemType.gameObject.SetActive(_typeWasActive);
+            InvalidateClaim();
+        }
+        internal void Release()
+        {
+            CloseChild();Roots.Remove(this);RestoreLayout();
+            if(_craftOwner!=null)_craftOwner.IngredientClosed(this);
+            if(_parent!=null&&_parent._child==this){_parent._child=null;_parent._childLink=null;}
+            _parent=null;_scope=null;_anchorRect=null;_owner=null;_ownerRect=null;_ownerCamera=null;_anchorCamera=null;_tooltipCamera=null;_item=null;_gamer=null;_obstacles.Clear();Suspended=false;
+            _craftOwner=null;
+            InvalidateClaim();
+        }
+        internal bool IsOwner(InventoryItem owner){return _parent==null&&_owner==owner&&!Suspended;}
+        private bool UsesMouse()
+        {
+            return _gamer!=null?!T17RewiredStandaloneInputModule.IsControllerDrivingInput(_gamer):Cursor.visible;
+        }
+        private int OwnerRewiredId(){return _gamer!=null&&_gamer.m_RewiredPlayer!=null?_gamer.m_RewiredPlayer.id:0;}
+        internal bool KeepOnNativeHide()
+        {
+            if(_forceClose||_parent!=null||_owner==null||!_owner.isActiveAndEnabled
+                ||(!UsesMouse()&&_pointerFrame!=Time.frameCount))return false;
+            var data=_owner.GetItemDataForItem();
+            if(data!=_item&&_owner.LinkedItemDataID!=_item.m_ItemDataID)return false;
+            return KeepForPointer(CurrentPointer());
+        }
+        private bool Contains(Vector2 pointer)
+        {
+            if(_root==null||!gameObject.activeInHierarchy)return false;
+            Vector2 local;
+            return RectTransformUtility.ScreenPointToLocalPointInRectangle(_root,pointer,_tooltipCamera,out local)
+                &&_transition.Keep(_transferAnchor,_root.rect,_direction,local,_transferPadding,Time.frameCount,_parent!=null||_craftOwner!=null)
+                &&!_transferAnchor.Contains(local);
+        }
+        private bool ContainsBranch(Vector2 pointer)
+        {return Contains(pointer)||(_child!=null&&_child.ContainsBranch(pointer));}
+        private bool KeepForPointer(Vector2 pointer)
+        {return ContainsBranch(pointer)||(_anchorRect!=null&&RectTransformUtility.RectangleContainsScreenPoint(_anchorRect,pointer,_anchorCamera));}
+        private void Prune(Vector2 pointer)
+        {
+            if(!KeepForPointer(pointer)){Close();return;}
+            if(_child!=null)_child.Prune(pointer);
+        }
+        internal static bool BlocksInventoryHover(InventoryItem candidate)
+        {
+            var root=ClaimAt(CurrentPointer());
+            return (root!=null&&root._owner!=candidate&&root.UsesMouse())||CraftIngredientNames.BlocksInventoryHit(candidate,CurrentPointer());
+        }
+        internal static bool ClaimsPointerFor(Gamer gamer)
+        {var root=ClaimAt(CurrentPointer());return root!=null&&SameGamer(root._gamer,gamer);}
+        internal static bool BlocksInventoryHit(InventoryItem candidate,Vector2 pointer)
+        {
+            ObservePointer(pointer);var root=ClaimAt(pointer);
+            return (root!=null&&root._owner!=candidate)||CraftIngredientNames.BlocksInventoryHit(candidate,pointer);
+        }
+        internal static void ObservePointer(Vector2 pointer)
+        {_pointer=pointer;_pointerFrame=Time.frameCount;}
+        private static Vector2 CurrentPointer()
+        {return _pointerFrame==Time.frameCount?_pointer:(Vector2)Input.mousePosition;}
+        private static void InvalidateClaim()
+        {unchecked{_geometryRevision++;}_claimedRoot=null;}
+        private static bool SameGamer(Gamer a,Gamer b)
+        {return a==b||(a!=null&&b!=null&&a.m_RewiredPlayer!=null&&b.m_RewiredPlayer!=null&&a.m_RewiredPlayer.id==b.m_RewiredPlayer.id);}
+        private static ItemTooltipDetails ClaimAt(Vector2 pointer)
+        {
+            // 同帧、同鼠标位置与同一提示链只计算一次，供所有被覆盖的格子共用。
+            int frame=Time.frameCount;
+            if(_claimFrame==frame&&_claimRevision==_geometryRevision&&_claimPoint==pointer)return _claimedRoot;
+            _claimFrame=frame;_claimRevision=_geometryRevision;_claimPoint=pointer;_claimedRoot=null;
+            for(int i=Roots.Count-1;i>=0;i--)
+                if(Roots[i]!=null&&Roots[i].ContainsBranch(pointer)){_claimedRoot=Roots[i];break;}
+            return _claimedRoot;
+        }
+        private void Close()
+        {
+            if(_parent!=null){_parent.CloseChild();return;}
+            if(_owner!=null&&ItemTooltipPatches.Owns(_owner,_tooltip))
+            {_forceClose=true;try{_owner.HideToolTip(null);}finally{_forceClose=false;}}
+            else ReturnToPool(_tooltip);
+        }
+        private void LateUpdate()
+        {
+            if(_item==null)return;
+            if(_parent!=null)return;
+            if(_owner==null||!_owner.isActiveAndEnabled){Close();return;}
+            if(!UsesMouse()){CloseChild();return;}
+            Vector2 pointer=CurrentPointer();
+            Prune(pointer);
+        }
+        private void LanguageChanged(){if(_item!=null&&gameObject.activeInHierarchy)BindCore(_tooltip,_owner,_item,_gamer,_parent,_anchorRect,_craftOwner);}
+        private void OnDestroy(){CloseChild();Roots.Remove(this);Localization.OnLanguageChanged-=(Localization.LocalizationEvent)LanguageChanged;}
+    }
+}

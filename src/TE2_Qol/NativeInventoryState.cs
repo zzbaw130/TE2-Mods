@@ -68,16 +68,4 @@ namespace TE2_Qol
             Traverse.Create(owner).Field(arrayField).SetValue(s.Slots);
         }
     }
-    internal static class ContainerCapacity
-    {
-        private static readonly Dictionary<ItemContainer,int> NativeSizes=new Dictionary<ItemContainer,int>();
-        internal static void Remember(ItemContainer c){ if(!NativeSizes.ContainsKey(c))NativeSizes[c]=c.m_MaxSize; }
-        internal static int NativeSize(ItemContainer c){int n;return NativeSizes.TryGetValue(c,out n)?n:CapacityPolicy.Columns;}
-        internal static int BackpackTarget(ItemContainer c,int setting){return setting==CapacityPolicy.Columns?NativeSize(c):setting;}
-        internal static void SetBackpack(ItemContainer c)
-        {
-            if(c==null)return;
-            c.m_MaxSize=BackpackTarget(c,Plugin.BackpackCapacity());
-        }
-    }
 }

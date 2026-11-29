@@ -20,7 +20,7 @@ namespace TE2_Qol
     public class QoLMenuPage : BaseMenuBehaviour
     {
         private GameObject _rowTemplate;
-        private T17Button _apply, _defaults;
+        private T17Button _apply, _defaults, _recommended;
         private T17Text _status;
         private RectTransform _content, _viewport;
         private ScrollRect _scroll;
@@ -117,6 +117,7 @@ namespace TE2_Qol
             var sourceRow = sourceSlider.transform.parent as RectTransform;
             Rect rowBounds = ModTab.BoundsIn(root, sourceRow);
             Rect applyBounds = ModTab.BoundsIn(root, apply.transform as RectTransform);
+            Rect defaultsBounds = ModTab.BoundsIn(root, defaults.transform as RectTransform);
             _rowHeight = rowBounds.height > 20f ? rowBounds.height : 64f;
             _rowTemplate = UnityEngine.Object.Instantiate(sourceRow.gameObject, transform);
             _rowTemplate.name = "TE2_RowTemplate";
@@ -125,8 +126,17 @@ namespace TE2_Qol
             _font = label.font; _textColor = label.color;
             _apply = CloneButton(apply, transform);
             _defaults = CloneButton(defaults, transform);
+            _recommended = CloneButton(defaults, transform);_recommended.name="TE2_RecommendedButton";
             _apply.onClick.AddListener(Apply);
-            _defaults.onClick.AddListener(Defaults);
+            _defaults.onClick.AddListener(Original);
+            _recommended.onClick.AddListener(Recommended);
+            ButtonLabel(_defaults,"原版");ButtonLabel(_recommended,"推荐");
+            float buttonGap=Mathf.Max(0f,applyBounds.xMin-defaultsBounds.xMax);
+            float buttonWidth=Mathf.Min(Mathf.Min(defaultsBounds.width,applyBounds.width),Mathf.Max(0f,(applyBounds.xMax-rowBounds.xMin-buttonGap*2f)/3f));
+            // 使用原生按钮间距和配置行边界计算三按钮的位置，右侧与原版“应用”对齐。
+            Place(_apply.transform as RectTransform,new Rect(applyBounds.xMax-buttonWidth,applyBounds.yMin,buttonWidth,applyBounds.height));
+            Place(_recommended.transform as RectTransform,new Rect(applyBounds.xMax-buttonWidth*2f-buttonGap,applyBounds.yMin,buttonWidth,applyBounds.height));
+            Place(_defaults.transform as RectTransform,new Rect(applyBounds.xMax-buttonWidth*3f-buttonGap*2f,applyBounds.yMin,buttonWidth,applyBounds.height));
 
             var view = UiFactory.Node("TE2_ConfigViewport", transform);
             _viewport = view.transform as RectTransform;
@@ -157,16 +167,22 @@ namespace TE2_Qol
             rect.anchorMin = parent.pivot; rect.anchorMax = parent.pivot; rect.pivot = new Vector2(0f, 1f);
             rect.sizeDelta = area.size; rect.anchoredPosition = new Vector2(area.xMin, area.yMax);
         }
+        private static void ButtonLabel(T17Button button,string value)
+        {
+            var label=button.GetComponentInChildren<T17Text>(true);if(label==null)return;
+            label.m_bNeedsLocalization=false;label.SetNonLocalizedText(value);
+        }
 
         public override bool Show(Gamer gamer, BaseMenuBehaviour parent, GameObject invoker, bool hideInvoker = true)
         {
+            MultiplayerSession.Ensure();
             if (!base.Show(gamer, parent, invoker, hideInvoker)) return false;
             _confirmingShrink=false;
             _confirmingLeave=false; _hovered=null;
             try
             {
                 BuildRows();
-                SetStatus("修改后点击“应用”立即生效。");
+                SetStatus(MultiplayerSession.IsGuest?MultiplayerSession.Status:"修改后点击“应用”立即生效。");
                 var buttons = GetComponentsInChildren<T17Button>(true);
                 for (int i = 0; i < buttons.Length; i++) buttons[i].SetGamerForEventSystem(gamer, CachedEventSystem);
                 var sliders = GetComponentsInChildren<T17Slider>(true);
@@ -237,6 +253,17 @@ namespace TE2_Qol
         }
         private void Edited() { SetStatus(HasPendingChanges()?"有未应用的修改。":"修改后点击“应用”立即生效。"); }
 
+        internal static void RefreshNetworkState()
+        {
+            foreach(var page in LiveCapacity.SceneObjects<QoLMenuPage>())
+            {
+                foreach(var row in page._rows)
+                {if(row.Setting.HostControlled)row.Setting.Reload();row.Refresh();}
+                page.WireNavigation();
+                if(page._status!=null)page.SetStatus(page.HasPendingChanges()?"有未应用的修改。":MultiplayerSession.IsGuest?MultiplayerSession.Status:"修改后点击“应用”立即生效。");
+            }
+        }
+
         private void BuildRows()
         {
             _hovered=null;
@@ -285,22 +312,27 @@ namespace TE2_Qol
 
         private void WireNavigation()
         {
-            for (int i = 0; i < _rows.Count; i++)
+            var available=new List<EditorRow>();
+            foreach(var row in _rows)if(!row.Setting.Locked)available.Add(row);
+            for (int i = 0; i < available.Count; i++)
             {
-                var row = _rows[i];
-                Selectable above = i > 0 ? _rows[i - 1].First : null;
-                Selectable below = i + 1 < _rows.Count ? _rows[i + 1].First : _apply;
+                var row = available[i];
+                Selectable above = i > 0 ? available[i - 1].First : null;
+                Selectable below = i + 1 < available.Count ? available[i + 1].First : _apply;
                 row.Wire(above, below);
             }
-            m_TopSelectable = _rows.Count > 0 ? _rows[0].First : _apply;
+            m_TopSelectable = available.Count > 0 ? available[0].First : _apply;
             m_BottomSelectable = _apply; m_LeftSelectable = m_TopSelectable; m_RightSelectable = _apply;
             var nav = _apply.navigation; nav.mode = Navigation.Mode.Explicit;
-            nav.selectOnLeft = _defaults; nav.selectOnRight = null;
-            nav.selectOnUp = _rows.Count > 0 ? _rows[_rows.Count - 1].First : null;
+            nav.selectOnLeft = _recommended; nav.selectOnRight = null;
+            nav.selectOnUp = available.Count > 0 ? available[available.Count - 1].First : null;
             nav.selectOnDown = null; _apply.navigation = nav;
             nav = _defaults.navigation; nav.mode = Navigation.Mode.Explicit;
-            nav.selectOnRight = _apply; nav.selectOnLeft = null;
+            nav.selectOnRight = _recommended; nav.selectOnLeft = null;
             nav.selectOnUp = _apply.navigation.selectOnUp; nav.selectOnDown = null; _defaults.navigation = nav;
+            nav=_recommended.navigation;nav.mode=Navigation.Mode.Explicit;
+            nav.selectOnLeft=_defaults;nav.selectOnRight=_apply;
+            nav.selectOnUp=_apply.navigation.selectOnUp;nav.selectOnDown=null;_recommended.navigation=nav;
         }
 
         private void Reveal(RectTransform row)
@@ -311,10 +343,19 @@ namespace TE2_Qol
             _content.anchoredPosition = new Vector2(0f, Mathf.Clamp(desired, 0f, Mathf.Max(0f, _content.rect.height - _viewport.rect.height)));
         }
 
-        private void Defaults()
+        private void Original()
         {
-            for (int i = 0; i < _rows.Count; i++) { _rows[i].Setting.Defaults(); _rows[i].Refresh(); }
-            SetStatus("默认值已填入，点击“应用”生效。");
+            for (int i=0;i<_rows.Count;i++)
+            {
+                if(!QoLSettingsPresets.Stage(_rows[i].Setting,false))_rows[i].Setting.Defaults();
+                _rows[i].Refresh();
+            }
+            SetStatus("原版预设已填入，点击“应用”生效。");
+        }
+        private void Recommended()
+        {
+            for(int i=0;i<_rows.Count;i++)if(QoLSettingsPresets.Stage(_rows[i].Setting,true))_rows[i].Refresh();
+            SetStatus("推荐预设已填入，点击“应用”生效。");
         }
 
         private void Apply()
@@ -327,7 +368,8 @@ namespace TE2_Qol
             try
             {
                 var values = new Dictionary<ModSetting, object>();
-                int backpack = Plugin.BackpackSlots.Value, drawer = Plugin.DeskDrawerSlots.Value, hidden = Plugin.DeskHiddenSlots.Value;
+                MultiplayerSession.Ensure();
+                int backpack = Plugin.BackpackCapacity(), drawer = Plugin.DrawerCapacity(), hidden = Plugin.HiddenCapacity();
                 for (int i = 0; i < _rows.Count; i++)
                 {
                     var setting = _rows[i].Setting;
@@ -377,14 +419,15 @@ namespace TE2_Qol
             try
             {
                 string message;
-                if(!LiveCapacity.TryApply(backpack,drawer,hidden,out message)){SetStatus(message);return false;}
                 var files = new HashSet<ConfigFile>();
                 foreach (var pair in values)
                 {
-                    if (pair.Key.CapacityKind >= 0 || object.Equals(pair.Key.Entry.BoxedValue, pair.Value)) continue;
+                    if (pair.Key.Locked || pair.Key.CapacityKind >= 0 || object.Equals(pair.Key.Entry.BoxedValue, pair.Value)) continue;
                     pair.Key.Entry.BoxedValue = pair.Value; files.Add(pair.Key.Entry.ConfigFile);
                 }
+                if(!LiveCapacity.TryApply(backpack,drawer,hidden,out message)){SetStatus(message);return false;}
                 foreach (var file in files) file.Save();
+                MultiplayerSession.HostCommitted();
                 for (int i = 0; i < _rows.Count; i++) { _rows[i].Setting.Reload(); _rows[i].Refresh(); }
                 SetStatus("已应用");
                 return true;
@@ -426,7 +469,7 @@ namespace TE2_Qol
                 _stats.m_VisibleSlider.interactable = setting.Numeric;
                 _stats.m_VisibleSlider.onValueChanged.AddListener(delegate(float value)
                 {
-                    if (_refreshing || !setting.Numeric) return;
+                    if (_refreshing || !setting.Numeric || setting.Locked) return;
                     double raw = setting.Min + value * (setting.Max - setting.Min);
                     setting.SetNumber(Math.Round((raw - setting.Min) / setting.Step) * setting.Step + setting.Min);
                     Refresh(); page.Edited();
@@ -440,7 +483,7 @@ namespace TE2_Qol
                     _input.lineType = InputField.LineType.SingleLine;
                     _input.onValueChanged.AddListener(delegate(string value)
                     {
-                        if (_refreshing) return;
+                        if (_refreshing || setting.Locked) return;
                         setting.Text = value; page.Edited();
                     });
                 }
@@ -468,6 +511,9 @@ namespace TE2_Qol
                 _refreshing = true;
                 try
                 {
+                    _minus.interactable=!Setting.Locked;_plus.interactable=!Setting.Locked;
+                    _stats.m_VisibleSlider.interactable=Setting.Numeric&&!Setting.Locked;
+                    if(_input!=null)_input.interactable=!Setting.Locked;
                     _stats.SetValue(Mathf.RoundToInt(Setting.Fraction * 100f));
                     if (_input != null) _input.text = Setting.Text;
                     else _stats.m_ValueText.text = Setting.Display;
