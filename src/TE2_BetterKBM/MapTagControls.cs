@@ -17,6 +17,7 @@ namespace TE2_BetterKBM
             ReadyField=AccessTools.Field(typeof(TagManager),"m_bDictionarysInitialized");
         private MainMap _map;
         private bool _reportedInput;
+        private readonly ButtonReleaseGate _tagRelease=new ButtonReleaseGate();
         private PointerEventData _pointer;
         private T17EventSystem _events;
         private readonly List<RaycastResult> _hits=new List<RaycastResult>();
@@ -62,7 +63,7 @@ namespace TE2_BetterKBM
         internal void BeforeUpdate()
         {
             var labels=MapNameControls.For(_map);labels.HoveredTagPin=-1;
-            Gamer gamer;FloorManager.Floor floor;if(!Context(out gamer,out floor))return;
+            Gamer gamer;FloorManager.Floor floor;if(!Context(out gamer,out floor)){_tagRelease.Reset();return;}
             if(!_reportedInput)
             {
                 _reportedInput=true;var bindings=new List<string>();var action=Rewired.ReInput.mapping.GetAction("Tag");
@@ -103,7 +104,7 @@ namespace TE2_BetterKBM
         internal void HandleInput()
         {
             var inputGamer=(Gamer)GamerField.GetValue(_map);
-            if(inputGamer==null||inputGamer.m_RewiredPlayer==null||!inputGamer.m_RewiredPlayer.GetButtonUp("Tag"))return;
+            if(inputGamer==null||!_tagRelease.Read(inputGamer.m_RewiredPlayer,"Tag"))return;
             Gamer gamer;FloorManager.Floor floor;if(!Context(out gamer,out floor)){Plugin.Log.LogInfo("[map tag] rejected: inactive map/input context");return;}
             var player=gamer.m_PlayerObject;var manager=TagManager.GetInstance();
             if(manager==null||player.m_NetView==null||!(bool)ReadyField.GetValue(manager)||manager.GetComponent<T17NetView>()==null){Plugin.Log.LogInfo("[map tag] rejected: native tag manager not ready");return;}
@@ -115,18 +116,21 @@ namespace TE2_BetterKBM
             if(selected!=null)
             {
                 var tag=selected.m_Target.GetComponent<Tag>();
-                if(manager.RemoveTag(player,tag.tileRow,tag.tileColumn,tag.tileFloor))
-                    AudioController.SendEvent(AudioController.SOUND_AREA.SA_INGAME,Events.Play_UI_Tag_Reject,player.gameObject);
+                bool cancelled=manager.RemoveTag(player,tag.tileRow,tag.tileColumn,tag.tileFloor);
+                Plugin.Log.LogInfo("[map tag] cancel requested="+cancelled+" active="+tag.gameObject.activeSelf+" row="+tag.tileRow+" column="+tag.tileColumn+" floor="+tag.tileFloor);
+                if(cancelled)AudioController.SendEvent(AudioController.SOUND_AREA.SA_INGAME,Events.Play_UI_Tag_Reject,player.gameObject);
                 return;
             }
             if(OverControl(gamer,pointer)){Plugin.Log.LogInfo("[map tag] rejected: pointer over UI control");return;}
             if(!TileAtPointer(floor,pointer,out row,out column)){Plugin.Log.LogInfo("[map tag] rejected: pointer outside valid map tile; pointer="+pointer+" floor="+floor.m_FloorIndex);return;}
             Plugin.Log.LogInfo("[map tag] request row="+row+" column="+column+" floor="+floor.m_FloorIndex);
             bool removed=manager.RemoveTag(player,row,column,floor.m_FloorIndex);
-            if(removed||manager.PlaceTagForPlayer(player,row,column,floor.m_FloorIndex))
-                AudioController.SendEvent(AudioController.SOUND_AREA.SA_INGAME,removed?Events.Play_UI_Tag_Reject:Events.Play_UI_Tag_Select,player.gameObject);
+            bool submitted=removed||manager.PlaceTagForPlayer(player,row,column,floor.m_FloorIndex);
+            var tagState=own[0];
+            Plugin.Log.LogInfo("[map tag] "+(removed?"remove":"place")+" requested="+submitted+" nativeActive="+tagState.gameObject.activeSelf+" nativeTile="+tagState.tileRow+","+tagState.tileColumn+","+tagState.tileFloor+" master="+T17NetManager.IsMasterClient);
+            if(submitted)AudioController.SendEvent(AudioController.SOUND_AREA.SA_INGAME,removed?Events.Play_UI_Tag_Reject:Events.Play_UI_Tag_Select,player.gameObject);
         }
-        private void OnDisable(){_reportedInput=false;var labels=_map!=null?_map.GetComponent<MapNameControls>():null;if(labels!=null)labels.HoveredTagPin=-1;}
+        private void OnDisable(){_tagRelease.Reset();_reportedInput=false;var labels=_map!=null?_map.GetComponent<MapNameControls>():null;if(labels!=null)labels.HoveredTagPin=-1;}
     }
     internal static class MapTagPatches
     {

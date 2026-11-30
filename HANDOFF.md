@@ -344,3 +344,10 @@ PowerShell 校验脚本以异常表示失败；**不能把未定义或残留的 
 * BetterKBM.OverControl缩小误拦范围：地图RawImage本身、其子节点及画布自身Selectable祖先不算遮挡控件；其他真正的Selectable仍阻止在按钮下方放置标记。创建/取消仍走原生TagManager，不硬编码T，不修改用户键位。
 * 增加按动作触发的[map tag]诊断：每次打开地图一次记录当前启用Tag绑定/上下文；按标记键松开时记录请求行列/楼层，或明确的上下文、管理器、槽位、UI遮挡、无效坐标拦截原因。没有逐帧日志/场景扫描，便于后续实机确认红叉入口是否仍被拦截。
 * 编译受影响ModMenu/BetterKBM与输入焦点/继承小范围检查，未自动启动游戏实测；保留个人cfg。
+
+## 23. 地图标记松键重放（2026-11-30）
+
+* 实机1.1.1日志确认active bindings=Keyboard:T/T、state=InGameMainMap，并出现大量相同行列/floor=3的request；无rejected/异常。输入、上下文、UI和坐标检查已通过，前一版焦点修复未解决红叉本身问题，不要再把这次现象归因于T与楼层W/S冲突。
+* 代码中MainMap.Update逐渲染帧直接GetButtonUp("Tag")，同一原生输入采样的Up状态若跨多个渲染帧会反复执行放置/取消，最终可能没有红叉。ModMenu1.3.2新增公开通用ButtonReleaseGate，Read(player,action)读取实际映射的Down/Held/Up；Step对Down/Held边沿武装、Up边沿只交付一次，Reset清除跨场景/焦点的半次手势，不修改键位或全局输入循环。每个消费方持有独立gate。
+* BetterKBM1.1.2依赖ModMenu1.3.2；地图用gate.Read替代原始GetButtonUp，地图隐藏或上下文无效Reset。每次完整按松只发一次TagManager原生操作。新日志明确区分place/remove/cancel并记录nativeActive、实际原生行列楼层、master状态；远端房主回复前的nativeActive=false只是尚未返回，不作为失败或重复提交依据。
+* 必要验证：编译ModMenu/BetterKBM；测试渲染/输入采样比1、2、6、20、60下三次手势恰好触发三次，持续Up不重放、进入时残留Up不触发、重置取消、同采样按松事件仅一次。尚未重启游戏实机确认最终红叉表现，日志没有证明此前RPC被服务端拒绝。保持个人cfg和QoL/ChatCheat不变。

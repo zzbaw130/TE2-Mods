@@ -1,4 +1,4 @@
-TE2_ModMenu 1.3.1 —— 模组配置、联机权限和键盘映射
+TE2_ModMenu 1.3.2 —— 模组配置、联机权限和键盘映射
 
 这是统一的模组菜单与键位配置基础插件。业务模组通过统一声明提供自己的配置和新增动作，通过API复用现有动作输入。
 每个业务模组各自提供一份“名称.modmenu.json”，并放在自己的DLL旁。不是所有模组共用一个全局JSON。
@@ -116,3 +116,5 @@ BetterKBM轮询动作示例见src/TE2_BetterKBM/TE2_BetterKBM.modmenu.json。现
 BetterKBM1.1.0：随身移动与地图原生Tag业务都通过RegisterInputInheritance注册（Self<-Game的移动动作，Map<-Game的Tag），ModMenu不持有这些功能的配置或游戏业务。
 
 1.3.1：地图复用随身/交互的通用输入焦点过滤，标记等非UI按键不会切到楼层按钮选中状态；UI方向/确认和手柄仍可正常切换焦点。此修复归ModMenu，具体红叉业务归BetterKBM。
+
+1.3.2：提供ButtonReleaseGate（每个消费方各持一份）。Read(player,action)按已有映射获取按键，按住/按下边沿后只交付一次松键，防止输入更新比渲染慢时在多个渲染帧重复触发。失焦、页面关闭或无效上下文应Reset；不会修改原生映射或键位。Step(down,held,up)可适配其他输入源。

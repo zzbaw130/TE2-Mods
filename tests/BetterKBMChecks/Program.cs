@@ -44,4 +44,18 @@ var handler=business.Types.Single(t=>t.Name=="MapTagControls").Methods.Single(m=
 Check(handler.Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.DeclaringType.Name=="TagManager"&&m.Name=="PlaceTagForPlayer")&&handler.Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.DeclaringType.Name=="TagManager"&&m.Name=="RemoveTag"),"map tag uses native placement and deletion RPC entry points");
 using var native=ModuleDefinition.ReadModule(Path.Combine(args[0],"TheEscapists2_Data/Managed/Assembly-CSharp.dll"));var manager=native.Types.Single(t=>t.Name=="TagManager");
 Check(manager.Methods.Single(m=>m.Name=="PlaceTagForPlayer").Body.Instructions.Any(i=>Equals(i.Operand,"RPC_Master_SetTag"))&&manager.Methods.Single(m=>m.Name=="RPC_Master_SetTag").Body.Instructions.Any(i=>Equals(i.Operand,"RPC_Others_SetTag")),"native tag path broadcasts to other clients");
+foreach(int renderFrames in new[]{1,2,6,20,60})
+{
+ var release=new ButtonReleaseGate();int toggles=0;
+ for(int press=0;press<3;press++)
+ {
+  for(int frame=0;frame<renderFrames;frame++)if(release.Step(true,true,false))toggles++;
+  for(int frame=0;frame<renderFrames;frame++)if(release.Step(false,false,true))toggles++;
+  for(int frame=0;frame<renderFrames;frame++)if(release.Step(false,false,false))toggles++;
+ }
+ Check(toggles==3,"three presses cause exactly three toggles at render/input ratio "+renderFrames);
+}
+var edge=new ButtonReleaseGate();Check(!edge.Step(false,false,true),"opening a map during a stale release creates no marker");
+edge.Step(true,true,false);edge.Reset();Check(!edge.Step(false,false,true),"focus/context loss cancels an unfinished gesture");
+edge.Reset();Check(edge.Step(true,false,true)&&!edge.Step(true,false,true),"a compressed press-and-release sample still fires once");
 Console.WriteLine(passed+" focused migration and boundary checks passed.");
