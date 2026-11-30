@@ -10,7 +10,7 @@ namespace TE2_ModMenu
         internal static bool BlockAutoFocus(T17RewiredStandaloneInputModule module)
         {
             var events=module.GetComponent<T17EventSystem>();var gamer=events!=null?events.AssignedGamer:null;
-            if(gamer!=null&&gamer.m_RewiredPlayer!=null&&BindingPolicy.Self(BindingRuntime.Context(gamer.m_RewiredPlayer)))
+            if(gamer!=null&&gamer.m_RewiredPlayer!=null&&KeyboardFocusPolicy.FilterRawKeyboard(BindingRuntime.Context(gamer.m_RewiredPlayer)))
             {
                 var input=gamer.m_RewiredPlayer;
                 // Navigation remains entirely native when the user binds it.

@@ -12,7 +12,7 @@ namespace TE2_ModMenu
             var events=__instance.GetComponent<T17EventSystem>();var gamer=events!=null?events.AssignedGamer:null;
             var input=gamer!=null?gamer.m_RewiredPlayer:null;if(input==null||T17DialogBoxManager.HasDialogsForGamer(gamer))return true;
             string context=BindingRuntime.Context(input);
-            if(!BindingPolicy.Self(context)&&context!=BindingPolicy.InteractionContext)return true;
+            if(!KeyboardFocusPolicy.FilterRawKeyboard(context))return true;
             var selected=events.currentSelectedGameObject;var field=selected!=null?selected.GetComponent<T17InputField>():null;
             if(field!=null&&field.isFocused)return true;
             // Raw Keyboard.GetAnyButton also fires for unbound physical keys.

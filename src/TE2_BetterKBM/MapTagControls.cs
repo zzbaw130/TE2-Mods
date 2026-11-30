@@ -16,6 +16,7 @@ namespace TE2_BetterKBM
             TagsField=AccessTools.Field(typeof(TagManager),"m_PlayerTags"),
             ReadyField=AccessTools.Field(typeof(TagManager),"m_bDictionarysInitialized");
         private MainMap _map;
+        private bool _reportedInput;
         private PointerEventData _pointer;
         private T17EventSystem _events;
         private readonly List<RaycastResult> _hits=new List<RaycastResult>();
@@ -62,6 +63,12 @@ namespace TE2_BetterKBM
         {
             var labels=MapNameControls.For(_map);labels.HoveredTagPin=-1;
             Gamer gamer;FloorManager.Floor floor;if(!Context(out gamer,out floor))return;
+            if(!_reportedInput)
+            {
+                _reportedInput=true;var bindings=new List<string>();var action=Rewired.ReInput.mapping.GetAction("Tag");
+                if(action!=null)foreach(var map in gamer.m_RewiredPlayer.controllers.maps.GetAllMaps())if(map.enabled)foreach(var element in map.GetElementMaps())if(element.actionId==action.id)bindings.Add(map.controllerType+":"+element.keyCode+"/"+element.elementIdentifierName);
+                Plugin.Log.LogInfo("[map tag] active bindings="+(bindings.Count==0?"none":string.Join(",",bindings.ToArray()))+" state="+T17EventSystem.GetStateForRewiredPlayer(gamer.m_RewiredPlayer));
+            }
             var pin=HitOwnTag(gamer,floor,gamer.m_RewiredPlayer.controllers.Mouse.screenPosition);
             if(pin!=null)labels.HoveredTagPin=pin.m_PinID;
         }
@@ -71,7 +78,11 @@ namespace TE2_BetterKBM
             if(events==null)return true;
             if(_pointer==null||_events!=events){_events=events;_pointer=new PointerEventData(events);}
             _pointer.position=position;_hits.Clear();events.RaycastAll(_pointer,_hits);
-            return _hits.Count>0&&_hits[0].gameObject!=null&&_hits[0].gameObject.GetComponentInParent<Selectable>()!=null;
+            if(_hits.Count==0||_hits[0].gameObject==null)return false;
+            var hit=_hits[0].gameObject.transform;var surface=_map.m_ActiveRawImage.transform;
+            if(hit==surface||hit.IsChildOf(surface))return false;
+            var control=hit.GetComponentInParent<Selectable>();
+            return control!=null&&!surface.IsChildOf(control.transform);
         }
         private bool TileAtPointer(FloorManager.Floor floor,Vector2 position,out int row,out int column)
         {
@@ -91,11 +102,13 @@ namespace TE2_BetterKBM
         }
         internal void HandleInput()
         {
-            Gamer gamer;FloorManager.Floor floor;if(!Context(out gamer,out floor)||!gamer.m_RewiredPlayer.GetButtonUp("Tag"))return;
+            var inputGamer=(Gamer)GamerField.GetValue(_map);
+            if(inputGamer==null||inputGamer.m_RewiredPlayer==null||!inputGamer.m_RewiredPlayer.GetButtonUp("Tag"))return;
+            Gamer gamer;FloorManager.Floor floor;if(!Context(out gamer,out floor)){Plugin.Log.LogInfo("[map tag] rejected: inactive map/input context");return;}
             var player=gamer.m_PlayerObject;var manager=TagManager.GetInstance();
-            if(manager==null||player.m_NetView==null||!(bool)ReadyField.GetValue(manager)||manager.GetComponent<T17NetView>()==null)return;
+            if(manager==null||player.m_NetView==null||!(bool)ReadyField.GetValue(manager)||manager.GetComponent<T17NetView>()==null){Plugin.Log.LogInfo("[map tag] rejected: native tag manager not ready");return;}
             var tags=TagsField.GetValue(manager) as Dictionary<int,Tag[]>;Tag[] own;
-            if(tags==null||!tags.TryGetValue(player.m_NetView.viewID,out own)||own==null||own.Length==0||own[0]==null)return;
+            if(tags==null||!tags.TryGetValue(player.m_NetView.viewID,out own)||own==null||own.Length==0||own[0]==null){Plugin.Log.LogInfo("[map tag] rejected: native player tag slot missing");return;}
             Vector2 pointer=gamer.m_RewiredPlayer.controllers.Mouse.screenPosition;
             var selected=HitOwnTag(gamer,floor,pointer);
             int row,column;
@@ -106,12 +119,14 @@ namespace TE2_BetterKBM
                     AudioController.SendEvent(AudioController.SOUND_AREA.SA_INGAME,Events.Play_UI_Tag_Reject,player.gameObject);
                 return;
             }
-            if(OverControl(gamer,pointer)||!TileAtPointer(floor,pointer,out row,out column))return;
+            if(OverControl(gamer,pointer)){Plugin.Log.LogInfo("[map tag] rejected: pointer over UI control");return;}
+            if(!TileAtPointer(floor,pointer,out row,out column)){Plugin.Log.LogInfo("[map tag] rejected: pointer outside valid map tile; pointer="+pointer+" floor="+floor.m_FloorIndex);return;}
+            Plugin.Log.LogInfo("[map tag] request row="+row+" column="+column+" floor="+floor.m_FloorIndex);
             bool removed=manager.RemoveTag(player,row,column,floor.m_FloorIndex);
             if(removed||manager.PlaceTagForPlayer(player,row,column,floor.m_FloorIndex))
                 AudioController.SendEvent(AudioController.SOUND_AREA.SA_INGAME,removed?Events.Play_UI_Tag_Reject:Events.Play_UI_Tag_Select,player.gameObject);
         }
-        private void OnDisable(){var labels=_map!=null?_map.GetComponent<MapNameControls>():null;if(labels!=null)labels.HoveredTagPin=-1;}
+        private void OnDisable(){_reportedInput=false;var labels=_map!=null?_map.GetComponent<MapNameControls>():null;if(labels!=null)labels.HoveredTagPin=-1;}
     }
     internal static class MapTagPatches
     {

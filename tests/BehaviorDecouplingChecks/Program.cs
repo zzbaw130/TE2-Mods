@@ -5,6 +5,9 @@ using TE2_ModMenu;
 using UnityEngine;
 int passed=0;
 void Check(bool ok,string name){if(!ok)throw new Exception(name);passed++;}
+Check(KeyboardFocusPolicy.FilterRawKeyboard("地图")&&KeyboardFocusPolicy.FilterRawKeyboard("随身")&&KeyboardFocusPolicy.FilterRawKeyboard("交互"),"shared focus filter covers map and item menus");
+Check(!KeyboardFocusPolicy.FilterRawKeyboard("游戏")&&!KeyboardFocusPolicy.FilterRawKeyboard("主菜单"),"unrelated native focus rules retained");
+Check(!KeyboardFocusPolicy.UiAction("Tag","UI_Horizontal","UI_Vertical","UI_Submit","UI_Cancel")&&KeyboardFocusPolicy.UiAction("UI_Submit","UI_Horizontal","UI_Vertical","UI_Submit","UI_Cancel"),"Tag never steals floor selection focus while UI confirm remains valid");
 ActionElementMap Key(int action,KeyCode key)=>new(){actionId=action,keyCode=key,elementType=ControllerElementType.Button,axisContribution=Pole.Positive};
 ControllerMap Map(int category,bool enabled,params ActionElementMap[] keys){var map=NativeMapFactory.Create(ControllerType.Keyboard,category,0);map.enabled=enabled;foreach(var key in keys)map.Elements.Add(key);return map;}
 bool Has(Rewired.Player input,int action,KeyCode key)=>input.controllers.maps.All.Any(m=>m.enabled&&m.GetElementMaps().Any(e=>e.actionId==action&&e.keyCode==key));

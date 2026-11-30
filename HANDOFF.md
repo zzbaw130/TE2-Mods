@@ -336,3 +336,11 @@ PowerShell 校验脚本以异常表示失败；**不能把未定义或残留的 
 * 指向自己的红叉图标或其MapToolTip名称，标记键调用原生RemoveTag取消；只允许操作自己的标记，不删除队友标记。MapNameControls复用原生名称模板显示悬停Tag，文本上沿/下沿紧接图标边界，鼠标进入文本保持可选，支持G常显名称；离开图标和名称立即取消悬停文本。未改变原NPC名称功能。
 * 输入检查本地玩家、地图活动上下文、焦点、弹窗/文字输入、TagManager初始化及本玩家原生Tag槽已准备；放置还避开UI Selectable控件且只接受当前地图区域。原版一人一个红叉，在空白处再标记会移动现有红叉，不扩容Tag槽，不动存档与联机协议。
 * 必要验证：受影响QoL/BetterKBM编译0警告0错误，26项迁移/地图坐标/原生RPC入口检查、29项输入继承/解绑检查及42个原生补丁目标核对通过；不自动启动/关闭游戏，不运行全套回归。后续联机双方请保持QoL版本一致；保存模式诊断/暂停机制不变。
+
+## 22. 地图非导航键焦点修复（2026-11-30）
+
+* ModMenu1.3.1 / BetterKBM1.1.1，QoL不变。用户报告地图T键只闪楼层按钮；现有绑定楼层W/S，与T未重复。原生UpdateActiveConfig使用任意键盘输入DisableMouse并恢复楼层按钮选中，旧Focus过滤仅随身/交互，不含地图。该通用修复属于ModMenu，禁止把地图标记业务塞进框架。
+* KeyboardFocusPolicy.FilterRawKeyboard统一声明随身/交互/地图，KeyboardFocusPatches.IsKeyboardActive与InputFocusPatches.BlockAutoFocus都使用它：仅实际已映射UI导航/确认等输入可夺取鼠标焦点，Tag/缩放/NPC名称等业务键不触发楼层选中闪烁，原生手柄导航和其他页面保持处理。
+* BetterKBM.OverControl缩小误拦范围：地图RawImage本身、其子节点及画布自身Selectable祖先不算遮挡控件；其他真正的Selectable仍阻止在按钮下方放置标记。创建/取消仍走原生TagManager，不硬编码T，不修改用户键位。
+* 增加按动作触发的[map tag]诊断：每次打开地图一次记录当前启用Tag绑定/上下文；按标记键松开时记录请求行列/楼层，或明确的上下文、管理器、槽位、UI遮挡、无效坐标拦截原因。没有逐帧日志/场景扫描，便于后续实机确认红叉入口是否仍被拦截。
+* 编译受影响ModMenu/BetterKBM与输入焦点/继承小范围检查，未自动启动游戏实测；保留个人cfg。
