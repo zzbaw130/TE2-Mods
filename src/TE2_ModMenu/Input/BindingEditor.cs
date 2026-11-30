@@ -8,7 +8,7 @@ namespace TE2_ModMenu
 {
     internal sealed class BindingEditor:MonoBehaviour
     {
-        private sealed class Target {internal string Id,Context,AnalogText;internal int Priority;internal KeyBinding Original,Default;}
+        private sealed class Target {internal string Id,Context,Action,AnalogText;internal bool Analog;internal int Priority;internal KeyBinding Original,Default;}
         private sealed class Row {internal string Action,Name;internal Pole Pole;internal bool Analog;internal int Order;internal T17Text Text;internal readonly List<Target> Targets=new List<Target>();}
         private readonly List<Row> _rows=new List<Row>(),_conflicts=new List<Row>();
         private readonly Dictionary<string,Row> _index=new Dictionary<string,Row>();
@@ -26,15 +26,14 @@ namespace TE2_ModMenu
         internal void Apply(){foreach(var value in _pending)BindingStore.Set(value.Key,value.Value);_pending.Clear();BindingStore.Save();BindingRuntime.Tick();}
         private string Raw(Target target){string raw;return _pending.TryGetValue(target.Id,out raw)?raw:BindingStore.Raw(target.Id);}
         private KeyBinding Read(Target target,string action)
-        {string raw=Raw(target);return raw=="native"?target.Original:raw=="inherit"?(BindingPolicy.DefaultUnbound(target.Context,action)?new KeyBinding(KeyCode.None):target.Original):KeyBinding.Parse(raw);}
+        {return BindingGroups.Effective(target.Action??action,target.Original,Raw(target),_context);}
         private void Queue(Row row,string raw)
         {
-            bool assigned=false;
+            var assigned=new HashSet<string>();
             foreach(var target in row.Targets)
             {
-                string value=raw=="native"||raw=="inherit"?raw:assigned?"0:0":raw;
+                string value=BindingGroups.Assign(target.Action??row.Action,raw,assigned);
                 if(value==BindingStore.Raw(target.Id))_pending.Remove(target.Id);else _pending[target.Id]=value;
-                assigned=true;
             }
             Display(row);
         }
@@ -44,7 +43,7 @@ namespace TE2_ModMenu
             foreach(var target in row.Targets)
             {
                 string raw=Raw(target),label;
-                if(row.Analog&&(raw=="native"||raw=="inherit"))label=target.AnalogText;
+                if(target.Analog&&(raw=="native"||raw=="inherit"))label=target.AnalogText;
                 else{var key=Read(target,row.Action);if(key.Key==KeyCode.None)continue;label=key.ToString();}
                 if(!labels.Contains(label))labels.Add(label);
             }
@@ -58,7 +57,7 @@ namespace TE2_ModMenu
             {
                 _context=context;BuildRows(maps);
                 foreach(var row in _conflicts)foreach(var target in row.Targets)
-                    Pending(target.Id,row.Analog?"native":target.Default.Serialize());
+                    Pending(target.Id,target.Analog?"native":target.Default.Serialize());
             }
             _context=current;Populate();
         }
@@ -104,6 +103,7 @@ namespace TE2_ModMenu
         private void BuildRows(List<ControllerMap> maps)
         {
             _rows.Clear();_conflicts.Clear();_index.Clear();
+            var existing=new HashSet<int>();foreach(var map in maps)if(map.controllerType==ControllerType.Keyboard||map.controllerType==ControllerType.Mouse)foreach(var element in map.GetElementMaps())existing.Add(element.actionId);
             foreach(var map in maps)
             {
                 if(map.controllerType!=ControllerType.Keyboard&&map.controllerType!=ControllerType.Mouse)continue;
@@ -117,8 +117,8 @@ namespace TE2_ModMenu
                     if(!visible&&!CommonActive(category.name,action.name))continue;
                     Make(map,action,element.axisContribution,index,BindingRuntime.From(element,map.controllerType),element.elementType==ControllerElementType.Axis,category.name,visible);
                 }
-                foreach(var action in ReInput.mapping.Actions)if(!map.ContainsAction(action.id)&&ApplicableUnbound(_context,category.name,action.name))
-                    foreach(var pole in action.type==InputActionType.Axis?new[]{Pole.Positive,Pole.Negative}:new[]{Pole.Positive})Make(map,action,pole,0,new KeyBinding(KeyCode.None),false,category.name,true);
+                foreach(var action in ReInput.mapping.Actions)if(!map.ContainsAction(action.id)&&ApplicableUnbound(_context,category.name,action.name)&&!(BindingGroups.Collapsed(action.name)&&existing.Contains(action.id)))
+                    foreach(var pole in action.type==InputActionType.Axis&&!BindingGroups.Collapsed(action.name)?new[]{Pole.Positive,Pole.Negative}:new[]{Pole.Positive})Make(map,action,pole,0,BindingGroups.MissingDefault(action.name),false,category.name,true);
             }
             if(_context=="地图")
             {
@@ -130,7 +130,7 @@ namespace TE2_ModMenu
             {
                 bool visible=action.Page==_context;if(!visible&&!action.Active(_context))continue;
                 var row=NewRow("mod/"+action.Id,action.Id,Pole.Positive,false,action.Name,visible);
-                row.Targets.Add(new Target{Id=action.StoreId,Context=action.Page,Original=action.Default,Default=action.Default});
+                row.Targets.Add(new Target{Id=action.StoreId,Context=action.Page,Action=action.Id,Original=action.Default,Default=action.Default});
             }
         }
         private void EnsurePresetButtons()
@@ -187,17 +187,25 @@ namespace TE2_ModMenu
         }
         private void Make(ControllerMap map,InputAction action,Pole pole,int index,KeyBinding original,bool analog,string category,bool visible)
         {
+            if(BindingGroups.Locked(action.name,original))return;
             string suffix=action.type==InputActionType.Axis&&!analog?(pole==Pole.Positive?action.positiveDescriptiveName:action.negativeDescriptiveName):string.Empty;
             string localized;Localization.Get(("Text.RewiredAction."+action.name+suffix).Replace(" ",string.Empty),out localized,Localization.GameSupportedLanguages.Unset);
             string title=BindingDescriptions.Caption(action.name,localized,pole==Pole.Positive,analog);if(string.IsNullOrEmpty(title))return;
             string inheritedSource;bool inherited=InputInheritance.ConfiguredSource(_context,category,action.name,out inheritedSource);
             string scope=BindingPolicy.Scope(inherited?inheritedSource:_context,category,action.name),id=BindingStore.Id(scope,map,action.id,pole,index);
-            var row=NewRow(scope+"/"+action.id+"/"+pole+"/"+analog,action.name,pole,analog,title,visible);
+            bool collapsed=BindingGroups.Collapsed(action.name);
+            var row=NewRow(collapsed?"group/"+_context+"/"+BindingGroups.Canonical(action.name):scope+"/"+action.id+"/"+pole+"/"+analog,BindingGroups.Canonical(action.name),collapsed?Pole.Positive:pole,collapsed?false:analog,title,visible);
             foreach(var target in row.Targets)if(target.Id==id)return;
-            row.Targets.Add(new Target{Id=id,Context=scope,Original=original,Default=FactoryKey(map,action,pole,index),Priority=(original.Key==KeyCode.None&&!analog?100:0)+(map.controllerType==ControllerType.Keyboard?0:10),AnalogText=action.name=="Zoom"?"鼠标滚轮":action.name.IndexOf("Horizontal",StringComparison.Ordinal)>=0?"鼠标左右":action.name.IndexOf("Vertical",StringComparison.Ordinal)>=0?"鼠标上下":"原版输入"});
+            var factory=FactoryKey(map,action,pole,index);
+            if(factory.Key==KeyCode.None&&original.Key!=KeyCode.None&&BindingGroups.Hotkey(action.name))factory=BindingGroups.MissingDefault(action.name);
+            factory=BindingGroups.Effective(action.name,factory,"native",scope);
+            var element=FindElement(map,action.id,pole,index);
+            row.Targets.Add(new Target{Id=id,Context=scope,Action=action.name,Analog=analog,Original=original,Default=factory,Priority=(original.Key==KeyCode.None?100:0)+(map.controllerType==ControllerType.Keyboard?0:20)+BindingGroups.SourceRank(category),AnalogText=element!=null?BindingInputLabels.Axis(map.controllerType,element.elementIdentifierName,element.elementIdentifierId,element.axisRange,original):string.Empty});
             row.Targets.Sort(delegate(Target a,Target b){int order=a.Priority.CompareTo(b.Priority);return order!=0?order:string.CompareOrdinal(a.Id,b.Id);});
             Display(row);
         }
+        private static ActionElementMap FindElement(ControllerMap map,int action,Pole pole,int slot)
+        {foreach(var element in map.GetElementMaps())if(element.actionId==action&&element.axisContribution==pole&&slot--==0)return element;return null;}
         private T17Text Add(string title,string value,UnityEngine.Events.UnityAction click)
         {
             var go=UnityEngine.Object.Instantiate(_menu.m_ControlsRemapEntryPrefab);go.name="KeyboardTweak_Binding";
@@ -217,7 +225,20 @@ namespace TE2_ModMenu
         }
         private void Close(){var dialog=_dialog;_dialog=null;_editing=null;if(dialog!=null){dialog.OnUpdate=null;dialog.OnCancel=null;dialog.Hide();}}
         private static bool SharedGesture(string a,string b)
-        {return a=="UI_Drop"&&b=="UI_PutIntoHidden"||b=="UI_Drop"&&a=="UI_PutIntoHidden"||ExternalBindings.Shared(a,b);}
+        {
+            if(a=="UI_Drop"&&b=="UI_PutIntoHidden"||b=="UI_Drop"&&a=="UI_PutIntoHidden")return true;
+            if(a=="UI_Close"||b=="UI_Close"){
+                string other=a=="UI_Close"?b:a;
+                var custom=ExternalBindings.All.Find(delegate(ExternalBinding item){return item.Id==other;});
+                if(custom!=null){if(!custom.Active(BindingPolicy.SelfContext)&&!custom.Active(BindingPolicy.InteractionContext))return true;}
+                else if(!BindingGroups.Hotkey(other)&&!other.StartsWith("UI_")&&!BindingPolicy.Navigation(other)){
+                    bool shared=false;foreach(string page in new[]{BindingPolicy.SelfContext,BindingPolicy.InteractionContext})foreach(string category in new[]{"Default","UI","InGame","InGameMouse"})if(InputInheritance.Configured(page,category,other))shared=true;
+                    if(!shared)return true;
+                }
+            }
+            foreach(string first in BindingGroups.Members(a))foreach(string second in BindingGroups.Members(b))if(ExternalBindings.Shared(first,second))return true;
+            return false;
+        }
         private void Poll(T17DialogBox dialog)
         {
             if(Time.frameCount<=_frame+1)return;if(Input.GetKeyDown(KeyCode.Escape)){Close();return;}

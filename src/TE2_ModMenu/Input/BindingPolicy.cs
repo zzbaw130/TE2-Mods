@@ -22,7 +22,7 @@ namespace TE2_ModMenu
         internal static bool MapCommon(string action)
         {return action=="UI_Close"||action=="UI_Cancel"||action=="OpenMainMap"||action=="Pause";}
         internal static bool OfferUnbound(string context,string category,string action)
-        {return Include(context,category,action)&&(Navigation(action)||MiniAction(action));}
+        {return Include(context,category,action)&&(Navigation(action)||MiniAction(action)||Normalize(context)=="游戏"&&category=="Default"&&BindingGroups.Collapsed(action));}
         internal static bool DefaultUnbound(string context,string action){return false;}
         internal static bool Conflicts(string aContext,string bContext,string aKey,string bKey)
         {return Normalize(aContext)==Normalize(bContext)&&!string.IsNullOrEmpty(aKey)&&aKey!="None"&&aKey==bKey;}
@@ -37,11 +37,14 @@ namespace TE2_ModMenu
         }
         internal static bool Include(string context,string category,string action)
         {
-            context=Normalize(context);if(!Category(context,category))return false;
+            context=Normalize(context);if(BindingGroups.FixedEscape(action))return false;
+            if(context=="游戏"&&BindingGroups.Hotkey(action))return true;
+            if(!Category(context,category))return false;
             if(context==SelfContext||context==InteractionContext)return Navigation(action);
             if(context=="地图")return MapVisible(action);
             if(context=="小游戏")return MiniAction(action);
             if(Navigation(action)||MapAction(action)||MiniAction(action))return false;
+            if(category=="UI"&&BindingGroups.Hotkey(action))return true;
             if(category=="UI")return action=="UI_Submit"||action=="UI_Cancel"||action=="UI_Close"||action=="UI_PutIntoHidden"||action=="UI_Drop";
             return category!="MainMap"||action=="OpenMainMap";
         }

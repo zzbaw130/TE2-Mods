@@ -23,6 +23,7 @@ namespace TE2_ModMenu
         };
         internal static string Name(string action,string localized)
         {
+            string grouped=BindingGroups.Caption(action);if(grouped!=null)return grouped;
             string mapName=MapName(action);if(mapName!=null)return mapName;
             if(Readable(localized))return localized;
             string value;if(Names.TryGetValue(action,out value))return value.Replace("地图：",string.Empty).Replace("界面",string.Empty).Replace("人物",string.Empty).Replace("HUD",string.Empty);
@@ -34,6 +35,7 @@ namespace TE2_ModMenu
         {if(string.IsNullOrEmpty(value)||value.StartsWith("Text."))return false;foreach(char c in value)if(c>='一'&&c<='鿿')return true;return false;}
         internal static string Caption(string action,string localized,bool positive,bool analog)
         {
+            string grouped=BindingGroups.Caption(action);if(grouped!=null)return grouped;
             string mapName=MapName(action);if(mapName!=null)return mapName;
             if(Readable(localized))return localized;
             switch(action)

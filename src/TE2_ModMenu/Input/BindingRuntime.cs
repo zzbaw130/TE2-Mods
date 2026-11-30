@@ -91,16 +91,16 @@ namespace TE2_ModMenu
                         string group=action.id+"/"+element.axisContribution;int index;slots.TryGetValue(group,out index);slots[group]=index+1;
                         string bindingContext=BindingPolicy.Scope(inheritedAction?inheritedSource:context,category.name,action.name);
                         string id=BindingStore.Id(bindingContext,original,action.id,element.axisContribution,index);
-                        if(element.elementType==ControllerElementType.Axis&&(BindingStore.Raw(id)=="inherit"||BindingStore.Raw(id)=="native"))continue;
-                        var key=BindingStore.Get(id,From(element,original.controllerType),bindingContext,action.name);
+                        if(element.elementType==ControllerElementType.Axis&&!BindingGroups.Locked(action.name,From(element,original.controllerType))&&(BindingStore.Raw(id)=="inherit"||BindingStore.Raw(id)=="native"))continue;
+                        var key=action.name=="UI_Close"&&context=="地图"?new KeyBinding(KeyCode.Escape):BindingStore.Get(id,From(element,original.controllerType),bindingContext,action.name);
                         copy.DeleteElementMap(copyElement.id);assignments.Add(new Assignment{Source=original,Action=action,Pole=element.axisContribution,Key=key});
                     }
                     // Extra actions with no native element remain bindable.
                     foreach(var action in ReInput.mapping.Actions)
                     {
-                        if(original.ContainsAction(action.id)||!BindingEditor.ApplicableUnbound(context,category.name,action.name))continue;
-                        foreach(var pole in action.type==InputActionType.Axis?new[]{Pole.Positive,Pole.Negative}:new[]{Pole.Positive})
-                        {string scope=BindingPolicy.Scope(context,category.name,action.name);string id=BindingStore.Id(scope,original,action.id,pole,0);var key=BindingStore.Get(id,new KeyBinding(KeyCode.None),scope,action.name);assignments.Add(new Assignment{Source=original,Action=action,Pole=pole,Key=key});}
+                        if(original.ContainsAction(action.id)||!BindingEditor.ApplicableUnbound(context,category.name,action.name)||BindingGroups.Collapsed(action.name)&&desktopActions.Contains(action.id))continue;
+                        foreach(var pole in action.type==InputActionType.Axis&&!BindingGroups.Collapsed(action.name)?new[]{Pole.Positive,Pole.Negative}:new[]{Pole.Positive})
+                        {string scope=BindingPolicy.Scope(context,category.name,action.name);string id=BindingStore.Id(scope,original,action.id,pole,0);var key=BindingStore.Get(id,BindingGroups.MissingDefault(action.name),scope,action.name);assignments.Add(new Assignment{Source=original,Action=action,Pole=pole,Key=key});}
                     }
                     Temporary.Add(copy);state.Maps.Add(new Applied{Original=original,Copy=copy,Enabled=original.enabled,ControllerId=original.controllerId});
                 }

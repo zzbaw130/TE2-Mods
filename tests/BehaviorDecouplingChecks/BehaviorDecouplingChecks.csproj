@@ -10,4 +10,4 @@
   <Compile Include="../../src/TE2_ModMenu/Input/MappedActionInput.cs" />
   <Compile Include="../../src/TE2_BetterKBM/MapZoomMath.cs" />
  </ItemGroup>
-</Project>
+<ItemGroup><Compile Include="../../src/TE2_ModMenu/Input/BindingGroups.cs" /><Compile Include="../../src/TE2_ModMenu/Input/BindingDefaults.cs" /></ItemGroup></Project>

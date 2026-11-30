@@ -362,3 +362,10 @@ PowerShell 校验脚本以异常表示失败；**不能把未定义或残留的 
 * Tag.Serialize的单个标记64位布局保持原样。TagManager.Serialize仍逐项生成完整池，但Postfix把兼容字段m_SerializedTags保留为每玩家一个（优先活动标记），扩展字段m_BetterKBMSerializedTags保存完整有序池。原版/旧版读取兼容字段可继续加载，新版Deserialize优先完整字段，按playerID分组并按原顺序重建全部槽和viewID，避免原版固定单槽与错误的玩家索引逻辑。兼容旧单标记快照；无效地块标记忽略/停用，不阻止其他游戏数据恢复。原生ClearDestroyedPlayer/OnGamerDisconnected的数组循环继续适用。
 * Plugin.LateUpdate仅在房主TagManager dirty时调用原生UpdateNetPrisonViewData并清dirty，同帧合并一次更新，使暂停时和中途加入也能取得最新原生PlayerTagData。未修改QoL物品存档、容量或网络参数协议。
 * 必要验证：BetterKBM编译0警告0错误；83项直接相关迁移、重复松键、1.49/1.5秒阈值、长按只清一次且松手不建标记、12个原生槽的房主/访客索引一致及空槽/viewID复用检查通过。48个原生补丁目标核对通过，含PlaceTag重载精确签名。不自动启动游戏，实机多标记及联机/中途加入仍待验证。
+
+## 25. 精简同类动作与固定 Esc（2026-11-30）
+
+* ModMenu1.4.0；BetterKBM/QoL/ChatCheat不变。主要互动（拾取、打开）合并PrimaryInteraction/Pickup/Open；次要互动（使用）合并Use/SecondaryInteraction。每个组内原生action各保留一个实际绑定，改键不会只留下单个action而使同组其他入口失效。三级互动独立，默认Q。
+* 档案/制作/日志独立列出，默认H/C/J，补齐缺失桌面元素；保留已有显式自定义/解绑记录。UI_Close的原Backspace入口改默认Q，显示关闭（工作台、交互）；Esc原生入口不展示、不可改绑。地图中UI_Close固定Esc，不受游戏页Q关闭配置影响，地图Q仍可切图例。
+* BindingGroups保存动作身份/标题及一组多动作分配规则，BindingDefaults保存有效默认键/固定Esc规则。BindingEditor按逻辑组归并但保留每个原生目标的action、pole、store ID与模拟轴类型；小游戏仅两行，Alternate_Key2原生Negative方向保留，不再生成重复正负空绑定。鼠标轴标签读取实际elementIdentifierName/axisRange，替代含混的原版输入。
+* 38项聚焦检查覆盖合并多action改键、H/C/J、Q与Esc关闭、地图Q图例互不干扰、小游戏负方向和缺失原生快捷键。仅编译基础插件与相关检查，不自动启动游戏；DLL替换前确认游戏已退出，备份源码/DLL/个人cfg，配置文件不覆盖。

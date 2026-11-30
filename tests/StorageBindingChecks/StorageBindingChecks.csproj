@@ -11,4 +11,4 @@
   <Compile Include="../../src/TE2_ModMenu/Input/BindingRecommendations.cs" />
   <Reference Include="UnityEngine"><HintPath>D:/SteamLibrary/steamapps/common/The Escapists 2/TheEscapists2_Data/Managed/UnityEngine.dll</HintPath></Reference>
  </ItemGroup>
-</Project>
+<ItemGroup><Compile Include="../../src/TE2_ModMenu/Input/BindingGroups.cs" /></ItemGroup></Project>

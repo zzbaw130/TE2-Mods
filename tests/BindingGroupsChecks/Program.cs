@@ -1,0 +1,54 @@
+using TE2_ModMenu;
+using Rewired;
+using UnityEngine;
+using BepInEx.Configuration;
+int passed=0;void Check(bool ok,string name){if(!ok)throw new Exception(name);passed++;}
+Check(BindingGroups.Canonical("Pickup")=="PrimaryInteraction"&&BindingGroups.Canonical("Open")=="PrimaryInteraction","primary interaction aliases merge");
+Check(BindingGroups.Canonical("SecondaryInteraction")=="Use","secondary interaction merges use");
+Check(BindingGroups.Canonical("TertiaryInteraction")!="Open Ingame Menu","tertiary and profile stay independent");
+Check(BindingGroups.Caption("Open Ingame Menu")=="档案"&&BindingGroups.Caption("Hotkey_CraftingMenu")=="制作"&&BindingGroups.Caption("Hotkey_Journal")=="日志","three self-menu hotkeys have explicit names");
+Check(BindingPolicy.Include("游戏","UI","Hotkey_CraftingMenu")&&BindingPolicy.Include("游戏","UI","Hotkey_Journal"),"UI-category hotkeys are visible");
+foreach(var action in new[]{"Pause","UI_Cancel","Cancel","Close","CloseMap"}){
+ Check(!BindingPolicy.Include("游戏","Default",action),"fixed Escape action hidden: "+action);
+ Check(BindingGroups.Effective(action,new KeyBinding(KeyCode.Q),"0:0","游戏").Key==KeyCode.Escape,"fixed Escape cannot be removed: "+action);
+}
+Check(BindingGroups.Effective("Open Ingame Menu",new KeyBinding(KeyCode.Q),"inherit","游戏").Key==KeyCode.H,"inherited profile defaults H");
+Check(BindingGroups.Effective("Open Ingame Menu",new KeyBinding(KeyCode.Q),"native","游戏").Key==KeyCode.H,"default preset profile H");
+Check(BindingGroups.Effective("Open Ingame Menu",new KeyBinding(KeyCode.Q),"114:0","游戏").Key==KeyCode.R,"explicit profile custom binding preserved");
+Check(BindingGroups.Effective("UI_Close",new KeyBinding(KeyCode.Backspace),"inherit","游戏").Key==KeyCode.Q,"editable close defaults Q");
+Check(BindingGroups.Effective("UI_Close",new KeyBinding(KeyCode.Backspace),"113:0","地图").Key==KeyCode.Escape,"map close remains Escape instead of legend Q");
+Check(BindingGroups.Effective("UI_Close",new KeyBinding(KeyCode.Escape),"114:0","游戏").Key==KeyCode.Escape,"native Escape close alias is locked");
+Check(BindingGroups.Collapsed("Alternate_Key1")&&BindingGroups.Collapsed("Alternate_Key2"),"mini-game poles form two logical rows");
+var assigned=new HashSet<string>();foreach(var action in new[]{"PrimaryInteraction","Pickup","Open"})Check(BindingGroups.Assign(action,"114:0",assigned)=="114:0","each grouped native action receives key: "+action);
+Check(BindingGroups.Assign("Pickup","114:0",assigned)=="0:0","duplicate alternative clears without unbinding sibling actions");
+Check(BindingInputLabels.Axis(ControllerType.Mouse,"Mouse Wheel",2,AxisRange.Full,new KeyBinding(KeyCode.None))=="鼠标滚轮","unknown original input becomes concrete wheel label");
+Check(BindingInputLabels.Axis(ControllerType.Mouse,"Mouse Wheel",2,AxisRange.Negative,new KeyBinding(KeyCode.None))=="鼠标滚轮向下","negative wheel label identifies physical direction");
+Check(BindingInputLabels.Axis(ControllerType.Mouse,"Mouse X",0,AxisRange.Full,new KeyBinding(KeyCode.None))=="鼠标左右","mouse axis is named");
+BindingStore.Initialize(new ConfigFile{ConfigFilePath=Path.Combine(args[0],"missing.cfg")});
+ReInput.mapping.Categories.AddRange(new[]{new InputMapCategory{id=0,name="Default"},new InputMapCategory{id=1,name="UI"},new InputMapCategory{id=2,name="InGame"},new InputMapCategory{id=5,name="MiniGames"},new InputMapCategory{id=6,name="MainMap"}});
+string[] names={"Open Ingame Menu","Hotkey_CraftingMenu","Hotkey_Journal","UI_Close","UI_Cancel","Pause","PrimaryInteraction","Pickup","Open","Use","SecondaryInteraction","TertiaryInteraction","CycleFilter2","Alternate_Key1","Alternate_Key2"};
+for(int i=0;i<names.Length;i++)ReInput.mapping.Actions.Add(new InputAction{id=i+1,name=names[i],type=(i==13||i==14)?InputActionType.Axis:InputActionType.Button});
+ActionElementMap Key(int a,KeyCode k,Pole pole=Pole.Positive)=>new(){actionId=a,keyCode=k,elementType=ControllerElementType.Button,axisContribution=pole};
+ControllerMap Map(int category,params ActionElementMap[] keys){var map=NativeMapFactory.Create(ControllerType.Keyboard,category,0);map.enabled=true;foreach(var k in keys)map.Elements.Add(k);return map;}
+bool Has(Rewired.Player input,int action,KeyCode key)=>input.controllers.maps.All.Any(m=>m.enabled&&m.GetElementMaps().Any(e=>e.actionId==action&&e.keyCode==key));
+var input=new Rewired.Player{id=1};Gamer.Local.Add(new Gamer{m_RewiredPlayer=input});
+var defaults=Map(0,Key(1,KeyCode.Q),Key(2,KeyCode.C),Key(3,KeyCode.J),Key(6,KeyCode.Escape));
+var ui=Map(1,Key(4,KeyCode.Backspace),Key(4,KeyCode.Escape),Key(5,KeyCode.Escape));
+var game=Map(2,Key(7,KeyCode.E),Key(8,KeyCode.E),Key(9,KeyCode.E),Key(10,KeyCode.Space),Key(11,KeyCode.Space),Key(12,KeyCode.Q));
+var map=Map(6,Key(13,KeyCode.Q));input.controllers.maps.All.AddRange(new[]{defaults,ui,game,map});T17EventSystem.State=T17EventSystem.InputCateogryStates.InGame;BindingRuntime.Tick();
+Check(Has(input,1,KeyCode.H)&&!Has(input,1,KeyCode.Q),"runtime profile remaps Q to H");
+Check(Has(input,2,KeyCode.C)&&Has(input,3,KeyCode.J),"runtime crafting and journal retain native keys");
+Check(Has(input,4,KeyCode.Q)&&Has(input,4,KeyCode.Escape)&&!Has(input,4,KeyCode.Backspace),"runtime close offers Q and fixed Escape");
+Check(Has(input,12,KeyCode.Q),"tertiary interaction retains Q independently");
+assigned.Clear();foreach(var a in new[]{7,8,9})BindingStore.Set(BindingStore.Id("游戏",game,a,Pole.Positive,0),BindingGroups.Assign(names[a-1],"114:0",assigned));BindingRuntime.Tick();
+Check(Has(input,7,KeyCode.R)&&Has(input,8,KeyCode.R)&&Has(input,9,KeyCode.R),"one grouped edit drives all three gameplay actions");
+BindingRuntime.RestoreAll();game.enabled=false;T17EventSystem.State=T17EventSystem.InputCateogryStates.InGameMainMap;BindingRuntime.Tick();
+Check(Has(input,4,KeyCode.Escape)&&!Has(input,4,KeyCode.Q)&&Has(input,13,KeyCode.Q),"map legend Q never conflicts with new workbench close Q");
+BindingRuntime.RestoreAll();Gamer.Local.Clear();
+var mini=new Rewired.Player{id=2};Gamer.Local.Add(new Gamer{m_RewiredPlayer=mini});var miniDefault=Map(0);var miniKeys=Map(5,Key(14,KeyCode.Q),Key(15,KeyCode.E,Pole.Negative));mini.controllers.maps.All.AddRange(new[]{miniDefault,miniKeys});T17EventSystem.State=T17EventSystem.InputCateogryStates.MiniGames;BindingRuntime.Tick();
+Check(Has(mini,14,KeyCode.Q)&&Has(mini,15,KeyCode.E),"mini-game Q/E survive collapsed settings");
+Check(mini.controllers.maps.All.Where(m=>m.enabled).SelectMany(m=>m.GetElementMaps()).Any(e=>e.actionId==15&&e.axisContribution==Pole.Negative&&e.keyCode==KeyCode.E),"mini-game right native negative contribution is retained");
+BindingRuntime.RestoreAll();Gamer.Local.Clear();
+var missing=new Rewired.Player{id=3};Gamer.Local.Add(new Gamer{m_RewiredPlayer=missing});missing.controllers.maps.All.Add(Map(0));T17EventSystem.State=T17EventSystem.InputCateogryStates.InGame;BindingRuntime.Tick();
+Check(Has(missing,1,KeyCode.H)&&Has(missing,2,KeyCode.C)&&Has(missing,3,KeyCode.J),"missing desktop hotkeys obtain usable defaults");
+Console.WriteLine(passed+" grouped binding and runtime checks passed.");

@@ -72,7 +72,7 @@ namespace TE2_ModMenu
         {
             string value=Raw(id);Effective effective;
             if(Cache.TryGetValue(id,out effective)&&effective.Raw==value&&effective.Original==original.Key&&effective.Modifiers==original.Modifiers)return effective.Value;
-            var result=value=="native"?original:value=="inherit"?(BindingPolicy.DefaultUnbound(context,action)?new KeyBinding(KeyCode.None):original):KeyBinding.Parse(value);
+            var result=BindingGroups.Effective(action,original,value,context);
             Cache[id]=new Effective{Raw=value,Original=original.Key,Modifiers=original.Modifiers,Value=result};return result;
         }
         internal static bool Known(string id){return Entries.ContainsKey(id);}
