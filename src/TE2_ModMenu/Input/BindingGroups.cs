@@ -13,11 +13,11 @@ namespace TE2_ModMenu
         }
         internal static bool Hotkey(string action){action=Canonical(action);return action=="Open Ingame Menu"||action=="Hotkey_CraftingMenu"||action=="Hotkey_Journal";}
         internal static bool FixedEscape(string action){return action=="UI_Cancel"||action=="Cancel"||action=="Close"||action=="CloseMap"||action=="Pause";}
-        internal static bool HiddenGame(string action){return action=="UI_Submit"||action=="UI_PutIntoHidden"||action=="TertiaryInteraction";}
+        internal static bool HiddenGame(string action){return action=="UI_Submit"||action=="UI_PutIntoHidden"||action=="TertiaryInteraction"||action=="CombatTarget_Next";}
         internal static bool HasGameDefault(string action)
         {switch(Canonical(action)){case "Open Ingame Menu":case "Hotkey_CraftingMenu":case "Hotkey_Journal":case "StopInteraction":case "Attack":case "Block":case "CombatTargetting":case "UI_Drop":case "PrimaryInteraction":case "Use":case "UI_PutIntoHidden":case "TertiaryInteraction":return true;default:return false;}}
         internal static int GameOrder(string action,bool positive)
-        {switch(Canonical(action)){case "Open Ingame Menu":return 0;case "Hotkey_CraftingMenu":return 1;case "Hotkey_Journal":return 2;case "UI_Drop":return 3;case "Move_Vertical":return positive?4:5;case "Move_Horizontal":return positive?7:6;case "StopInteraction":return 8;case "Attack":return 9;case "Block":return 10;case "CombatTargetting":return 11;case "PrimaryInteraction":return 12;case "Use":return 13;default:return 100;}}
+        {switch(Canonical(action)){case "Open Ingame Menu":return 0;case "Hotkey_CraftingMenu":return 1;case "Hotkey_Journal":return 2;case "UI_Drop":return 3;case "Move_Vertical":return positive?4:5;case "Move_Horizontal":return positive?7:6;case "StopInteraction":return 8;case "Attack":return 9;case "Block":return 10;case "CombatTargetting":return 11;case "PrimaryInteraction":return 12;case "Use":return 13;case "UI_Close":return 14;default:return 100;}}
         internal static bool Collapsed(string action){return Caption(action)!=null;}
         internal static string Caption(string action)
         {

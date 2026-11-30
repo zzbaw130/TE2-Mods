@@ -107,7 +107,7 @@ namespace TE2_ModMenu
             }
             if(BindingCatalog.CommonCloseContext(_context)&&BindingCatalog.CloseAction()!=null){
                 var close=NewRow("common/UI_Close","UI_Close",Pole.Positive,false,BindingGroups.Caption("UI_Close"),_context=="游戏");
-                close.Targets.Add(new Target{Id=BindingCatalog.CloseBindingId,Context="游戏",Action="UI_Close",Original=new KeyBinding(KeyCode.Q),Default=new KeyBinding(KeyCode.Q)});
+                close.Targets.Add(new Target{Id=BindingCatalog.CloseBindingId,Context="游戏",Action="UI_Close",Original=BindingGroups.CloseDefault(),Default=BindingGroups.CloseDefault()});
             }
             if(_context=="地图")
             {

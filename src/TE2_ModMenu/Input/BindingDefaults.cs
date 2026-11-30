@@ -11,7 +11,7 @@ namespace TE2_ModMenu
             if(raw!="inherit"&&raw!="native")return KeyBinding.Parse(raw);
             KeyCode preset;if(BindingPageDefaults.TryGet(page,action,out preset))return SourceDefault(id,preset,original);
             if(HasGameDefault(action))return GameDefault(id,action,original);
-            if(original.Key!=KeyCode.None&&action=="UI_Close")return new KeyBinding(KeyCode.Q);
+            if(original.Key!=KeyCode.None&&action=="UI_Close")return CloseDefault();
             return original;
         }
         // A default belongs to one device and one slot of each native action.
@@ -34,7 +34,8 @@ namespace TE2_ModMenu
             if(id!=null){var parts=id.Split('/');if(parts.Length==7){device=parts[3];int.TryParse(parts[6],out slot);}}
             return new KeyBinding(slot==0&&(device==(mouse?"Mouse":"Keyboard")||original.Key==KeyCode.None&&device=="Keyboard")?key:KeyCode.None);
         }
+        internal static KeyBinding CloseDefault(){return new KeyBinding(KeyCode.E);}
         internal static KeyBinding MissingDefault(string action)
-        {switch(Canonical(action)){case "Open Ingame Menu":return new KeyBinding(KeyCode.H);case "Hotkey_CraftingMenu":return new KeyBinding(KeyCode.C);case "Hotkey_Journal":return new KeyBinding(KeyCode.J);case "UI_Close":return new KeyBinding(KeyCode.Q);default:return new KeyBinding(KeyCode.None);}}
+        {switch(Canonical(action)){case "Open Ingame Menu":return new KeyBinding(KeyCode.H);case "Hotkey_CraftingMenu":return new KeyBinding(KeyCode.C);case "Hotkey_Journal":return new KeyBinding(KeyCode.J);case "UI_Close":return CloseDefault();default:return new KeyBinding(KeyCode.None);}}
     }
 }

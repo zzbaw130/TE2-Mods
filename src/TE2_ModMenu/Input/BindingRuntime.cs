@@ -120,7 +120,7 @@ namespace TE2_ModMenu
                 }
                 if(BindingCatalog.CommonCloseContext(context)){
                     var action=BindingCatalog.CloseAction();var source=BindingCatalog.CloseSource(maps);
-                    if(action!=null&&source!=null){var key=BindingStore.Get(BindingCatalog.CloseBindingId,new KeyBinding(KeyCode.Q),"游戏","UI_Close");assignments.Add(new Assignment{Source=source,Action=action,Pole=Pole.Positive,Key=key});}
+                    if(action!=null&&source!=null){var key=BindingStore.Get(BindingCatalog.CloseBindingId,BindingGroups.CloseDefault(),"游戏","UI_Close");assignments.Add(new Assignment{Source=source,Action=action,Pole=Pole.Positive,Key=key});}
                 }
                 // Resolve after ALL original entries have been removed. A keyboard
                 // binding may target a mouse action, and vice versa, without a later

@@ -402,3 +402,8 @@ PowerShell 校验脚本以异常表示失败；**不能把未定义或残留的 
 * BindingCatalog新增稳定CloseBindingId=游戏/native/UI_Close、CloseAction/CloseSource/ImportClose。选择当前已启用Keyboard UI（否则Default）承载一份可编辑关闭映射；不启用PCPause或其他非菜单类别。原Esc别名保留，旧非Esc关闭元素从临时映射删除，避免残留Backspace/重复来源。默认Q、用户改键/解绑与恢复默认均读此一个ID；地图继续固定Esc。
 * 编辑器跳过旧原生UI_Close元素/旧虚拟元素，游戏页显示唯一关闭行，随身/交互页作为共享冲突目标继承，不增加页面独有默认键。首次导入旧非Esc关闭元素的显式改键/解绑（优先UI来源）；无显式值则native。保留原旧cfg，不调用页面关闭函数，不硬编码轮询Q；游戏原生ProcessCloseContainer继续消费UI_Close动作及其RPC。
 * 116项聚焦检查通过，新增禁用PCPause内Backspace、菜单仅Esc源、Self/Desk实际活动UI类别注入Q、改为R、解绑保留Esc、默认恢复Q场景。编译基础插件0警告0错误；确认退出后仅替换该DLL，未自动启动实机测试。
+
+## 30. 关闭默认E与列表顺序（2026-11-30）
+
+* ModMenu1.5.3。通用UI_Close默认改E，通过BindingGroups.CloseDefault统一编辑器/运行时/缺失默认来源；游戏页GameOrder=14，紧接次要互动Use=13。CombatTarget_Next加入HiddenGame，仅隐藏设置行，不清空其原生绑定或禁用功能。
+* 地图UI_Close仍固定Esc，原版不可编辑Esc别名保留，关闭与主要互动在各自场景可共用E；已有显式改键保留，默认按钮仍只处理当前页面。118项相关关闭映射/默认/解绑/排序/隐藏检查通过，基础插件编译0警告0错误；退出后替换DLL，不改个人cfg。
