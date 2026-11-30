@@ -408,3 +408,5 @@ PowerShell 校验脚本以异常表示失败；**不能把未定义或残留的 
 
 * ModMenu1.5.3。通用UI_Close默认改E，通过BindingGroups.CloseDefault统一编辑器/运行时/缺失默认来源；游戏页GameOrder=14，紧接次要互动Use=13。CombatTarget_Next加入HiddenGame，仅隐藏设置行，不清空其原生绑定或禁用功能。
 * 地图UI_Close仍固定Esc，原版不可编辑Esc别名保留，关闭与主要互动在各自场景可共用E；已有显式改键保留，默认按钮仍只处理当前页面。118项相关关闭映射/默认/解绑/排序/隐藏检查通过，基础插件编译0警告0错误；退出后替换DLL，不改个人cfg。
+
+发行目录维护约定（2026-11-30）：`_mod_releases` 只保留原始 BepInEx_x86_5.4.21.0.zip、每个现行模组一个最新版ZIP，以及一个含原始BepInEx和全部现行模组的 TE2-All-in-One.zip。新包验证DLL与已安装版本一致后删除旧版本、旧整合包、退役KeyboardTweak包及展开暂存目录。当前版本：ModMenu1.5.3、BetterKBM1.3.1、QoL1.24.1、ChatCheat1.3.2。原始BepInEx包保持原样；不含个人cfg、存档、日志或缓存。
