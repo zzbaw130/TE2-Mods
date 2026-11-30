@@ -351,3 +351,14 @@ PowerShell 校验脚本以异常表示失败；**不能把未定义或残留的 
 * 代码中MainMap.Update逐渲染帧直接GetButtonUp("Tag")，同一原生输入采样的Up状态若跨多个渲染帧会反复执行放置/取消，最终可能没有红叉。ModMenu1.3.2新增公开通用ButtonReleaseGate，Read(player,action)读取实际映射的Down/Held/Up；Step对Down/Held边沿武装、Up边沿只交付一次，Reset清除跨场景/焦点的半次手势，不修改键位或全局输入循环。每个消费方持有独立gate。
 * BetterKBM1.1.2依赖ModMenu1.3.2；地图用gate.Read替代原始GetButtonUp，地图隐藏或上下文无效Reset。每次完整按松只发一次TagManager原生操作。新日志明确区分place/remove/cancel并记录nativeActive、实际原生行列楼层、master状态；远端房主回复前的nativeActive=false只是尚未返回，不作为失败或重复提交依据。
 * 必要验证：编译ModMenu/BetterKBM；测试渲染/输入采样比1、2、6、20、60下三次手势恰好触发三次，持续Up不重放、进入时残留Up不触发、重置取消、同采样按松事件仅一次。尚未重启游戏实机确认最终红叉表现，日志没有证明此前RPC被服务端拒绝。保持个人cfg和QoL/ChatCheat不变。
+
+## 24. 多个原生红叉与长按清空（2026-11-30，覆盖21—23节单标记规则）
+
+* 用户已实测1.1.2红叉正常；新BetterKBM **1.2.0**，ModMenu仍1.3.2、QoL仍1.24.1。地图和游戏主界面都允许多个红叉，不再覆盖前一个；短按映射的Tag键在鼠标目标/人物面朝地块切换自己的单个红叉，按住1.5秒立即清空自己的所有楼层红叉，松手不补建、不重复清空。不删除队友红叉。未添加额外键位或配置项。
+* TagGesture复用ModMenu.ButtonReleaseGate，统一通过Plugin.Update里的MultiTagInput按每本地玩家轮询原生映射，Time.realtimeSinceStartup计时不受游戏倍率影响；失焦、无效页面、角色切换、地图/世界模式切换重置。原生Player.ProcessTagTile只禁用重复入口，原生面朝位置/输入限制/放置音效/统计在业务里沿用；地图保留图标/名称优先及坐标转换。世界与地图共享一套手势，不再分别读Up造成重放。
+* MultiTagStore把TagManager.m_PlayerTags扩展为按需增长的原生Tag数组，使用各玩家原生prefab、SetPosition/SetTagActive、PinManager图标与AllocateSceneViewID。固定槽位索引和viewID，取消不压缩，复用空闲槽后同一ID仍在同一槽；无空闲槽才增长，不覆盖活动标记。内存/场景ID使用量取决于本关历史同时标记数量，清空后复用已有槽。
+* 所有联机玩家须更新BetterKBM1.2.0。不新增RPC名称或独立网络对象管理器，扩展原生TagManager.RPC_Master_SetTag四整数请求：正常非负floor仍为放置；row/column/floor全-1为清空；floor=-2时row为目标Tag viewID、column为原生10bit行/10bit列/4bit楼层打包位置校验，用于取消。只操作提交玩家ID的池。
+* 放置、取消、清空统一经房主再广播：放置用RPC_Others_SetTag原有(player,row,column,floor,viewID)，单个取消用RPC_DeactivateTag原有(player,index)，清空用同一RPC的index=-1扩展，各端SetTagActive(false)全部本玩家槽。这样清空可涵盖尚未到访客的在途放置，其他玩家按同一房主消息顺序处理，不会跨发送者乱序后误删复用的新标记。取消同时校验viewID和旧位置，重复放置相同地块在房主幂等忽略。
+* Tag.Serialize的单个标记64位布局保持原样。TagManager.Serialize仍逐项生成完整池，但Postfix把兼容字段m_SerializedTags保留为每玩家一个（优先活动标记），扩展字段m_BetterKBMSerializedTags保存完整有序池。原版/旧版读取兼容字段可继续加载，新版Deserialize优先完整字段，按playerID分组并按原顺序重建全部槽和viewID，避免原版固定单槽与错误的玩家索引逻辑。兼容旧单标记快照；无效地块标记忽略/停用，不阻止其他游戏数据恢复。原生ClearDestroyedPlayer/OnGamerDisconnected的数组循环继续适用。
+* Plugin.LateUpdate仅在房主TagManager dirty时调用原生UpdateNetPrisonViewData并清dirty，同帧合并一次更新，使暂停时和中途加入也能取得最新原生PlayerTagData。未修改QoL物品存档、容量或网络参数协议。
+* 必要验证：BetterKBM编译0警告0错误；83项直接相关迁移、重复松键、1.49/1.5秒阈值、长按只清一次且松手不建标记、12个原生槽的房主/访客索引一致及空槽/viewID复用检查通过。48个原生补丁目标核对通过，含PlaceTag重载精确签名。不自动启动游戏，实机多标记及联机/中途加入仍待验证。

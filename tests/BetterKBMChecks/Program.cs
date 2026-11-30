@@ -40,7 +40,7 @@ Check(MapTagGeometry.TryWorldPosition(area,new UnityEngine.Rect(0,0,1,1),UnityEn
 Check(MapTagGeometry.TryWorldPosition(area,new UnityEngine.Rect(.6f,.2f,.2f,.2f),UnityEngine.Vector2.zero,origin,stepX,stepY,out world)&&Math.Abs(world.x-20)<.001&&Math.Abs(world.y+20)<.001,"panned and zoomed UV crop maps correctly");
 Check(!MapTagGeometry.TryWorldPosition(area,new UnityEngine.Rect(0,0,1,1),new UnityEngine.Vector2(600,0),origin,stepX,stepY,out world),"outside map never creates a tag");
 Check(!MapTagGeometry.TryWorldPosition(area,new UnityEngine.Rect(0,0,1,1),UnityEngine.Vector2.zero,origin,origin,origin,out world),"uninitialised projection never creates a tag");
-var handler=business.Types.Single(t=>t.Name=="MapTagControls").Methods.Single(m=>m.Name=="HandleInput");
+var handler=business.Types.Single(t=>t.Name=="MultiTagStore").Methods.Single(m=>m.Name=="Toggle");
 Check(handler.Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.DeclaringType.Name=="TagManager"&&m.Name=="PlaceTagForPlayer")&&handler.Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.DeclaringType.Name=="TagManager"&&m.Name=="RemoveTag"),"map tag uses native placement and deletion RPC entry points");
 using var native=ModuleDefinition.ReadModule(Path.Combine(args[0],"TheEscapists2_Data/Managed/Assembly-CSharp.dll"));var manager=native.Types.Single(t=>t.Name=="TagManager");
 Check(manager.Methods.Single(m=>m.Name=="PlaceTagForPlayer").Body.Instructions.Any(i=>Equals(i.Operand,"RPC_Master_SetTag"))&&manager.Methods.Single(m=>m.Name=="RPC_Master_SetTag").Body.Instructions.Any(i=>Equals(i.Operand,"RPC_Others_SetTag")),"native tag path broadcasts to other clients");
@@ -58,4 +58,33 @@ foreach(int renderFrames in new[]{1,2,6,20,60})
 var edge=new ButtonReleaseGate();Check(!edge.Step(false,false,true),"opening a map during a stale release creates no marker");
 edge.Step(true,true,false);edge.Reset();Check(!edge.Step(false,false,true),"focus/context loss cancels an unfinished gesture");
 edge.Reset();Check(edge.Step(true,false,true)&&!edge.Step(true,false,true),"a compressed press-and-release sample still fires once");
+var shortTag=new TagGesture();Check(shortTag.Step(true,true,false,0)==TagAction.None&&shortTag.Step(false,false,true,.2f)==TagAction.Toggle,"short T toggles once");
+for(int i=0;i<20;i++)Check(shortTag.Step(false,false,true,.2f+i*.001f)==TagAction.None,"repeated sampled up never toggles twice");
+var longTag=new TagGesture();longTag.Step(true,true,false,0);Check(longTag.Step(false,true,false,1.49f)==TagAction.None,"hold below 1.5 seconds never clears");
+Check(longTag.Step(false,true,false,1.5f)==TagAction.Clear,"hold clears at 1.5 seconds without waiting for release");
+Check(longTag.Step(false,true,false,3)==TagAction.None&&longTag.Step(false,false,true,3.1f)==TagAction.None,"long hold never repeats or creates a marker on release");
+longTag.Step(false,false,false,3.2f);longTag.Step(true,true,false,4);Check(longTag.Step(false,false,true,5.5f)==TagAction.Clear,"release at threshold clears instead of toggling");
+var resetTag=new TagGesture();resetTag.Step(true,true,false,0);resetTag.Reset();Check(resetTag.Step(false,false,true,2)==TagAction.None,"changing contexts cancels a hold");
+Check(TagSlotPolicy.Choose(-1,new[]{11,12,13},new[]{true,false,true})==1,"master reuses inactive slot without shifting others");
+Check(TagSlotPolicy.Choose(-1,new[]{11,12,13},new[]{true,true,true})==3,"adding a fourth marker preserves all active markers");
+Check(TagSlotPolicy.Choose(12,new[]{11,12,13},new[]{true,false,true})==1,"remote update resolves stable native view ID");
+Check(TagSlotPolicy.Choose(14,new[]{11,12,13},new[]{false,false,true})==3,"new remote ID cannot overwrite a different allocated inactive slot");
+Check(TagSlotPolicy.Choose(14,new[]{0},new[]{false})==0,"first replicated marker binds native placeholder");
+var masterIds=new List<int>{11};var clientIds=new List<int>{0};var masterActive=new List<bool>{false};var clientActive=new List<bool>{false};
+for(int add=0;add<12;add++){
+ int index=TagSlotPolicy.Choose(-1,masterIds.ToArray(),masterActive.ToArray());
+ if(index==masterIds.Count){masterIds.Add(11+index);masterActive.Add(false);}masterActive[index]=true;
+ int remote=TagSlotPolicy.Choose(masterIds[index],clientIds.ToArray(),clientActive.ToArray());
+ if(remote==clientIds.Count){clientIds.Add(masterIds[index]);clientActive.Add(false);}else clientIds[remote]=masterIds[index];clientActive[remote]=true;
+ Check(index==remote,"master and peer native deletion indices agree for marker "+add);
+}
+masterActive[3]=clientActive[3]=false;Check(TagSlotPolicy.Choose(-1,masterIds.ToArray(),masterActive.ToArray())==3&&TagSlotPolicy.Choose(masterIds[3],clientIds.ToArray(),clientActive.ToArray())==3,"reusing a deleted marker keeps peer index stable");
+Check(business.Types.Single(t=>t.Name=="MultiTagPatches").Methods.Any(m=>m.Name=="Restore"),"multi-marker native snapshot restoration is patched");
+Check(business.Types.Single(t=>t.Name=="MultiTagInput").Methods.Single(m=>m.Name=="Tick").Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.Name=="get_realtimeSinceStartup"),"long hold timer uses unscaled wall time");
+var leaveAfterClear=new TagGesture();leaveAfterClear.Step(true,true,false,0);leaveAfterClear.Step(false,true,false,1.6f);leaveAfterClear.Reset();
+Check(leaveAfterClear.Step(false,true,false,2)==TagAction.None&&leaveAfterClear.Step(false,false,true,2.1f)==TagAction.None,"leaving map while holding after clear never creates a world marker");
+ulong Pack(int view,int owner,int row,int column,int floor,bool active){var bits=new SaveHelpers.BitField();bits.Set(12,(uint)view);bits.Set(12,(uint)owner);bits.Set(10,(uint)row);bits.Set(10,(uint)column);bits.Set(4,(uint)floor);bits.Set(1,active?1U:0U);return (ulong)bits;}
+var fullTags=new List<ulong>{Pack(11,100,0,0,0,false),Pack(12,100,4,5,3,true),Pack(13,100,6,7,3,true),Pack(21,200,1,2,3,true)};
+var save=TagSnapshotCodec.Build(fullTags);Check(save.m_SerializedTags.Count==2&&save.m_BetterKBMSerializedTags.SequenceEqual(fullTags),"native-compatible one-per-player field coexists with all ordered mod slots");
+Check(Tag.GlobalDeserialize(save.m_SerializedTags[0]).viewID==12&&Tag.GlobalDeserialize(save.m_SerializedTags[1]).viewID==21,"native fallback retains an active marker and native player order");
 Console.WriteLine(passed+" focused migration and boundary checks passed.");

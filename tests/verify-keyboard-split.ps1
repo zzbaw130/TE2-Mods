@@ -23,6 +23,10 @@ try {
   if($owner.Scope.Name -ne 'Assembly-CSharp'){continue}
   $native=$game.MainModule.Types | Where-Object FullName -eq $owner.FullName
   $matches=@($native.Methods | Where-Object Name -ceq $name)
+  if($matches.Count -gt 1 -and $attr.ConstructorArguments.Count -ge 3){
+   $signature=@($attr.ConstructorArguments[2].Value | ForEach-Object {$_.Value.FullName})
+   $matches=@($matches | Where-Object {($_.Parameters.ParameterType.FullName -join ',') -eq ($signature -join ',')})
+  }
   if($matches.Count -ne 1){throw "Missing/ambiguous native hook: $owner.$name"}
   $count++
  }}}}

@@ -8,7 +8,7 @@ using HarmonyLib;
 using TE2_ModMenu;
 namespace TE2_BetterKBM
 {
-    [BepInPlugin(Id,"TE2_BetterKBM","1.1.2")]
+    [BepInPlugin(Id,"TE2_BetterKBM","1.2.0")]
     [BepInDependency(MenuApi.PluginId,"1.3.2")]
     public sealed class Plugin:BaseUnityPlugin
     {
@@ -36,17 +36,18 @@ namespace TE2_BetterKBM
             _profile=KeyboardApi.RegisterInputInheritance(this,"ProfileShortcut",KeyboardPage.Self,KeyboardPage.Game,
                 new[]{"Open Ingame Menu"},delegate{return true;},delegate(InGameRootMenu root){return Focused&&root!=null&&root.gameObject.activeInHierarchy;});
             _harmony=new Harmony(Id);
-            foreach(var type in new[]{typeof(MapTagPatches),typeof(MapNamePatches),typeof(MapTextPatches),typeof(MapPromptPatches),typeof(MapControlPatches),typeof(ProfileHotkeyPatches),typeof(HudActionPatches),typeof(MenuDiscardPatches)})
+            foreach(var type in new[]{typeof(MultiTagPatches),typeof(MapTagPatches),typeof(MapNamePatches),typeof(MapTextPatches),typeof(MapPromptPatches),typeof(MapControlPatches),typeof(ProfileHotkeyPatches),typeof(HudActionPatches),typeof(MenuDiscardPatches)})
             {
                 var hooks=_harmony.CreateClassProcessor(type,true).Patch();
                 if(hooks==null||hooks.Count==0)throw new InvalidOperationException("Missing BetterKBM hooks: "+type.Name);
                 Log.LogInfo("[patch] "+type.Name+": "+hooks.Count);
             }
-            Log.LogInfo("TE2_BetterKBM 1.1.2 loaded; QoL is optional.");
+            Log.LogInfo("TE2_BetterKBM 1.2.0 loaded; QoL is optional.");
         }
-        private void Update(){ItemPrimaryInput.Tick();}
+        private void Update(){ItemPrimaryInput.Tick();MultiTagInput.Tick();}
+        private void LateUpdate(){MultiTagStore.Flush();}
         private void OnApplicationFocus(bool focused){Focused=focused;SelfMenuMovement.Focus(focused);}
         private void OnDestroy()
-        {SelfMenuMovement.Shutdown();if(_mapTag!=null)_mapTag.Dispose();if(_pointer!=null)_pointer.Dispose();if(_profile!=null)_profile.Dispose();if(_harmony!=null)_harmony.UnpatchSelf();}
+        {MultiTagInput.Shutdown();SelfMenuMovement.Shutdown();if(_mapTag!=null)_mapTag.Dispose();if(_pointer!=null)_pointer.Dispose();if(_profile!=null)_profile.Dispose();if(_harmony!=null)_harmony.UnpatchSelf();}
     }
 }
