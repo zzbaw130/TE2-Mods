@@ -381,19 +381,16 @@ namespace TE2_ModMenu
             _content.anchoredPosition = new Vector2(0f, Mathf.Clamp(desired, 0f, Mathf.Max(0f, _content.rect.height - _viewport.rect.height)));
         }
 
-        private void Original()
+        private void Original(){FillExpanded(false);}
+        private void Recommended(){FillExpanded(true);}
+        private void FillExpanded(bool recommended)
         {
-            for (int i=0;i<_rows.Count;i++)
-            {
-                _rows[i].Setting.Defaults();
-                _rows[i].Refresh();
+            bool any=false;
+            foreach(var group in _groups){
+                if(!ExpandedGroups.Contains(group.Id))continue;
+                foreach(var row in group.Rows){if(recommended)row.Setting.Recommended();else row.Setting.Defaults();row.Refresh();any=true;}
             }
-            SetStatus("原版预设已填入，点击“应用”生效。");
-        }
-        private void Recommended()
-        {
-            for(int i=0;i<_rows.Count;i++){_rows[i].Setting.Recommended();_rows[i].Refresh();}
-            SetStatus("推荐预设已填入，点击“应用”生效。");
+            SetStatus(any?(recommended?"已为展开的模组填入推荐预设，点击“应用”生效。":"已为展开的模组填入原版预设，点击“应用”生效。"):"请先展开需要修改的模组。");
         }
 
         private void Apply()

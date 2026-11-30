@@ -64,11 +64,11 @@ class Program
         Check(method!=null&&method.Name=="Get"&&method.GetParameters().Length==4,"Map text hook resolves the exact native localization overload");
         string native="[IN=UI_Cancel] 后退 [IN=UI_CycleLeft] [IN=UI_CycleRight] 循环选择钥匙 [IN=UI_PrevPage] [IN=UI_NextPage] 放大/缩小 [IN=EmoteCategory1] [IN=EmoteCategory4] 变更楼层";
         string rewritten=MapTextPolicy.Rewrite("Text.Menu.Legend08_PC",native,true);
-        Check(rewritten.Contains("[IN=CycleFilter2] [IN=CycleFilter1] 向左/右切换图例"),"Legend describes upward then downward filtering in the requested order");
+        Check(rewritten.Contains("[IN=CycleFilter2] [IN=CycleFilter1] 切换图例"),"Legend describes upward then downward filtering in the requested order");
         foreach(string action in new[]{"UI_Cancel","CycleFilter1","CycleFilter2","ZoomIn","ZoomOut","UpAFloor","DownAFloor"})Check(rewritten.Contains("[IN="+action+"]"),"PC legend uses actual native map action: "+action);
         Check(!rewritten.Contains("ToggleKey")&&rewritten.Contains("[KT=MapNpcNames]")&&rewritten.Contains("[KT=MapPlaceNames]"),"Footer replaces legend visibility hint with the two name shortcuts");
         var rendered=MapTextPolicy.CustomNames(rewritten,"Q","未绑定","FFA500FF");
-        Check(rendered.Contains("[Q]</color> NPC名称显隐")&&rendered.Contains("[未绑定]</color> 地图名称显隐")&&!rendered.Contains("[KT="),"Custom shortcut markup uses actual remapped or unbound key labels");
+        Check(rendered.Contains("[Q]</color> 名称")&&rendered.Contains("[未绑定]</color> 地标")&&!rendered.Contains("[KT="),"Custom shortcut markup uses actual remapped or unbound key labels");
         Check(!rewritten.Contains("MoveMap0")&&!rewritten.Contains("拖动"),"Dragging remains configurable without cluttering the footer");
         Check(WheelHintPolicy.Shared(2,"Mouse Wheel +",2,"Mouse Wheel -"),"Two poles on one mouse wheel share one footer hint");
         Check(!WheelHintPolicy.Shared(2,"Mouse Wheel +",3,"Mouse Wheel -"),"Different physical axes keep separate hints");

@@ -58,7 +58,7 @@ bool save=Cfg.SaveOnConfigSet;Cfg.SaveOnConfigSet=false;
             Cfg.SaveOnConfigSet=save;Cfg.Save();
             if(old!=BackpackSlots.Value)Log.LogInfo("[migration] backpack setting "+old+" -> "+BackpackSlots.Value);
             MultiplayerSession.Initialize();menu.SetProvider(new QoLSettingsProvider());
-            ApplyPatches(typeof(MultiplayerPatches));ApplyPatches(typeof(GamePausePatches));ApplyPatches(typeof(PausedMapPatches));
+            ApplyPatches(typeof(MultiplayerPatches));ApplyPatches(typeof(GamePausePatches));ApplyPatches(typeof(NetworkClockPatches));ApplyPatches(typeof(PausedNetworkPatches));ApplyPatches(typeof(PausedMapPatches));
             ApplyPatches(typeof(SendingRpcPatches));ApplyPatches(typeof(ReceivingRpcPatches));
             ApplyPatches(typeof(ReplicatedInventoryPatches));
             ApplyPatches(typeof(CapacityPatches));ApplyPatches(typeof(UiPatches));ApplyPatches(typeof(PagingPatches));
@@ -76,7 +76,7 @@ bool save=Cfg.SaveOnConfigSet;Cfg.SaveOnConfigSet=false;
             Log.LogInfo("TE2_Qol "+SessionFrame.Version+" loaded.");
         }
         private void Update(){GamePause.Tick();}
-        private void LateUpdate(){MultiplayerSession.Tick();ItemTrackingInput.Tick();GamePause.Enforce();}
+        private void LateUpdate(){MultiplayerSession.Tick();ItemTrackingInput.Tick();GamePause.Enforce();PausedNetwork.Tick();}
         private void OnApplicationFocus(bool focused){GamePause.Focus(focused);}
         private void OnDestroy(){if(PointerRegistration!=null)PointerRegistration.Dispose();GamePause.Shutdown();}
         private void OnGUI(){GamePause.Draw();}

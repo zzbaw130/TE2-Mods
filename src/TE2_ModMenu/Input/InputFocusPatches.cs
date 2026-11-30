@@ -17,7 +17,7 @@ namespace TE2_ModMenu
                 // Unbound keys and movement must not steal mouse focus. A bound
                 // UI action is still allowed to switch to keyboard navigation.
                 bool navigation=Mathf.Abs(input.GetAxis("UI_Horizontal"))>0.01f||Mathf.Abs(input.GetAxis("UI_Vertical"))>0.01f
-                    ||input.GetButton("CycleLeft")||input.GetButton("CycleRight")||input.GetButton("UI_Submit")||input.GetButton("UI_Close")||input.GetButton("UI_PutIntoHidden");
+                    ||input.GetButton("UI_CycleLeft")||input.GetButton("UI_CycleRight")||input.GetButton("UI_Submit")||input.GetButton("UI_PutIntoHidden");
                 if(!navigation)return true;
             }
             return T17BlockKeyboardAutoFocus.IsAutoFocusBlocked();

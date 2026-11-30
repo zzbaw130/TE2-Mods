@@ -96,4 +96,15 @@ BindingStore.Set(BindingCatalog.CloseBindingId,"native");BindingRuntime.Tick();C
 
 Check(BindingGroups.GameOrder("UI_Close",true)==BindingGroups.GameOrder("Use",true)+1,"close row follows secondary interaction");
 Check(!BindingPolicy.Include("游戏","InGame","CombatTarget_Next"),"next combat target row hidden");
+
+BindingRuntime.RestoreAll();ReInput.mapping.Actions.Add(new InputAction{id=16,name="UI_Submit",type=InputActionType.Button});
+escapeOnly.Elements.Add(Key(16,KeyCode.E));escapeOnly.Elements.Add(Key(16,KeyCode.Space));
+var mouseConfirm=NativeMapFactory.Create(ControllerType.Mouse,1,0);mouseConfirm.enabled=true;mouseConfirm.Elements.Add(new ActionElementMap{actionId=16,elementType=ControllerElementType.Button,elementIndex=0,axisContribution=Pole.Positive});menuPlayer.controllers.maps.All.Add(mouseConfirm);
+BindingRuntime.Root(root,menuGamer);
+Check(Has(menuPlayer,4,KeyCode.E)&&!Has(menuPlayer,16,KeyCode.E),"closing E takes priority over hidden native confirm on the same key");
+Check(Has(menuPlayer,16,KeyCode.Space),"other confirm keys remain enabled");
+Check(menuPlayer.controllers.maps.All.Any(m=>m.enabled&&m.controllerType==ControllerType.Mouse&&m.GetElementMaps().Any(e=>e.actionId==16)),"mouse confirm is preserved while closing keyboard conflicts are filtered");
+BindingStore.Set(BindingCatalog.CloseBindingId,"114:0");BindingRuntime.Tick();Check(Has(menuPlayer,16,KeyCode.E),"changing close away from E restores native confirm mapping");
+Check(!KeyboardFocusPolicy.UiAction("UI_Close","UI_Horizontal","UI_Vertical","UI_Submit","UI_Cancel"),"close never requests keyboard navigation focus");
+
 Console.WriteLine(passed+" grouped binding and runtime checks passed.");

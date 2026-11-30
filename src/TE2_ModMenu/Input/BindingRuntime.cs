@@ -140,6 +140,16 @@ namespace TE2_ModMenu
                     }
                     Add(destination.Copy,assignment.Action,assignment.Pole,assignment.Key);
                 }
+                if(BindingPolicy.Self(context)||context==BindingPolicy.InteractionContext){
+                    var close=BindingStore.Get(BindingCatalog.CloseBindingId,BindingGroups.CloseDefault(),"游戏","UI_Close");
+                    foreach(var map in state.Maps){if(map.Copy.controllerType!=ControllerType.Keyboard)continue;
+                        foreach(var element in new List<ActionElementMap>(map.Copy.GetElementMaps())){
+                            var action=ReInput.mapping.GetAction(element.actionId);if(action==null||action.name!="UI_Submit")continue;
+                            var submit=From(element,map.Copy.controllerType);
+                            if(close.Key!=KeyCode.None&&submit.Key==close.Key&&submit.Modifiers==close.Modifiers)map.Copy.DeleteElementMap(element.id);
+                        }
+                    }
+                }
                 foreach(var map in state.Maps)input.controllers.maps.AddMap(map.Copy.controllerType,map.ControllerId,map.Copy,true);
                 state.Revision=Revision(state,context);state.FailedContext=null;state.FailedRevision=-1;
                 RefreshPrompts();

@@ -410,3 +410,12 @@ PowerShell 校验脚本以异常表示失败；**不能把未定义或残留的 
 * 地图UI_Close仍固定Esc，原版不可编辑Esc别名保留，关闭与主要互动在各自场景可共用E；已有显式改键保留，默认按钮仍只处理当前页面。118项相关关闭映射/默认/解绑/排序/隐藏检查通过，基础插件编译0警告0错误；退出后替换DLL，不改个人cfg。
 
 发行目录维护约定（2026-11-30）：`_mod_releases` 只保留原始 BepInEx_x86_5.4.21.0.zip、每个现行模组一个最新版ZIP，以及一个含原始BepInEx和全部现行模组的 TE2-All-in-One.zip。新包验证DLL与已安装版本一致后删除旧版本、旧整合包、退役KeyboardTweak包及展开暂存目录。当前版本：ModMenu1.5.3、BetterKBM1.3.1、QoL1.24.1、ChatCheat1.3.2。原始BepInEx包保持原样；不含个人cfg、存档、日志或缓存。
+
+## 31. 暂停入房、精简提示与展开组预设（2026-11-30）
+
+* 当前ModMenu1.5.4、BetterKBM1.3.2、QoL1.24.2。MapTextPolicy中文底栏将向左/右切换图例、放大/缩小、NPC名称显隐、地图名称显隐分别缩短为切换图例、缩放、名称、地标，仍读取实际映射并保留标记提示。
+* ModMenuPage.Original/Recommended统一FillExpanded，只遍历ExpandedGroups命中的EditorGroup.Rows；未展开组及其已有pending保持，Apply仍提交全部pending。无展开组时仅显示提示，不填预设。
+* E关闭闪选的具体冲突是原生UI_Submit也可绑定E，且UI_Close被计入键盘焦点切换。BindingRuntime仅在Self/Interaction临时删除与关闭键/修饰键完全相同的Keyboard UI_Submit元素，保留鼠标和其他确认键；关闭改键或退出菜单原生元素恢复。KeyboardFocusPolicy不再让UI_Close夺取焦点，InputFocusPatches不把关闭当导航，且改用真实存在的UI_CycleLeft/Right，不再查询不存在CycleLeft/Right。
+* 原生PhotonHandler收发已使用realtime，暂停故障点还在T17NetManager.RealTime=Time.time、T17NetView.RPCWrapper.ResetTime重试截止、CharacterSerializer.ControlledLateUpdate读取UpdateManager.time，以及PeriodicUpdateController受systemDeltaTime调度。QoL.NetworkClockPatches将前两个网络时钟改为Time.unscaledTime，PausedNetworkPatches把角色序列化调度两处改同一真实时钟；QoL暂停且在线时LateUpdate额外调用原生CharacterSerializer.ControlledLateUpdate，原方法自带间隔避免重复发送。不解冻场景、不修改TimeScale=0、不强制打开房间或绕过原生加载流程。
+* 暂停网络新增原生RPC_RequestLoadStates后日志[pause net]，便于确认host快照请求确已处理。请求/重试时钟从插件启动起统一unscaled，避免暂停切换时偏移造成重试风暴；角色移动/物理/游戏时钟继续冻结。联机各端更新QoL，保留原PauseState房主下发与访客加载完成才冻结规则。
+* 三插件编译0警告0错误；123项相关映射检查通过，新增E关闭不同时确认、保留Space及鼠标确认、关闭改键后恢复原E确认、关闭不抢焦点。按实际程序集核对网络时钟1+1、序列化时钟2处、原生快照入口；未启动游戏或真实跨客户端入房实测，不能将检查等同于联机验证。按用户要求不创建备份；安装后更新三份单包与含BepInEx的All-in-One，只保留各模组最新版。
