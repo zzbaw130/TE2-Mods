@@ -56,7 +56,7 @@ namespace TE2_ModMenu
             Refresh(input,true);
         }
         internal static void Tick()
-        {if(!ReInput.isReady)return;foreach(var gamer in Gamer.GetLocalGamers())if(gamer!=null&&gamer.m_RewiredPlayer!=null)Refresh(gamer.m_RewiredPlayer,false);}
+        {if(!ReInput.isReady)return;BindingStore.ApplyGameDefaults();foreach(var gamer in Gamer.GetLocalGamers())if(gamer!=null&&gamer.m_RewiredPlayer!=null)Refresh(gamer.m_RewiredPlayer,false);}
         internal static void Refresh(Rewired.Player input,bool force)
         {
             if(_suspended>0||input==null)return;

@@ -15,7 +15,6 @@ namespace TE2_ModMenu
         private readonly Dictionary<string,string> _pending=new Dictionary<string,string>();
         private OptionsControlsMenu _menu;private string _context="游戏";private int _page;
         private readonly Dictionary<ControllerMap,ControllerMap> _factoryMaps=new Dictionary<ControllerMap,ControllerMap>();
-        private T17Button _recommended;
         private T17DialogBox _dialog;private Row _editing;private int _frame;
         internal static bool ApplicableUnbound(string context,string category,string action)
         {return BindingPolicy.OfferUnbound(context,category,action);}
@@ -26,7 +25,7 @@ namespace TE2_ModMenu
         internal void Apply(){foreach(var value in _pending)BindingStore.Set(value.Key,value.Value);_pending.Clear();BindingStore.Save();BindingRuntime.Tick();}
         private string Raw(Target target){string raw;return _pending.TryGetValue(target.Id,out raw)?raw:BindingStore.Raw(target.Id);}
         private KeyBinding Read(Target target,string action)
-        {return BindingGroups.Effective(target.Action??action,target.Original,Raw(target),_context);}
+        {return BindingGroups.Effective(target.Action??action,target.Original,Raw(target),_context,target.Id);}
         private void Queue(Row row,string raw)
         {
             var assigned=new HashSet<string>();
@@ -51,25 +50,10 @@ namespace TE2_ModMenu
         }
         internal void Defaults()
         {
-            _pending.Clear();foreach(var id in BindingStore.Ids())if(BindingStore.Raw(id)!="native")_pending[id]="native";
-            string current=_context;var maps=BindingRuntime.Originals(_menu.CurrentGamer.m_RewiredPlayer);
-            foreach(var context in BindingPolicy.Contexts)
-            {
-                _context=context;BuildRows(maps);
-                foreach(var row in _conflicts)foreach(var target in row.Targets)
-                    Pending(target.Id,target.Analog?"native":target.Default.Serialize());
-            }
-            _context=current;Populate();
-        }
-        internal void Recommended()
-        {
-            string current=_context;var maps=BindingRuntime.Originals(_menu.CurrentGamer.m_RewiredPlayer);
-            foreach(var context in new[]{"地图",BindingPolicy.SelfContext,BindingPolicy.InteractionContext})
-            {
-                _context=context;BuildRows(maps);
-                foreach(var row in _rows){KeyCode key;if(BindingRecommendations.TryGet(context,row.Action,out key))Queue(row,new KeyBinding(key).Serialize());}
-            }
-            _context=current;Populate();
+            BuildRows(BindingRuntime.Originals(_menu.CurrentGamer.m_RewiredPlayer));
+            foreach(var row in _conflicts)foreach(var target in row.Targets)
+                if(BindingPolicy.Normalize(target.Context)==_context)Pending(target.Id,target.Analog?"native":target.Default.Serialize());
+            Populate();
         }
         private void Pending(string id,string raw)
         {if(raw==BindingStore.Raw(id))_pending.Remove(id);else _pending[id]=raw;}
@@ -94,7 +78,6 @@ namespace TE2_ModMenu
             Add("当前界面",BindingPolicy.Label(_context)+" ▶",delegate{_page=(_page+1)%BindingPolicy.Contexts.Length;_context=BindingPolicy.Contexts[_page];Populate();});
             Add("上个界面","◀",delegate{_page=(_page+BindingPolicy.Contexts.Length-1)%BindingPolicy.Contexts.Length;_context=BindingPolicy.Contexts[_page];Populate();});
             Add("按键设置","点击改键，删除或退格键清空，Esc取消。通用按键在游戏界面设置。",null);
-            EnsurePresetButtons();
             BuildRows(BindingRuntime.Originals(_menu.CurrentGamer.m_RewiredPlayer));
             // Populate the native scroll list in display order so its cached
             // selection indices and visual row order stay in agreement.
@@ -102,6 +85,7 @@ namespace TE2_ModMenu
         }
         private void BuildRows(List<ControllerMap> maps)
         {
+            BindingStore.ApplyGameDefaults();
             _rows.Clear();_conflicts.Clear();_index.Clear();
             var existing=new HashSet<int>();foreach(var map in maps)if(map.controllerType==ControllerType.Keyboard||map.controllerType==ControllerType.Mouse)foreach(var element in map.GetElementMaps())existing.Add(element.actionId);
             foreach(var map in maps)
@@ -114,7 +98,7 @@ namespace TE2_ModMenu
                     var action=ReInput.mapping.GetAction(element.actionId);if(action==null)continue;
                     string group=action.id+"/"+element.axisContribution;int index;slots.TryGetValue(group,out index);slots[group]=index+1;
                     bool visible=BindingPolicy.Include(_context,category.name,action.name)&&BindingCatalog.ShowElement(_context,action.name,element.elementType==ControllerElementType.Axis);
-                    if(!visible&&!CommonActive(category.name,action.name))continue;
+                    if(!visible&&!CommonActive(category.name,action.name)&&!(_context=="游戏"&&BindingGroups.HiddenGame(action.name)))continue;
                     Make(map,action,element.axisContribution,index,BindingRuntime.From(element,map.controllerType),element.elementType==ControllerElementType.Axis,category.name,visible);
                 }
                 foreach(var action in ReInput.mapping.Actions)if(!map.ContainsAction(action.id)&&ApplicableUnbound(_context,category.name,action.name)&&!(BindingGroups.Collapsed(action.name)&&existing.Contains(action.id)))
@@ -125,6 +109,7 @@ namespace TE2_ModMenu
                 foreach(var action in BindingCatalog.MissingMapButtons(maps))foreach(var source in BindingCatalog.MapSources(maps,action))
                     Make(source,action,Pole.Positive,BindingCatalog.Slot(source,action.id,Pole.Positive),new KeyBinding(KeyCode.None),false,"MainMap",true);
             }
+            if(_context=="游戏")_rows.Sort(delegate(Row a,Row b){int rank=BindingGroups.GameOrder(a.Action,a.Pole==Pole.Positive).CompareTo(BindingGroups.GameOrder(b.Action,b.Pole==Pole.Positive));return rank!=0?rank:a.Order.CompareTo(b.Order);});
             if(_context=="地图")_rows.Sort(delegate(Row a,Row b){int rank=MapBindingOrder.Rank(a.Action).CompareTo(MapBindingOrder.Rank(b.Action));return rank!=0?rank:a.Order.CompareTo(b.Order);});
             foreach(var action in ExternalBindings.All)
             {
@@ -132,43 +117,6 @@ namespace TE2_ModMenu
                 var row=NewRow("mod/"+action.Id,action.Id,Pole.Positive,false,action.Name,visible);
                 row.Targets.Add(new Target{Id=action.StoreId,Context=action.Page,Action=action.Id,Original=action.Default,Default=action.Default});
             }
-        }
-        private void EnsurePresetButtons()
-        {
-            if(_recommended!=null){_recommended.SetGamerForEventSystem(_menu.CurrentGamer,_menu.CachedEventSystem);return;}
-            T17Button defaults=null,apply=null;
-            foreach(var button in _menu.GetComponentsInChildren<T17Button>(true))
-            {
-                string name=button.name.ToLowerInvariant();
-                if(name=="defaultsbutton"||name=="defaultslbutton"||name=="defaultbutton")defaults=button;
-                if(name=="applybutton")apply=button;
-            }
-            if(defaults==null||apply==null){Add("推荐","填入推荐按键，点击应用后生效",Recommended);return;}
-            var root=(RectTransform)_menu.transform;
-            Rect d=ModTab.BoundsIn(root,(RectTransform)defaults.transform),a=ModTab.BoundsIn(root,(RectTransform)apply.transform);
-            Rect list=ModTab.BoundsIn(root,(RectTransform)_menu.m_DesktopPanelScrollView.transform);
-            float gap=Mathf.Max(0,a.xMin-d.xMax),left=Mathf.Min(d.xMin,list.xMin);
-            float width=Mathf.Min(Mathf.Min(d.width,a.width),(a.xMax-left-gap*2)/3f);
-            var go=UnityEngine.Object.Instantiate(defaults.gameObject,_menu.transform);go.name="TE2_KeyboardRecommended";
-            var helper=go.GetComponent<NavigationHelper>();if(helper!=null)UnityEngine.Object.DestroyImmediate(helper);
-            _recommended=go.GetComponent<T17Button>();_recommended.onClick=new Button.ButtonClickedEvent();
-            _recommended.OnButtonSelectEvent=new UnityEngine.Events.UnityEvent();_recommended.onClick.AddListener(Recommended);
-            foreach(var label in go.GetComponentsInChildren<T17Text>(true)){label.m_bNeedsLocalization=false;label.SetNonLocalizedText("推荐",false);}
-            PlaceButton((RectTransform)apply.transform,root,new Rect(a.xMax-width,a.yMin,width,a.height));
-            PlaceButton((RectTransform)go.transform,root,new Rect(a.xMax-width*2-gap,a.yMin,width,a.height));
-            PlaceButton((RectTransform)defaults.transform,root,new Rect(a.xMax-width*3-gap*2,a.yMin,width,a.height));
-            var nav=defaults.navigation;nav.mode=Navigation.Mode.Explicit;nav.selectOnRight=_recommended;defaults.navigation=nav;
-            nav=apply.navigation;nav.mode=Navigation.Mode.Explicit;nav.selectOnLeft=_recommended;apply.navigation=nav;
-            nav=_recommended.navigation;nav.mode=Navigation.Mode.Explicit;nav.selectOnLeft=defaults;nav.selectOnRight=apply;nav.selectOnUp=apply.navigation.selectOnUp;_recommended.navigation=nav;
-            _recommended.interactable=true;go.SetActive(true);_recommended.SetGamerForEventSystem(_menu.CurrentGamer,_menu.CachedEventSystem);
-        }
-        private static void PlaceButton(RectTransform rect,RectTransform root,Rect bounds)
-        {
-            var parent=(RectTransform)rect.parent;
-            Vector3 top=parent.InverseTransformPoint(root.TransformPoint(new Vector3(bounds.xMin,bounds.yMax,0)));
-            Vector3 bottom=parent.InverseTransformPoint(root.TransformPoint(new Vector3(bounds.xMax,bounds.yMin,0)));
-            rect.anchorMin=rect.anchorMax=parent.pivot;rect.pivot=new Vector2(0,1);
-            rect.anchoredPosition=new Vector2(top.x,top.y);rect.sizeDelta=new Vector2(bottom.x-top.x,top.y-bottom.y);
         }
         private bool CommonActive(string category,string action)
         {
@@ -198,7 +146,7 @@ namespace TE2_ModMenu
             foreach(var target in row.Targets)if(target.Id==id)return;
             var factory=FactoryKey(map,action,pole,index);
             if(factory.Key==KeyCode.None&&original.Key!=KeyCode.None&&BindingGroups.Hotkey(action.name))factory=BindingGroups.MissingDefault(action.name);
-            factory=BindingGroups.Effective(action.name,factory,"native",scope);
+            factory=BindingGroups.Effective(action.name,factory,"native",scope,id);
             var element=FindElement(map,action.id,pole,index);
             row.Targets.Add(new Target{Id=id,Context=scope,Action=action.name,Analog=analog,Original=original,Default=factory,Priority=(original.Key==KeyCode.None?100:0)+(map.controllerType==ControllerType.Keyboard?0:20)+BindingGroups.SourceRank(category),AnalogText=element!=null?BindingInputLabels.Axis(map.controllerType,element.elementIdentifierName,element.elementIdentifierId,element.axisRange,original):string.Empty});
             row.Targets.Sort(delegate(Target a,Target b){int order=a.Priority.CompareTo(b.Priority);return order!=0?order:string.CompareOrdinal(a.Id,b.Id);});
@@ -236,6 +184,11 @@ namespace TE2_ModMenu
                     if(!shared)return true;
                 }
             }
+            string firstPointer=a=="Attack"?"UI_Submit":a=="Block"?"UI_Drop":null;
+            string secondPointer=b=="Attack"?"UI_Submit":b=="Block"?"UI_Drop":null;
+            if(firstPointer=="UI_Drop"&&b=="UI_PutIntoHidden"||secondPointer=="UI_Drop"&&a=="UI_PutIntoHidden")return true;
+            if(firstPointer!=null&&(firstPointer==b||ExternalBindings.Shared(firstPointer,b)))return true;
+            if(secondPointer!=null&&(secondPointer==a||ExternalBindings.Shared(secondPointer,a)))return true;
             foreach(string first in BindingGroups.Members(a))foreach(string second in BindingGroups.Members(b))if(ExternalBindings.Shared(first,second))return true;
             return false;
         }

@@ -369,3 +369,11 @@ PowerShell 校验脚本以异常表示失败；**不能把未定义或残留的 
 * 档案/制作/日志独立列出，默认H/C/J，补齐缺失桌面元素；保留已有显式自定义/解绑记录。UI_Close的原Backspace入口改默认Q，显示关闭（工作台、交互）；Esc原生入口不展示、不可改绑。地图中UI_Close固定Esc，不受游戏页Q关闭配置影响，地图Q仍可切图例。
 * BindingGroups保存动作身份/标题及一组多动作分配规则，BindingDefaults保存有效默认键/固定Esc规则。BindingEditor按逻辑组归并但保留每个原生目标的action、pole、store ID与模拟轴类型；小游戏仅两行，Alternate_Key2原生Negative方向保留，不再生成重复正负空绑定。鼠标轴标签读取实际elementIdentifierName/axisRange，替代含混的原版输入。
 * 38项聚焦检查覆盖合并多action改键、H/C/J、Q与Esc关闭、地图Q图例互不干扰、小游戏负方向和缺失原生快捷键。仅编译基础插件与相关检查，不自动启动游戏；DLL替换前确认游戏已退出，备份源码/DLL/个人cfg，配置文件不覆盖。
+
+## 26. 游戏页默认键与当前页重置（2026-11-30）
+
+* ModMenu1.4.1。只移除键盘设置的推荐按钮，模组配置的推荐按钮不变；Defaults不再清空全局pending或遍历所有页面，只恢复当前页所拥有的目标，其他页面的已保存/待应用值保留。隐藏的本页内置目标仍在冲突/预设集合，其他页继承的游戏通用目标不参与当前页重置。
+* 游戏页隐藏UI_Submit，保留原生点击/确认功能；UI_PutIntoHidden只留鼠标右键并隐藏，原H删除；TertiaryInteraction解绑隐藏。档案H、制作C、日志J、StopInteraction Q；Attack/Block/CombatTargetting默认仅Mouse0/Mouse1/Mouse2，主要互动组E，次要互动组Space。默认键按原生来源设备及slot0选择，其余替代槽默认None，避免把键盘副键改成重复鼠标键。移动显示上/下/左/右并按清单排序，其余保持。
+* BindingStore在原生Actions准备后只迁移一次：兼容/游戏默认键位版本=1，已知游戏页的上述指定action记录恢复native新预设；其他上下文及第三方动作不重置。后续可见动作的用户自定义保留，两个隐藏动作持续保持规定输入。只在迁移时写绑定cfg，不改变保存模式或模组业务cfg。
+* 原版资源Text.RewiredAction.UI_Drop的简中放下，Player.ProcessDropItemHUD长按超过m_DropItemHoldTime默认0.5秒后丢弃选中容器物品/手持物；场景搬运物由ProcessStopInteraction→RequestStopInteraction结束。StopInteraction原版在AnyMenusOpen且非SmallMenu时返回false，因此它不是关闭制作/工作台的动作；ProcessCloseContainer等读UI_Close。未为其擅自添加关闭页面语义。
+* 84项相关默认值、重复设备/槽、隐藏解绑、旧值迁移隔离与运行时映射检查通过，ModMenu编译0警告0错误。只替换该DLL；游戏已退出时安装，保留旧DLL和cfg备份，未自动启动实测。

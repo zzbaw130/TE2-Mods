@@ -35,14 +35,16 @@ var input=new Rewired.Player{id=1};Gamer.Local.Add(new Gamer{m_RewiredPlayer=inp
 var defaults=Map(0,Key(1,KeyCode.Q),Key(2,KeyCode.C),Key(3,KeyCode.J),Key(6,KeyCode.Escape));
 var ui=Map(1,Key(4,KeyCode.Backspace),Key(4,KeyCode.Escape),Key(5,KeyCode.Escape));
 var game=Map(2,Key(7,KeyCode.E),Key(8,KeyCode.E),Key(9,KeyCode.E),Key(10,KeyCode.Space),Key(11,KeyCode.Space),Key(12,KeyCode.Q));
-var map=Map(6,Key(13,KeyCode.Q));input.controllers.maps.All.AddRange(new[]{defaults,ui,game,map});T17EventSystem.State=T17EventSystem.InputCateogryStates.InGame;BindingRuntime.Tick();
+var map=Map(6,Key(13,KeyCode.Q));BindingStore.Set(BindingStore.Id("游戏",defaults,1,Pole.Positive,0),"113:0");BindingStore.Set(BindingStore.Id("游戏",game,7,Pole.Positive,0),"114:0");BindingStore.Set(BindingStore.Id("地图",map,13,Pole.Positive,0),"114:0");input.controllers.maps.All.AddRange(new[]{defaults,ui,game,map});T17EventSystem.State=T17EventSystem.InputCateogryStates.InGame;BindingRuntime.Tick();
 Check(Has(input,1,KeyCode.H)&&!Has(input,1,KeyCode.Q),"runtime profile remaps Q to H");
+Check(Has(input,7,KeyCode.E),"first upgrade replaces selected legacy game key with requested default");
+Check(Has(input,13,KeyCode.R),"first upgrade preserves existing map remap");
 Check(Has(input,2,KeyCode.C)&&Has(input,3,KeyCode.J),"runtime crafting and journal retain native keys");
 Check(Has(input,4,KeyCode.Q)&&Has(input,4,KeyCode.Escape)&&!Has(input,4,KeyCode.Backspace),"runtime close offers Q and fixed Escape");
-Check(Has(input,12,KeyCode.Q),"tertiary interaction retains Q independently");
+Check(!Has(input,12,KeyCode.Q),"hidden tertiary interaction is unbound");
 assigned.Clear();foreach(var a in new[]{7,8,9})BindingStore.Set(BindingStore.Id("游戏",game,a,Pole.Positive,0),BindingGroups.Assign(names[a-1],"114:0",assigned));BindingRuntime.Tick();
 Check(Has(input,7,KeyCode.R)&&Has(input,8,KeyCode.R)&&Has(input,9,KeyCode.R),"one grouped edit drives all three gameplay actions");
-BindingRuntime.RestoreAll();game.enabled=false;T17EventSystem.State=T17EventSystem.InputCateogryStates.InGameMainMap;BindingRuntime.Tick();
+BindingStore.Set(BindingStore.Id("地图",map,13,Pole.Positive,0),"113:0");BindingRuntime.RestoreAll();game.enabled=false;T17EventSystem.State=T17EventSystem.InputCateogryStates.InGameMainMap;BindingRuntime.Tick();
 Check(Has(input,4,KeyCode.Escape)&&!Has(input,4,KeyCode.Q)&&Has(input,13,KeyCode.Q),"map legend Q never conflicts with new workbench close Q");
 BindingRuntime.RestoreAll();Gamer.Local.Clear();
 var mini=new Rewired.Player{id=2};Gamer.Local.Add(new Gamer{m_RewiredPlayer=mini});var miniDefault=Map(0);var miniKeys=Map(5,Key(14,KeyCode.Q),Key(15,KeyCode.E,Pole.Negative));mini.controllers.maps.All.AddRange(new[]{miniDefault,miniKeys});T17EventSystem.State=T17EventSystem.InputCateogryStates.MiniGames;BindingRuntime.Tick();
@@ -51,4 +53,22 @@ Check(mini.controllers.maps.All.Where(m=>m.enabled).SelectMany(m=>m.GetElementMa
 BindingRuntime.RestoreAll();Gamer.Local.Clear();
 var missing=new Rewired.Player{id=3};Gamer.Local.Add(new Gamer{m_RewiredPlayer=missing});missing.controllers.maps.All.Add(Map(0));T17EventSystem.State=T17EventSystem.InputCateogryStates.InGame;BindingRuntime.Tick();
 Check(Has(missing,1,KeyCode.H)&&Has(missing,2,KeyCode.C)&&Has(missing,3,KeyCode.J),"missing desktop hotkeys obtain usable defaults");
+
+Check(!BindingPolicy.Include("游戏","UI","UI_Submit")&&!BindingPolicy.Include("游戏","UI","UI_PutIntoHidden")&&!BindingPolicy.Include("游戏","InGame","TertiaryInteraction"),"hidden actions are excluded from game rows");
+string Id(string device,int slot=0)=>"游戏/3/0/"+device+"/1/Positive/"+slot;
+foreach(var pair in new[]{("Open Ingame Menu",KeyCode.H),("Hotkey_CraftingMenu",KeyCode.C),("Hotkey_Journal",KeyCode.J),("StopInteraction",KeyCode.Q),("PrimaryInteraction",KeyCode.E),("Pickup",KeyCode.E),("Open",KeyCode.E),("Use",KeyCode.Space),("SecondaryInteraction",KeyCode.Space)}){
+ Check(BindingGroups.Effective(pair.Item1,new KeyBinding(KeyCode.R),"native","游戏",Id("Keyboard")).Key==pair.Item2,"default keyboard primary: "+pair.Item1);
+ Check(BindingGroups.Effective(pair.Item1,new KeyBinding(KeyCode.R),"native","游戏",Id("Keyboard",1)).Key==KeyCode.None,"unused duplicate key cleared: "+pair.Item1);
+ Check(BindingGroups.Effective(pair.Item1,new KeyBinding(KeyCode.Mouse0),"native","游戏",Id("Mouse")).Key==KeyCode.None,"no duplicate mouse alternative: "+pair.Item1);
+}
+foreach(var pair in new[]{("Attack",KeyCode.Mouse0),("Block",KeyCode.Mouse1),("CombatTargetting",KeyCode.Mouse2),("UI_PutIntoHidden",KeyCode.Mouse1)}){
+ Check(BindingGroups.Effective(pair.Item1,new KeyBinding(KeyCode.H),"native","游戏",Id("Keyboard")).Key==KeyCode.None,"keyboard combat/hide alternative removed: "+pair.Item1);
+ Check(BindingGroups.Effective(pair.Item1,new KeyBinding(KeyCode.Mouse0),"native","游戏",Id("Mouse")).Key==pair.Item2,"mouse-only default: "+pair.Item1);
+ Check(BindingGroups.Effective(pair.Item1,new KeyBinding(KeyCode.Mouse0),"native","游戏",Id("Mouse",1)).Key==KeyCode.None,"duplicate mouse slot cleared: "+pair.Item1);
+}
+Check(BindingGroups.Effective("TertiaryInteraction",new KeyBinding(KeyCode.Q),"113:0","游戏",Id("Keyboard")).Key==KeyCode.None,"hidden tertiary stays disabled with legacy saved key");
+Check(BindingGroups.Effective("UI_PutIntoHidden",new KeyBinding(KeyCode.H),"104:0","游戏",Id("Keyboard")).Key==KeyCode.None,"legacy H cannot trigger hidden transfer");
+Check(BindingGroups.Effective("Attack",new KeyBinding(KeyCode.R),"114:0","游戏",Id("Keyboard")).Key==KeyCode.R,"future visible user remaps remain editable");
+Check(BindingGroups.Effective("Tag",new KeyBinding(KeyCode.R),"native","游戏",Id("Keyboard")).Key==KeyCode.R,"unlisted defaults unchanged");
+
 Console.WriteLine(passed+" grouped binding and runtime checks passed.");

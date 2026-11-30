@@ -49,12 +49,14 @@ namespace TE2_ModMenu
         private static readonly Dictionary<string,Effective> Cache=new Dictionary<string,Effective>();
         private static readonly Dictionary<KeyCode,KeyBinding> Defaults=new Dictionary<KeyCode,KeyBinding>();
         internal static int Revision;
+        private static ConfigEntry<int> _gamePresetVersion;private static bool _gamePresetChecked;
         internal static void Initialize(ConfigFile file)
         {
             _file=file;_file.SaveOnConfigSet=false;
+            _gamePresetVersion=_file.Bind("兼容","游戏默认键位版本",0,"一次性迁移用户指定的游戏界面键位；不重置其他页面。");_gamePresetChecked=false;
             // ConfigFile keeps definitions from unopened interfaces as orphaned
-            // entries. Bind those keys too, so Defaults resets ALL saved contexts,
-            // including interfaces not visited in this game session.
+            // entries. Bind those keys too, so migration preserves stored contexts
+            // even when their settings page has not been visited.
             if(!File.Exists(file.ConfigFilePath))return;
             bool section=false;
             foreach(string raw in File.ReadAllLines(file.ConfigFilePath))
@@ -64,6 +66,16 @@ namespace TE2_ModMenu
                 string id=line.Substring(0,equals).Trim();if(id.Length>0)Entry(id);
             }
         }
+        internal static void ApplyGameDefaults()
+        {
+            if(_gamePresetChecked||_file==null||!ReInput.isReady||ReInput.mapping.Actions.Count==0)return;
+            _gamePresetChecked=true;if(_gamePresetVersion.Value>=1)return;
+            foreach(var entry in Entries){var parts=entry.Key.Split('/');int actionId;
+                if(parts.Length!=7||parts[0]!="游戏"||!int.TryParse(parts[4],out actionId))continue;
+                var action=ReInput.mapping.GetAction(actionId);if(action!=null&&BindingGroups.HasGameDefault(action.name))entry.Value.Value="native";
+            }
+            _gamePresetVersion.Value=1;Cache.Clear();Revision++;_file.Save();
+        }
         internal static string Id(string context,ControllerMap map,int action,Pole pole,int slot)
         {return BindingPolicy.Normalize(context)+"/"+map.categoryId+"/"+map.layoutId+"/"+map.controllerType+"/"+action+"/"+pole+"/"+slot;}
         private static ConfigEntry<string> Entry(string id)
@@ -72,7 +84,7 @@ namespace TE2_ModMenu
         {
             string value=Raw(id);Effective effective;
             if(Cache.TryGetValue(id,out effective)&&effective.Raw==value&&effective.Original==original.Key&&effective.Modifiers==original.Modifiers)return effective.Value;
-            var result=BindingGroups.Effective(action,original,value,context);
+            var result=BindingGroups.Effective(action,original,value,context,id);
             Cache[id]=new Effective{Raw=value,Original=original.Key,Modifiers=original.Modifiers,Value=result};return result;
         }
         internal static bool Known(string id){return Entries.ContainsKey(id);}
