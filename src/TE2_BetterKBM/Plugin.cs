@@ -8,7 +8,7 @@ using HarmonyLib;
 using TE2_ModMenu;
 namespace TE2_BetterKBM
 {
-    [BepInPlugin(Id,"TE2_BetterKBM","1.3.0")]
+    [BepInPlugin(Id,"TE2_BetterKBM","1.3.1")]
     [BepInDependency(MenuApi.PluginId,"1.5.0")]
     public sealed class Plugin:BaseUnityPlugin
     {
@@ -44,7 +44,7 @@ namespace TE2_BetterKBM
                 if(hooks==null||hooks.Count==0)throw new InvalidOperationException("Missing BetterKBM hooks: "+type.Name);
                 Log.LogInfo("[patch] "+type.Name+": "+hooks.Count);
             }
-            Log.LogInfo("TE2_BetterKBM 1.3.0 loaded; QoL is optional.");
+            Log.LogInfo("TE2_BetterKBM 1.3.1 loaded; QoL is optional.");
         }
         private void Update(){ItemPrimaryInput.Tick();MultiTagInput.Tick();}
         private void LateUpdate(){MultiTagStore.Flush();}

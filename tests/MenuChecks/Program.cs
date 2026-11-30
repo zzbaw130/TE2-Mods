@@ -492,8 +492,8 @@ class Program
             Check(Math.Abs(tip.yMax-(ingredient.yMin+ingredient.height*.25f))<.001f,"craft material tooltip overlaps ingredient bottom by 25 percent and grows downward");
         }
         Check(BindingDescriptions.Name("ToggleKey",null)=="图例显隐","map key toggle describes its actual legend visibility function");
-        Check(BindingDescriptions.Caption("CycleFilter1","开关地图",true,false)=="向下切换图例","map filter name overrides misleading native localization");
-        Check(BindingDescriptions.Caption("CycleFilter2","切换筛选2",true,false)=="向上切换图例","reverse map filter uses concise direction name");
+        Check(BindingDescriptions.Caption("CycleFilter1","开关地图",true,false)=="向右切换图例","map filter name overrides misleading native localization");
+        Check(BindingDescriptions.Caption("CycleFilter2","切换筛选2",true,false)=="向左切换图例","reverse map filter uses concise direction name");
         Check(BindingDescriptions.Caption("MoveMap0","地图移动",true,false)=="拖动地图","map mouse drag keeps a clear label");
         Check(BindingDescriptions.Caption("Alternate_Key1","旧名称",true,false)=="小游戏左"&&BindingDescriptions.Caption("Alternate_Key2","旧名称",true,false)=="小游戏右","minigame actions have concise left and right labels");
         Check(!BindingDescriptions.Name("UI_Horizontal",null).Contains("已禁用"),"Navigation is configurable rather than forcibly disabled");

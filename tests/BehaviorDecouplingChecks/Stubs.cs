@@ -1,6 +1,6 @@
 using System;using System.Collections.Generic;using System.Linq;using System.Reflection;
 namespace UnityEngine {
- public enum KeyCode {None=0,Escape=27,Backspace=8,C=99,H=104,J=106,A=97,D=100,S=115,W=119,Q=113,E=101,R=114,G=103,Tab=9,PageUp=280,PageDown=281,LeftShift=304,RightShift=303,LeftControl=306,RightControl=305,LeftAlt=308,RightAlt=307,LeftCommand=310,RightCommand=309,Mouse0=323,Mouse1,Mouse2,Mouse3,Mouse4,Mouse5,Mouse6}
+ public enum KeyCode {None=0,Z=122,Escape=27,Backspace=8,C=99,H=104,J=106,A=97,D=100,S=115,W=119,Q=113,E=101,R=114,G=103,Tab=9,PageUp=280,PageDown=281,LeftShift=304,RightShift=303,LeftControl=306,RightControl=305,LeftAlt=308,RightAlt=307,LeftCommand=310,RightCommand=309,Mouse0=323,Mouse1,Mouse2,Mouse3,Mouse4,Mouse5,Mouse6}
  public static class Input {public static Vector2 mouseScrollDelta;public static HashSet<KeyCode> Keys=new HashSet<KeyCode>();public static bool GetKey(KeyCode k){return Keys.Contains(k);}public static bool GetKeyDown(KeyCode k){return GetKey(k);}public static bool GetKeyUp(KeyCode k){return false;}}
  public struct Vector2 {public float x,y;public Vector2(float x,float y){this.x=x;this.y=y;}}
  public class GameObject {public bool activeInHierarchy=true;}

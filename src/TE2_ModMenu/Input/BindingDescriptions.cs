@@ -52,7 +52,7 @@ namespace TE2_ModMenu
             }
         }
         private static string MapName(string action)
-        {switch(action){case "ToggleKey":return "图例显隐";case "CycleFilter1":return "向下切换图例";case "CycleFilter2":return "向上切换图例";case "MoveMap0":return "拖动地图";case "ZoomIn":return "地图放大";case "ZoomOut":return "地图缩小";case "Alternate_Key1":return "小游戏左";case "Alternate_Key2":return "小游戏右";default:return null;}}
+        {switch(action){case "ToggleKey":return "图例显隐";case "CycleFilter1":return "向右切换图例";case "CycleFilter2":return "向左切换图例";case "MoveMap0":return "拖动地图";case "ZoomIn":return "地图放大";case "ZoomOut":return "地图缩小";case "Alternate_Key1":return "小游戏左";case "Alternate_Key2":return "小游戏右";default:return null;}}
         internal static string Category(string value)
         {
             switch(value){case "InGame":return "游戏";case "InGameMouse":return "游戏鼠标";case "UI":return "界面";case "MainMap":return "地图";case "MiniGames":return "小游戏";case "PCPause":return "暂停";case "Default":return "通用";case "Frontend":return "主菜单";case "PlayerSelect":return "角色选择";case "DebugKeys":return "调试";case "InputField":return "文本输入";default:return value;}

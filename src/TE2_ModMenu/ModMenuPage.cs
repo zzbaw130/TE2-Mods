@@ -34,7 +34,7 @@ namespace TE2_ModMenu
         private ModSetting _hovered;
         private readonly List<EditorRow> _rows = new List<EditorRow>();
         private readonly List<EditorGroup> _groups = new List<EditorGroup>();
-        private static readonly HashSet<string> CollapsedGroups = new HashSet<string>();
+        private static readonly HashSet<string> ExpandedGroups = new HashSet<string>();
         private sealed class EditorGroup
         {
             internal string Id;internal RectTransform Rect;internal T17Button Button;internal T17Text Arrow;
@@ -315,7 +315,7 @@ namespace TE2_ModMenu
             text.horizontalOverflow=HorizontalWrapMode.Wrap;text.resizeTextForBestFit=true;text.resizeTextMinSize=text.fontSize/2;text.resizeTextMaxSize=text.fontSize;
             var arrow=UiFactory.Node("Expand",go.transform);group.Arrow=UiFactory.Text(arrow,_font,string.Empty,text.fontSize,_textColor);
             rect=arrow.transform as RectTransform;rect.anchorMin=new Vector2(1,0);rect.anchorMax=Vector2.one;rect.pivot=new Vector2(1,.5f);rect.sizeDelta=new Vector2(height,0);rect.anchoredPosition=Vector2.zero;
-            group.Button.onClick.AddListener(delegate{if(!CollapsedGroups.Add(group.Id))CollapsedGroups.Remove(group.Id);LayoutGroups(group);});
+            group.Button.onClick.AddListener(delegate{if(!ExpandedGroups.Add(group.Id))ExpandedGroups.Remove(group.Id);LayoutGroups(group);});
             group.Button.OnButtonSelect+=delegate(T17Button button){Reveal(group.Rect);};
             return group;
         }
@@ -326,7 +326,7 @@ namespace TE2_ModMenu
             float offset=0f,gap=_rowHeight/8f,headerHeight=_rowHeight*.75f;
             foreach(var group in _groups)
             {
-                bool expanded=!CollapsedGroups.Contains(group.Id);
+                bool expanded=ExpandedGroups.Contains(group.Id);
                 SetRowRect(group.Rect,offset,headerHeight);offset+=headerHeight+gap;
                 group.Arrow.text=expanded?"▼":"▶";
                 if(group.Empty!=null){group.Empty.gameObject.SetActive(expanded);if(expanded){SetRowRect(group.Empty,offset,headerHeight);offset+=headerHeight+gap;}}

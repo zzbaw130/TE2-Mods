@@ -91,7 +91,7 @@ namespace TE2_ModMenu
                         string group=action.id+"/"+element.axisContribution;int index;slots.TryGetValue(group,out index);slots[group]=index+1;
                         string bindingContext=BindingPolicy.Scope(inheritedAction?inheritedSource:context,category.name,action.name);
                         string id=BindingStore.Id(bindingContext,original,action.id,element.axisContribution,index);
-                        if(element.elementType==ControllerElementType.Axis&&!BindingGroups.Locked(action.name,From(element,original.controllerType))&&(BindingStore.Raw(id)=="inherit"||BindingStore.Raw(id)=="native"))continue;
+                        if(element.elementType==ControllerElementType.Axis&&original.controllerType==ControllerType.Mouse&&!BindingGroups.Locked(action.name,From(element,original.controllerType))&&(BindingStore.Raw(id)=="inherit"||BindingStore.Raw(id)=="native"))continue;
                         var key=action.name=="UI_Close"&&context=="地图"?new KeyBinding(KeyCode.Escape):BindingStore.Get(id,From(element,original.controllerType),bindingContext,action.name);
                         copy.DeleteElementMap(copyElement.id);assignments.Add(new Assignment{Source=original,Action=action,Pole=element.axisContribution,Key=key});
                     }

@@ -387,3 +387,11 @@ PowerShell 校验脚本以异常表示失败；**不能把未定义或残留的 
 * 丢弃输入只读原生Rewired UI_Drop的Down/Held/Up，BetterKBM用通用RegisterInputInheritance注册Self/Interaction<-Game的UI_Drop，改键/解绑与原生提示一致；MenuDrop cfg不再参与。CancelHudHold移除硬编码鼠标右键，跟随实际丢弃/使用输入。菜单短按若消费成功则不再触发隐藏/取出；非消耗品保留可用的原生短按隐藏操作。智能存放桥仍能禁止背包的次操作丢弃/隐藏，但不阻止独立的消耗品使用。
 * ModMenu ExternalBinding保存OwnerName，ActionLabels统一生成前缀（根name/插件Metadata.Name，省略TE2_）；QoL-游戏暂停、BetterKBM-背包消耗品使用等，不修改稳定ID/配置记录。actions新增visible（默认true），用于ItemPrimary隐藏设置行；输入/冲突/默认预设仍有效。原生丢弃是复用动作，因此不加模组前缀。
 * 针对同键短按/长按、分键使用/丢弃、200ms边界、跨目标取消、前缀及manifest隐藏/合并的检查通过；两个net35插件编译0警告0错误。只替换两个DLL和BetterKBM声明文件，保留业务cfg与绑定，未自动启动游戏实测。
+
+## 28. 页面默认值与初始折叠（2026-11-30）
+
+* ModMenu1.5.1、BetterKBM1.3.1。停止互动默认Z；地图可见键盘平移/ZoomIn/ZoomOut与ToggleKey默认None，UpAFloor W、DownAFloor S、CycleFilter2 A（向左切换图例）、CycleFilter1 D（向右切换图例）、MoveMap0 Mouse0。BetterKBM地图提示同步改向左/右，不硬编码提示键名。
+* 原BindingRecommendations改为BindingPageDefaults，由BindingGroups.Effective在native/inherit时统一处理，编辑器默认和运行时一致；每源slot0及来源设备选择避免重复替代绑定，缺失原生按钮的虚拟键盘源允许默认Mouse0拖动。Self/Interaction独有Navigation动作均默认None，游戏页共享H/C/J、UI_Close Q及第三方动作仍按所属页规则处理；用户显式改键不作本次迁移重置。当前页默认不改变其他页/全局待应用值。
+* BindingRuntime仅让Mouse原生Axis在inherit/native时旁路按钮改绑，保留鼠标滚轮缩放/拖动轴；Keyboard轴元素也经过默认规则，防止导航默认None而原生键盘轴仍生效。手柄保持原生。ModMenuPage改用空的ExpandedGroups集合，初始各组均收起，会话内手动展开状态保持。
+* 关闭路径核对：原生CraftingMenu.Update监听Hotkey_CraftingMenu松键并RequestCloseContainer；JournalFavoursMenu同理Hotkey_Journal。原生Player.ProcessShowSelfMenu只打开/切换C/J，档案重复H关闭来自BetterKBM.ProfileHotkeyPatches。原生ProcessCloseContainer监听UI_Close且要求m_OpenContainer有效（原版Backspace，当前默认Q），并在必要时结束交互；Payphone/JobBoard等小页面还有各自UI_Cancel检查，不能泛称所有交互页都一定响应Q。停止互动不是关闭页面动作。
+* 编译受影响两插件0警告0错误；109项聚焦检查涵盖新默认、保留明确自定义、虚拟拖动默认及共享关闭Q。只替换两个DLL，不修改个人配置，不自动启动游戏。

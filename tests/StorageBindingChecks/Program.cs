@@ -37,11 +37,11 @@ Check(!settings.Any(s=>new[]{"背包HUD展示方式","背包HUD始终显示","�
 var smart=settings.Single(s=>s.GetProperty("key").GetString()=="智能存放");
 Check(!smart.GetProperty("default").GetBoolean()&&smart.GetProperty("recommended").GetBoolean(),"smart storage presets");
 foreach(var action in new[]{"MoveMap_Horizontal","MoveMap_Vertical","ZoomIn","ZoomOut","ToggleKey"})
- Check(BindingRecommendations.TryGet("地图",action,out var key)&&key==KeyCode.None,"clear recommended map input "+action);
+ Check(BindingPageDefaults.TryGet("地图",action,out var key)&&key==KeyCode.None,"clear recommended map input "+action);
 foreach(var pair in new[]{("UpAFloor",KeyCode.W),("DownAFloor",KeyCode.S),("CycleFilter2",KeyCode.Q),("CycleFilter1",KeyCode.E),("MoveMap0",KeyCode.Mouse0)})
- Check(BindingRecommendations.TryGet("地图",pair.Item1,out var key)&&key==pair.Item2,"recommended map key "+pair.Item1);
+ Check(BindingPageDefaults.TryGet("地图",pair.Item1,out var key)&&key==pair.Item2,"recommended map key "+pair.Item1);
 foreach(var context in new[]{"随身","交互"})foreach(var action in new[]{"UI_Horizontal","UI_Vertical","CycleLeft","CycleRight","UI_CycleLeft","UI_CycleRight"})
- Check(BindingRecommendations.TryGet(context,action,out var key)&&key==KeyCode.None,"clear page selection "+context+" "+action);
-Check(!BindingRecommendations.TryGet("游戏","Move_Horizontal",out _)&&!BindingRecommendations.TryGet("小游戏","Alternate_Key1",out _)&&!BindingRecommendations.TryGet("地图","MapNpcNames",out _),"unmentioned bindings unchanged");
+ Check(BindingPageDefaults.TryGet(context,action,out var key)&&key==KeyCode.None,"clear page selection "+context+" "+action);
+Check(!BindingPageDefaults.TryGet("游戏","Move_Horizontal",out _)&&!BindingPageDefaults.TryGet("小游戏","Alternate_Key1",out _)&&!BindingPageDefaults.TryGet("地图","MapNpcNames",out _),"unmentioned bindings unchanged");
 Check(!BindingPolicy.DefaultUnbound("随身","UI_Horizontal"),"defaults preserve original navigation");
 Console.WriteLine($"{passed} focused storage and binding checks passed.");

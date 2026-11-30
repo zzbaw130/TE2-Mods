@@ -56,7 +56,7 @@ Check(Has(missing,1,KeyCode.H)&&Has(missing,2,KeyCode.C)&&Has(missing,3,KeyCode.
 
 Check(!BindingPolicy.Include("游戏","UI","UI_Submit")&&!BindingPolicy.Include("游戏","UI","UI_PutIntoHidden")&&!BindingPolicy.Include("游戏","InGame","TertiaryInteraction"),"hidden actions are excluded from game rows");
 string Id(string device,int slot=0)=>"游戏/3/0/"+device+"/1/Positive/"+slot;
-foreach(var pair in new[]{("Open Ingame Menu",KeyCode.H),("Hotkey_CraftingMenu",KeyCode.C),("Hotkey_Journal",KeyCode.J),("StopInteraction",KeyCode.Q),("PrimaryInteraction",KeyCode.E),("Pickup",KeyCode.E),("Open",KeyCode.E),("Use",KeyCode.Space),("SecondaryInteraction",KeyCode.Space)}){
+foreach(var pair in new[]{("Open Ingame Menu",KeyCode.H),("Hotkey_CraftingMenu",KeyCode.C),("Hotkey_Journal",KeyCode.J),("StopInteraction",KeyCode.Z),("PrimaryInteraction",KeyCode.E),("Pickup",KeyCode.E),("Open",KeyCode.E),("Use",KeyCode.Space),("SecondaryInteraction",KeyCode.Space)}){
  Check(BindingGroups.Effective(pair.Item1,new KeyBinding(KeyCode.R),"native","游戏",Id("Keyboard")).Key==pair.Item2,"default keyboard primary: "+pair.Item1);
  Check(BindingGroups.Effective(pair.Item1,new KeyBinding(KeyCode.R),"native","游戏",Id("Keyboard",1)).Key==KeyCode.None,"unused duplicate key cleared: "+pair.Item1);
  Check(BindingGroups.Effective(pair.Item1,new KeyBinding(KeyCode.Mouse0),"native","游戏",Id("Mouse")).Key==KeyCode.None,"no duplicate mouse alternative: "+pair.Item1);
@@ -71,4 +71,12 @@ Check(BindingGroups.Effective("UI_PutIntoHidden",new KeyBinding(KeyCode.H),"104:
 Check(BindingGroups.Effective("Attack",new KeyBinding(KeyCode.R),"114:0","游戏",Id("Keyboard")).Key==KeyCode.R,"future visible user remaps remain editable");
 Check(BindingGroups.Effective("Tag",new KeyBinding(KeyCode.R),"native","游戏",Id("Keyboard")).Key==KeyCode.R,"unlisted defaults unchanged");
 
+foreach(var action in new[]{"MoveMap_Horizontal","MoveMap_Vertical","ZoomIn","ZoomOut","ToggleKey"})Check(BindingGroups.Effective(action,new KeyBinding(KeyCode.Q),"native","地图","地图/6/0/Keyboard/1/Positive/0").Key==KeyCode.None,"unbound map preset: "+action);
+foreach(var pair in new[]{("UpAFloor",KeyCode.W),("DownAFloor",KeyCode.S),("CycleFilter2",KeyCode.A),("CycleFilter1",KeyCode.D),("MoveMap0",KeyCode.Mouse0)}){
+ string device=pair.Item2==KeyCode.Mouse0?"Mouse":"Keyboard";Check(BindingGroups.Effective(pair.Item1,new KeyBinding(pair.Item2),"native","地图","地图/6/0/"+device+"/1/Positive/0").Key==pair.Item2,"map preset: "+pair.Item1);
+}
+Check(BindingGroups.Effective("MoveMap0",new KeyBinding(KeyCode.None),"native","地图","地图/6/0/Keyboard/1/Positive/0").Key==KeyCode.Mouse0,"virtual drag source may bind mouse");
+foreach(var page in new[]{"随身","交互"})foreach(var action in new[]{"UI_Horizontal","UI_Vertical","CycleLeft","CycleRight","UI_CycleLeft","UI_CycleRight"})Check(BindingGroups.Effective(action,new KeyBinding(KeyCode.A),"native",page,page+"/1/0/Keyboard/1/Positive/0").Key==KeyCode.None,"page navigation defaults unbound: "+page+action);
+Check(BindingGroups.Effective("UI_Close",new KeyBinding(KeyCode.Backspace),"native","随身").Key==KeyCode.Q,"shared non-Escape close remains available");
+Check(BindingGroups.Effective("CycleFilter2",new KeyBinding(KeyCode.Q),"113:0","地图").Key==KeyCode.Q,"existing explicit map preference preserved");
 Console.WriteLine(passed+" grouped binding and runtime checks passed.");
