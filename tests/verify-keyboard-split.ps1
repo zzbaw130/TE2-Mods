@@ -12,7 +12,8 @@ try {
   if($kbm.MainModule.Types.Name -notcontains $name){throw "Business behavior missing from BetterKBM: $name"}
  }
  if($kbm.MainModule.AssemblyReferences.Name -contains 'TE2_Qol'){throw 'BetterKBM must not depend on QoL'}
- if($qol.MainModule.Types.Name -notcontains 'SelfMenuMovement'){throw 'QoL walking provider missing'}
+ if($qol.MainModule.Types.Name -contains 'SelfMenuMovement'){throw 'Walking behavior still in QoL'}
+ if($kbm.MainModule.Types.Name -notcontains 'SelfMenuMovement'){throw 'BetterKBM walking provider missing'}
  if(($qol.MainModule.Types | Where-Object Name -eq 'Plugin').Fields.Name -contains 'MapZoomStep'){throw 'Zoom step still in QoL'}
  if(($kbm.MainModule.Types | Where-Object Name -eq 'Plugin').Fields.Name -notcontains 'MapZoomStep'){throw 'Zoom step missing from BetterKBM'}
  $count=0

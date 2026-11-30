@@ -6,7 +6,7 @@ TE2_ModMenu 1.3.0 —— 模组配置、联机权限和键盘映射
 
 安装与迁移
 需要BepInEx5.4.21 x86。先把旧BepInEx/plugins/te2_KeyboardTweak/te2_KeyboardTweak.dll移出plugins，再安装新版，防止两份输入补丁同时执行。
-上下文改绑、取消绑定、输入焦点修复由ModMenu管理。地图名称/提示/鼠标缩放、右键使用丢弃和档案快捷键补齐由独立TE2_BetterKBM提供；随身移动由QoL提供。不再安装旧KeyboardTweak。
+上下文改绑、取消绑定、输入焦点修复由ModMenu管理。地图名称/提示/鼠标缩放、右键使用丢弃和档案快捷键补齐由独立TE2_BetterKBM提供；随身移动也由BetterKBM提供。不再安装旧KeyboardTweak。
 自身配置：BepInEx/config/TE2_ModMenu.cfg；实际改键：TE2_ModMenu.bindings.cfg。
 基础插件只迁移te2_keyboardbindings.cfg中的改键及“未绑定”记录；QoL首次导入旧行走值；BetterKBM首次导入原QoL/ModMenu的缩放值与旧地图名称/物品改键，后续已有值优先。旧文件保留，不再参与后续覆盖。
 QoL>=1.24.0和BetterKBM>=1.0.0依赖TE2_ModMenu>=1.3.0；ChatCheat只需TE2_ModMenu>=1.1.0，保留原te2qol.cfg、TE2_ChatCheat.cfg和业务联机/存档路径。
@@ -112,3 +112,5 @@ sharedInputWith为允许共用同一手势的动作名列表，可用原生动�
 KeyboardApi.RegisterPointerFilter(owner,id,priority,filter)提供原生T17Button.OnPointerClick的统一过滤链，返回IDisposable；优先级从高到低，返回false表示已消费/屏蔽。业务卸载需Dispose，失活owner自动跳过。
 合成点击先调用KeyboardApi.FilterPointerClick(button,eventData)，返回true后只Invoke原生onClick一次，不再调用OnPointerClick重复过滤。QoL智能存放通过此接口注册，BetterKBM只管理改绑手势，无需了解扩容格子布局。
 BetterKBM轮询动作示例见src/TE2_BetterKBM/TE2_BetterKBM.modmenu.json。现有Rewired动作继续通过GetActionInput/GetButtonExcept读取，鼠标缩放绑定保持隐藏，不新增重复改键行。
+
+BetterKBM1.1.0：随身移动与地图原生Tag业务都通过RegisterInputInheritance注册（Self<-Game的移动动作，Map<-Game的Tag），ModMenu不持有这些功能的配置或游戏业务。

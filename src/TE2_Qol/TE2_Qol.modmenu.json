@@ -219,31 +219,6 @@
       "min": 1,
       "max": 3,
       "step": 0.25
-    },
-    {
-      "section": "操作",
-      "key": "随身界面允许移动",
-      "type": "bool",
-      "default": true,
-      "recommended": true,
-      "original": false,
-      "scope": "local",
-      "description": "仅档案、制作、日志；仍遵守暂停、对话、输入文字、失焦和角色状态限制。方向选格和切换页签由各界面的绑定决定。",
-      "order": 89
-    },
-    {
-      "section": "兼容",
-      "key": "操作体验配置迁移版本",
-      "type": "int",
-      "default": 0,
-      "original": 1,
-      "recommended": 1,
-      "min": 0,
-      "max": 1,
-      "step": 1,
-      "scope": "local",
-      "visible": false,
-      "description": "内部迁移标记，防止重复导入旧版基础插件的业务配置。"
     }
   ],
   "actions": [

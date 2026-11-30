@@ -2,7 +2,6 @@ using TE2_BetterKBM;
 using BepInEx.Configuration;
 using Rewired;
 using TE2_ModMenu;
-using TE2_Qol;
 using UnityEngine;
 int passed=0;
 void Check(bool ok,string name){if(!ok)throw new Exception(name);passed++;}
@@ -33,16 +32,14 @@ configured=false;BindingRuntime.Tick();Check(!Has(input,2,KeyCode.W)&&!InputInhe
 configured=true;BindingRuntime.Tick();root.m_CurrentInGameMenuType=InGameRootMenu.InGameMenuTypeToOpen.Desk;BindingRuntime.Tick();Check(!Has(input,2,KeyCode.W),"interaction screen does not inherit self input");
 root.m_CurrentInGameMenuType=InGameRootMenu.InGameMenuTypeToOpen.MainSelf;BindingRuntime.Tick();registration.Dispose();BindingRuntime.Tick();Check(!Has(input,2,KeyCode.W),"unloading business provider restores default maps");
 BindingRuntime.RestoreAll();Check(ui.Elements.Count==1&&game.Elements.Count==3,"original maps remain untouched");
-var folder=Path.Combine(args[0],"migration-fixture");Directory.CreateDirectory(folder);
-var own=Path.Combine(folder,"te2qol.cfg");var core=Path.Combine(folder,"TE2_ModMenu.cfg");var legacy=Path.Combine(folder,"te2_KeyboardTweak.cfg");
-File.WriteAllText(own,"[地图]\n滚轮缩放步长 = 0.4\n");File.WriteAllText(core,"[操作]\n随身界面允许移动 = false\n[地图]\n滚轮缩放步长 = 0.8\n");File.WriteAllText(legacy,"[操作]\n随身界面允许移动 = true\n[地图]\n滚轮缩放步长 = 0.7\n");
-var walking=new ConfigEntry<bool>(true);var wheel=new ConfigEntry<float>(.4f);var version=new ConfigEntry<int>(0);
-BehaviorSettingsMigration.Capture(own,folder).Apply(walking,version);
-Check(!walking.Value&&version.Value==1,"active core values win over stale old QoL values");
-File.WriteAllText(own,"[兼容]\n操作体验配置迁移版本 = 1\n");walking.Value=true;wheel.Value=.6f;
-BehaviorSettingsMigration.Capture(own,folder).Apply(walking,version);Check(walking.Value,"migration never overwrites later QoL edits");
-File.Delete(core);File.WriteAllText(own,"");version.Value=0;BehaviorSettingsMigration.Capture(own,folder).Apply(walking,version);Check(walking.Value,"legacy keyboard values remain supported");
-Check(File.ReadAllText(legacy).Contains("0.7"),"legacy file retained");
+ReInput.mapping.Actions.Add(new InputAction{id=5,name="Tag"});game.Elements.Add(Key(5,KeyCode.E));
+var tagRegistration=InputInheritance.Register("better/map-tag","地图","游戏",new[]{"Tag"},()=>true,_=>true);
+T17EventSystem.State=T17EventSystem.InputCateogryStates.InGameMainMap;BindingRuntime.Tick();
+Check(Has(input,5,KeyCode.E)&&!Has(input,2,KeyCode.D)&&!Has(input,3,KeyCode.E),"map inherits Tag only, not movement or item use");
+BindingStore.Set(BindingStore.Id("游戏",game,5,Pole.Positive,0),new KeyBinding(KeyCode.R).Serialize());BindingRuntime.Tick();
+Check(Has(input,5,KeyCode.R)&&!Has(input,5,KeyCode.E),"map tag follows rebound game Tag action");
+BindingStore.Set(BindingStore.Id("游戏",game,5,Pole.Positive,0),"0:0");BindingRuntime.Tick();Check(!Has(input,5,KeyCode.R),"unbinding native Tag disables map placement");
+tagRegistration.Dispose();BindingRuntime.Tick();Check(!InputInheritance.Configured("地图","InGame","Tag"),"unloading BetterKBM removes tag inheritance");
 Check(MapZoomMath.Apply(3,1,8,1,.4f)==3.4f&&MapZoomMath.Apply(7.9f,1,8,1,.4f)==8,"QoL wheel step and native bounds retained");
 var mouse=input.controllers.Mouse;var mouseMap=NativeMapFactory.Create(ControllerType.Mouse,2,0);mouseMap.enabled=true;
 var wheelBinding=new ActionElementMap{elementType=ControllerElementType.Axis,axisRange=AxisRange.Positive};
@@ -61,4 +58,3 @@ input.Sources["ZoomIn"].Add(new InputActionSourceData{controller=input.controlle
 Check(ActionInputReader.HeldExcept(input,"ZoomIn",ControllerType.Mouse),"simultaneous keyboard zoom remains native");
 mouseMap.enabled=false;Check(!ActionInputReader.Read(input,"ZoomIn",ControllerType.Mouse).Held,"disabled mouse map never drives zoom");
 Console.WriteLine($"{passed} input inheritance and migration checks passed.");
-namespace TE2_Qol {internal static class Plugin {internal static ConfigFile Cfg=new ConfigFile();}}

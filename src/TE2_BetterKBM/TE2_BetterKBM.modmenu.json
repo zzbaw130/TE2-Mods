@@ -18,6 +18,17 @@
       "description": "地图放大/缩小的鼠标输入每次触发时改变的缩放量，跟随按键设置中的实际绑定，滚轮和改绑后的鼠标按键均生效；数值越大缩放越快，键盘和手柄保持原版速度。",
       "order": 90,
       "label": "地图鼠标缩放步长"
+    },
+    {
+      "section": "操作",
+      "key": "随身界面允许移动",
+      "type": "bool",
+      "default": true,
+      "recommended": true,
+      "original": false,
+      "scope": "local",
+      "description": "仅档案、制作、日志；仍遵守暂停、对话、输入文字、失焦和角色状态限制。方向选格和切换页签由各界面的绑定决定。",
+      "order": 89
     }
   ],
   "actions": [

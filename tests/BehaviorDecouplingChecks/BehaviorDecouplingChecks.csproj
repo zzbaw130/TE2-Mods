@@ -8,7 +8,6 @@
   <Compile Include="../../src/TE2_ModMenu/Input/NativeMapFactory.cs" />
   <Compile Include="../../src/TE2_ModMenu/Input/InputInheritance.cs" />
   <Compile Include="../../src/TE2_ModMenu/Input/MappedActionInput.cs" />
-  <Compile Include="../../src/TE2_Qol/BehaviorSettingsMigration.cs" />
   <Compile Include="../../src/TE2_BetterKBM/MapZoomMath.cs" />
  </ItemGroup>
 </Project>

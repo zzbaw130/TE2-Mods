@@ -2,7 +2,7 @@ using System;
 using TE2_ModMenu;
 using UnityEngine;
 using UnityEngine.UI;
-namespace TE2_Qol
+namespace TE2_BetterKBM
 {
     internal static class SelfMenuMovement
     {

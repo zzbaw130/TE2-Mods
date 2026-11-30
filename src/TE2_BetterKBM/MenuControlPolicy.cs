@@ -1,4 +1,4 @@
-namespace TE2_Qol
+namespace TE2_BetterKBM
 {
     internal static class MenuControlPolicy
     {

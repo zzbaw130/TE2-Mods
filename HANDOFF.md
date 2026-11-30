@@ -325,3 +325,14 @@ PowerShell 校验脚本以异常表示失败；**不能把未定义或残留的 
 * SaveModeDiagnostics作为游戏诊断迁至QoL，仍只观测4个原生保存模式入口。跨重启日志仍追加BepInEx/TE2_ModMenu/save-mode.log，保留历史路径，无保存模式变更。
 * 必要验证：三个net35插件0警告0错误编译，15项旧键位/未绑定/修饰键保留、单次迁移、缩放优先级和程序集边界检查，以及39个原生游戏补丁目标核对通过。命令dotnet run --project tests/BetterKBMChecks/BetterKBMChecks.csproj -c Release -- 游戏目录 src/TE2_BetterKBM/TE2_BetterKBM.modmenu.json src/TE2_BetterKBM/bin/Release/TE2_BetterKBM.dll。未启动游戏或进行完整回归。
 * 安装前检查游戏关闭；备份到游戏_mod_backups/better-kbm-*。三个插件单独发包和整合包均包含BepInEx顶层，不包含个人cfg/日志/存档。安装不写个人配置，迁移在下次启动执行。旧te2_KeyboardTweak必须继续停用，不得与BetterKBM并用。
+
+## 21. 随身移动归并与地图原生红叉（2026-11-30，覆盖第20节随身移动归属）
+
+* BetterKBM **1.1.0**、QoL **1.24.1**，ModMenu仍1.3.0。随身界面允许移动及MenuControlPolicy/SelfMenuMovement完全迁往BetterKBM，QoL不再注册移动输入/持有Walking字段。地图与随身的键鼠业务统一由BetterKBM提供；仍独立于QoL。
+* “操作/随身界面允许移动”保持bool、default/recommended=true、original=false、local，移动到TE2_BetterKBM.modmenu.json。MovementMigration在绑定配置前捕获旧值：新BetterKBM已有该键则不覆盖；QoL旧兼容迁移标记>=1优先其值，否则沿用旧ModMenu→KeyboardTweak→QoL优先级。保留旧cfg及孤立旧键，避免启动顺序影响旧值来源。删除QoL旧迁移控制器及隐藏标记元数据，不删除用户文件里的标记。
+* 地图标记不是自绘图钉或追踪任务。MapTagControls将鼠标坐标按RawImage实际rect/uvRect，经PinManager.CalculateMapPos原生投影逆算至世界XY，再调用FloorManager.GetTileGridPoint取得当前显示楼层的行列，沿用原生边界检查。地图平移、缩放和楼层切换均使用当前显示数据。
+* 通过RegisterInputInheritance注册Map<-Game仅Tag动作，直接GetButtonUp("Tag")，跟随游戏界面原生标记改键/取消绑定，不新增重复快捷键。默认显示提示[IN=Tag]标记/取消，核心映射源码无业务补丁。按下再松开执行，与原版Tag使用GetButtonUp一致。Player.ProcessTagTile在地图中跳过，避免同时在人物面前落叉。
+* 创建调用原生TagManager.PlaceTagForPlayer，复用RPC_Master_SetTag→RPC_Others_SetTag和原生每玩家1个Tag、替换、颜色、大小、显示层/地图图标、多人广播及TagManager现有序列化。合作模式其他人可见，原版对战的可见性规则不改变。不新增Photon属性、自定义网络协议或场景扫描。
+* 指向自己的红叉图标或其MapToolTip名称，标记键调用原生RemoveTag取消；只允许操作自己的标记，不删除队友标记。MapNameControls复用原生名称模板显示悬停Tag，文本上沿/下沿紧接图标边界，鼠标进入文本保持可选，支持G常显名称；离开图标和名称立即取消悬停文本。未改变原NPC名称功能。
+* 输入检查本地玩家、地图活动上下文、焦点、弹窗/文字输入、TagManager初始化及本玩家原生Tag槽已准备；放置还避开UI Selectable控件且只接受当前地图区域。原版一人一个红叉，在空白处再标记会移动现有红叉，不扩容Tag槽，不动存档与联机协议。
+* 必要验证：受影响QoL/BetterKBM编译0警告0错误，26项迁移/地图坐标/原生RPC入口检查、29项输入继承/解绑检查及42个原生补丁目标核对通过；不自动启动/关闭游戏，不运行全套回归。后续联机双方请保持QoL版本一致；保存模式诊断/暂停机制不变。

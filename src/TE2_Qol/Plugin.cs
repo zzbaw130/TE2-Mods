@@ -15,7 +15,7 @@ namespace TE2_Qol
         internal static ConfigFile Cfg;
         internal static ConfigEntry<int> BackpackSlots,DeskHiddenSlots,DeskDrawerSlots,CraftRows,CellMax;
         internal static ConfigEntry<float> PanelSpace,CraftOpacity;
-        internal static ConfigEntry<bool> Verbose,SkipIntro,CraftHighlight,SmartStorage,Walking;
+        internal static ConfigEntry<bool> Verbose,SkipIntro,CraftHighlight,SmartStorage;
         internal static ConfigEntry<bool> SharePlayerDesks;
         internal static ConfigEntry<int> PotatoReductionSeconds;
         internal static ConfigEntry<float> DeskSearchRate,MovementRate;
@@ -26,13 +26,9 @@ namespace TE2_Qol
         {
             Log=Logger;
             string configPath=ConfigMigration.Prepare(Paths.ConfigPath,base.Config.ConfigFilePath);
-            var behaviorMigration=BehaviorSettingsMigration.Capture(configPath,Paths.ConfigPath);
             RetiredStorageSettings.Remove(configPath);
             Cfg=new ConfigFile(configPath,true,Info.Metadata);
             var menu=TE2_ModMenu.MenuApi.Load(this,"TE2_Qol.modmenu.json",Cfg);
-            Walking=menu.Get<bool>("操作","随身界面允许移动");
-            behaviorMigration.Apply(Walking,menu.Get<int>("兼容","操作体验配置迁移版本"));
-            SelfMenuMovement.Initialize(this);
             PointerRegistration=TE2_ModMenu.KeyboardApi.RegisterPointerFilter(this,"SmartStorage",0,StorageUiAccess.Primary);
             SaveModeDiagnostics.Install(new Harmony("com.trisoil.esc2tweaks.save-diagnostics"));
             SmartStorage=menu.Get<bool>("工作台","智能存放");
@@ -81,8 +77,8 @@ bool save=Cfg.SaveOnConfigSet;Cfg.SaveOnConfigSet=false;
         }
         private void Update(){GamePause.Tick();}
         private void LateUpdate(){MultiplayerSession.Tick();ItemTrackingInput.Tick();GamePause.Enforce();}
-        private void OnApplicationFocus(bool focused){GamePause.Focus(focused);SelfMenuMovement.Focus(focused);}
-        private void OnDestroy(){if(PointerRegistration!=null)PointerRegistration.Dispose();SelfMenuMovement.Shutdown();GamePause.Shutdown();}
+        private void OnApplicationFocus(bool focused){GamePause.Focus(focused);}
+        private void OnDestroy(){if(PointerRegistration!=null)PointerRegistration.Dispose();GamePause.Shutdown();}
         private void OnGUI(){GamePause.Draw();}
         internal static void ApplyPatches(Type type)
         {try{Harmony.CreateAndPatchAll(type);Log.LogInfo("[patch] ok: "+type.Name);}catch(Exception e){Log.LogError("[patch] failed "+type.Name+": "+e);}}

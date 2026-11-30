@@ -45,6 +45,13 @@ namespace TE2_BetterKBM
         private Vector2 _pressPosition;
         private int _pressTarget;
         private bool _placesVisible;
+        internal int HoveredTagPin=-1;
+        internal bool HitPinLabel(int pinId,Vector2 pointer)
+        {
+            NameView view;if(!_views.TryGetValue(pinId,out view)||!view.Used||view.Tooltip==null||!view.Tooltip.gameObject.activeInHierarchy)return false;
+            var rect=view.Tooltip.transform as RectTransform;
+            return rect!=null&&RectTransformUtility.RectangleContainsScreenPoint(rect,pointer,EventCamera);
+        }
         internal static MapNameControls For(MainMap map)
         {
             var controls=map.GetComponent<MapNameControls>();
@@ -158,7 +165,7 @@ namespace TE2_BetterKBM
                 bool npc=pin.m_TargetCharacter!=null&&!(pin.m_TargetCharacter is Player);
                 if(pin.m_TargetCharacter is Player)continue;
                 int npcTarget=npc?pin.m_TargetCharacter.GetInstanceID():0;
-                if(npc?!_names.Visible(npcTarget):!_placesVisible)continue;
+                if(npc?!_names.Visible(npcTarget):!_placesVisible&&pin.m_PinID!=HoveredTagPin)continue;
                 int target=pin.m_PinID;
                 NameView view;
                 if(!_views.TryGetValue(target,out view))
@@ -208,7 +215,7 @@ namespace TE2_BetterKBM
         }
         private void OnDisable()
         {
-            _pressed=false;
+            _pressed=false;HoveredTagPin=-1;
             _mouseMask.Restore();_centreMask.Restore();
             foreach(var view in _views.Values)if(view.Tooltip!=null)view.Tooltip.gameObject.SetActive(false);
         }

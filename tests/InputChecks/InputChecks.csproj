@@ -3,6 +3,6 @@
 <ItemGroup>
 <Compile Include="Program.cs"/><Compile Include="..\..\src\TE2_Qol\NpcPagePolicy.cs" Link="NpcPagePolicy.cs"/><Compile Include="..\..\src\TE2_BetterKBM\HudClickPolicy.cs" Link="HudClickPolicy.cs"/><Compile Include="Stubs.cs"/>
 <Compile Include="..\..\src\TE2_BetterKBM\HudItemUse.cs" Link="HudItemUse.cs"/>
-<Compile Include="..\..\src\TE2_Qol\MenuControlPolicy.cs" Link="MenuControlPolicy.cs"/>
+<Compile Include="..\..\src\TE2_BetterKBM\MenuControlPolicy.cs" Link="MenuControlPolicy.cs"/>
 <Compile Include="..\..\src\TE2_BetterKBM\InventoryDiscardPolicy.cs" Link="InventoryDiscardPolicy.cs"/>
 </ItemGroup></Project>
