@@ -1,4 +1,4 @@
-TE2_BetterKBM 1.2.0 —— 键鼠体验优化
+TE2_BetterKBM 1.3.0 —— 键鼠体验优化
 
 依赖BepInEx5.4.21 x86及TE2_ModMenu>=1.3.2，不依赖TE2_Qol。不要同时安装旧te2_KeyboardTweak。ZIP含BepInEx顶层，可直接解压到游戏目录。
 
@@ -15,3 +15,7 @@ HUD右键按下立即累计原生丢弃进度，<200ms松开只使用可直接�
 配置和构建
 DLL旁自带TE2_BetterKBM.modmenu.json；实际值BepInEx/config/TE2_BetterKBM.cfg，键位统一在TE2_ModMenu.bindings.cfg。保留已有值及旧版本迁移结果；包不带个人配置、存档和日志。
 构建dotnet build src/TE2_BetterKBM/TE2_BetterKBM.csproj -c Release，目标net35。
+
+1.3.0（需要ModMenu>=1.5.0）：丢弃跟随原生UI_Drop映射，HUD和背包菜单共享这一入口；通过通用输入继承将该动作带入随身/交互页面。删除独立MenuDrop动作，旧cfg保留。
+HudUseDrop稳定ID保留，改名为背包消耗品使用，默认右键。短按小于200ms只使用自己背包中的原生即时消耗品；与丢弃同键时同时开始长按动画/计时，长按按原版阈值丢弃且松开不再使用；分键时使用键不启动丢弃进度。支持HUD和独立背包页面，不切换手持。
+智能存放限制仍可阻止工作台页面背包右键丢弃/隐藏，消耗品使用独立判断。ItemPrimary的左键行为保留，仅隐藏改键行。

@@ -12,7 +12,7 @@ namespace TE2_BetterKBM
         private static readonly Dictionary<PlayerInventoryMenu,InventoryDiscardInput> States=new Dictionary<PlayerInventoryMenu,InventoryDiscardInput>();
         private static readonly System.Reflection.FieldInfo NativeHeldTime=AccessTools.Field(typeof(Player),"m_TimeDropButtonHeld");
         private static readonly System.Reflection.FieldInfo NativeProcessed=AccessTools.Field(typeof(Player),"m_bDropitemProcessed");
-        private readonly DiscardGesture _gesture=new DiscardGesture();
+        private readonly BackpackGesture _gesture=new BackpackGesture();
         private readonly List<RaycastResult> _hits=new List<RaycastResult>();
         private PlayerInventoryMenu _menu;
         private Player _player;
@@ -25,10 +25,9 @@ namespace TE2_BetterKBM
         internal static void BeforeUpdate(PlayerInventoryMenu menu)
         {
             InventoryDiscardInput state;
-            if(StorageLayoutBridge.BlockBackpackSecondary(menu)){if(States.TryGetValue(menu,out state)&&state!=null)state.OnDisable();CancelHudHold(menu.CurrentGamePlayer);return;}
             if(!States.TryGetValue(menu,out state)||state==null)
             {
-                if(!DropKey(menu.CurrentGamer).Down)return;
+                if(!UseKey().Down&&!DropDown(menu))return;
                 state=menu.gameObject.AddComponent<InventoryDiscardInput>();state._menu=menu;States[menu]=state;
             }
             try{state.Advance();}
@@ -40,7 +39,7 @@ namespace TE2_BetterKBM
             if(action=="UI_PutIntoHidden"&&StorageLayoutBridge.BlockBackpackSecondary(menu))return false;
             if(action=="UI_PutIntoHidden"&&States.TryGetValue(menu,out state)&&state!=null&&state._suppress)
             {
-                if(DropKey(menu.CurrentGamer).Down&&input.GetButtonDown(action))state._hideOnShortRelease=true;
+                if(input.GetButtonDown(action))state._hideOnShortRelease=true;
                 return state._shortRelease&&state._hideOnShortRelease;
             }
             return input.GetButtonDown(action);
@@ -48,12 +47,12 @@ namespace TE2_BetterKBM
         internal static void CancelHudHold(Player player)
         {
             if(player==null)return;
-            bool held=Input.GetMouseButton(1)||(player.m_Gamer!=null&&player.m_Gamer.m_RewiredPlayer!=null&&player.m_Gamer.m_RewiredPlayer.GetButton("UI_Drop"));
+            bool held=UseKey().Held||(player.m_Gamer!=null&&player.m_Gamer.m_RewiredPlayer!=null&&player.m_Gamer.m_RewiredPlayer.GetButton("UI_Drop"));
             NativeHeldTime.SetValue(player,0f);NativeProcessed.SetValue(player,held);
             var ui=player.GetMyTrackedUIElements();if(ui!=null)ui.HidePressAndHold();
         }
-        private static KeyBinding DropKey(Gamer gamer)
-        {return KeyboardApi.GetBinding(Plugin.Id,"MenuDrop");}
+        private static KeyBinding UseKey(){return KeyboardApi.GetBinding(Plugin.Id,"HudUseDrop");}
+        private static bool DropDown(PlayerInventoryMenu menu){return !StorageLayoutBridge.BlockBackpackSecondary(menu)&&menu.CurrentGamer!=null&&menu.CurrentGamer.m_RewiredPlayer!=null&&menu.CurrentGamer.m_RewiredPlayer.GetButtonDown("UI_Drop");}
         private bool CanUse(Player player)
         {
             return _focused&&_menu!=null&&_menu.gameObject.activeInHierarchy
@@ -89,35 +88,34 @@ namespace TE2_BetterKBM
         private void Advance()
         {
             _suppress=_gesture.Pressed;_shortRelease=false;
-            if(!_gesture.Pressed&&!DropKey(_menu.CurrentGamer).Down)return;
+            var use=UseKey();bool dropDown=DropDown(_menu);
+            if(!_gesture.Pressed&&!use.Down&&!dropDown)return;
             var player=_menu.CurrentGamePlayer;InventoryItem slot=null;Item item=null;
             bool valid=CanUse(player)&&Resolve(player,out slot,out item);
-            if(!_gesture.Pressed)
-            {
+            if(!_gesture.Pressed){
                 if(!valid)return;
-                _player=player;_slot=slot;_item=item;_gesture.Begin();_suppress=true;_hideOnShortRelease=false;
-                // Releasing a menu or changing a page while still holding RMB must not
-                // carry a partial hold into the HUD and drop another item there.
-                CancelHudHold(player);return;
+                _player=player;_slot=slot;_item=item;_gesture.Begin(dropDown,use.Down);_suppress=true;_hideOnShortRelease=false;
+                CancelHudHold(player);if(_gesture.ShowProgress)ShowProgress();return;
             }
             bool same=valid&&player==_player&&slot==_slot&&item==_item;
-            var result=_gesture.Step(DropKey(_menu.CurrentGamer).Held,DropKey(_menu.CurrentGamer).Up,same,Time.unscaledDeltaTime,
-                _player!=null?_player.m_DropItemHoldTime:0.5f);
-            if(result==DiscardGestureResult.ShortClick)_shortRelease=true;
-            if(result==DiscardGestureResult.Drop)
-            {
+            var input=_menu.CurrentGamer.m_RewiredPlayer;bool allowDrop=!StorageLayoutBridge.BlockBackpackSecondary(_menu);
+            var result=_gesture.Step(dropDown,allowDrop&&input.GetButton("UI_Drop"),allowDrop&&input.GetButtonUp("UI_Drop"),use.Down,use.Held,use.Up,
+                same,Time.unscaledDeltaTime,_player!=null?_player.m_DropItemHoldTime:0.5f);
+            bool used=result.Use&&HudItemUse.TryUse(_player,_item);
+            _shortRelease=result.ShortRelease&&!used;
+            if(result.Drop){
                 StopProgress();
                 if(_player.GetEquippedItem()==_item)_player.DropEquipedItem(_player.transform.position);
                 else _player.DropInventoryItem(_item);
                 _menu.RefreshAllSlotsWithCurrentContainer();
-            }
-            else if(_gesture.Pressed&&!_gesture.Completed&&!_gesture.Cancelled)
-            {
-                var ui=_player.GetMyTrackedUIElements();
-                if(ui!=null){ui.SetPressAndHoldPercentage(Mathf.Clamp01(_gesture.Elapsed/Mathf.Max(0.001f,_player.m_DropItemHoldTime)),_player.transform.position);_progressShown=true;}
-            }
-            else StopProgress();
+            }else if(used)_menu.RefreshAllSlotsWithCurrentContainer();
+            if(_gesture.ShowProgress)ShowProgress();else StopProgress();
             if(!_gesture.Pressed){_slot=null;_item=null;_player=null;}
+        }
+        private void ShowProgress()
+        {
+            var ui=_player!=null?_player.GetMyTrackedUIElements():null;
+            if(ui!=null){ui.SetPressAndHoldPercentage(Mathf.Clamp01(_gesture.Elapsed/Mathf.Max(0.001f,_player.m_DropItemHoldTime)),_player.transform.position);_progressShown=true;}
         }
         private void StopProgress()
         {

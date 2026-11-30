@@ -9,7 +9,7 @@ var temp=Path.Combine(args[0],"_mod_work","BetterKBMChecks",Guid.NewGuid().ToStr
 var fixture=Path.Combine(temp,"TE2_ModMenu.bindings.cfg");File.WriteAllText(fixture,"[界面绑定]\n地图/mouse/MapNpcNames = 0:0\n地图/mouse/MapPlaceNames = 103:4\n游戏/mouse/HudUseDrop = 324:0\n");
 BindingStore.Initialize(new ConfigFile(fixture,false));
 var actions=ExternalBindings.Parse(File.ReadAllText(args[1]),"TE2_BetterKBM",Assembly.GetExecutingAssembly());
-Check(actions.Count==5&&actions.All(a=>a.PollOnly&&a.Pressed==null),"polling gestures need no callback");
+Check(actions.Count==4&&actions.All(a=>a.PollOnly&&a.Pressed==null),"polling gestures need no callback");
 foreach(var a in actions){ExternalBindings.ImportLegacy(a);ExternalBindings.Add(a);}
 var npc=actions.Single(a=>a.Id.EndsWith("/MapNpcNames"));var place=actions.Single(a=>a.Id.EndsWith("/MapPlaceNames"));var hud=actions.Single(a=>a.Id.EndsWith("/HudUseDrop"));
 Check(npc.Binding.Key==UnityEngine.KeyCode.None,"explicit old unbinding preserved");

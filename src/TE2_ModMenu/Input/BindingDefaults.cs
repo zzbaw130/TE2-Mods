@@ -21,7 +21,7 @@ namespace TE2_ModMenu
             switch(Canonical(action)){
                 case "Open Ingame Menu":key=KeyCode.H;break;case "Hotkey_CraftingMenu":key=KeyCode.C;break;case "Hotkey_Journal":key=KeyCode.J;break;
                 case "StopInteraction":key=KeyCode.Q;break;case "PrimaryInteraction":key=KeyCode.E;break;case "Use":key=KeyCode.Space;break;
-                case "Attack":key=KeyCode.Mouse0;break;case "Block":case "UI_PutIntoHidden":key=KeyCode.Mouse1;break;case "CombatTargetting":key=KeyCode.Mouse2;break;
+                case "Attack":key=KeyCode.Mouse0;break;case "UI_Drop":case "Block":case "UI_PutIntoHidden":key=KeyCode.Mouse1;break;case "CombatTargetting":key=KeyCode.Mouse2;break;
                 case "TertiaryInteraction":return new KeyBinding(KeyCode.None);default:return original;
             }
             bool mouse=key>=KeyCode.Mouse0&&key<=KeyCode.Mouse6;

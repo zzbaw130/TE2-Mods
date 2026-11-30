@@ -19,7 +19,7 @@ namespace TE2_ModMenu
         public static void Register(BaseUnityPlugin owner,string id,string name,KeyboardPage page,KeyboardShortcut key,Action pressed,params KeyboardPage[] activePages)
         {
             if(owner==null||pressed==null)throw new ArgumentNullException("owner/pressed");
-            ExternalBindings.Add(new ExternalBinding{Id=owner.Info.Metadata.GUID+"/"+ExternalBindings.Identifier(id),Name=name,Page=ExternalBindings.Context(page),
+            ExternalBindings.Add(new ExternalBinding{Id=owner.Info.Metadata.GUID+"/"+ExternalBindings.Identifier(id),Name=name,OwnerName=owner.Info.Metadata.Name,Page=ExternalBindings.Context(page),
                 Contexts=ExternalBindings.Contexts(page,activePages),Default=ExternalBindings.From(key),Pressed=pressed});
         }
         /// <summary>Temporarily inherit selected native actions and their source-page bindings.
@@ -49,7 +49,9 @@ namespace TE2_ModMenu
     }
     internal sealed class ExternalBinding
     {
-        internal string Id,Name,Page;
+        internal string Id,Name,Page,OwnerName;
+        internal bool Visible=true;
+        internal string DisplayName {get{return ActionLabels.Qualify(OwnerName??Id.Split('/')[0],Name);}}
         internal string[] Contexts,LegacyBindingIds,SharedInputWith;
         internal bool PollOnly;
         internal KeyBinding Default;
@@ -83,7 +85,7 @@ namespace TE2_ModMenu
                 var page=Page((string)item["page"]);var pages=new List<KeyboardPage>();var list=item["contexts"] as JArray;if(list!=null)foreach(var value in list)pages.Add(Page((string)value));
                 string raw=(string)item["default"];if(raw==null)throw new FormatException("Default shortcut required.");var shortcut=KeyboardShortcut.Deserialize(raw);
                 if(shortcut.MainKey==KeyCode.None&&raw!="None"&&raw!="")throw new FormatException("Invalid shortcut.");
-                var entry=new ExternalBinding{Id=expectedId+"/"+id,Name=(string)item["name"]??id,Page=Context(page),Contexts=Contexts(page,pages.ToArray()),Default=From(shortcut),PollOnly=(bool?)item["pollOnly"]??false,Pressed=((bool?)item["pollOnly"]??false)?null:Handler((string)item["handler"],assembly)};
+                var entry=new ExternalBinding{Id=expectedId+"/"+id,Name=(string)item["name"]??id,OwnerName=(string)root["name"]??expectedId,Visible=(bool?)item["visible"]??true,Page=Context(page),Contexts=Contexts(page,pages.ToArray()),Default=From(shortcut),PollOnly=(bool?)item["pollOnly"]??false,Pressed=((bool?)item["pollOnly"]??false)?null:Handler((string)item["handler"],assembly)};
                 var legacyIds=item["legacyBindingIds"] as JArray;if(legacyIds!=null){var values=new List<string>();foreach(var value in legacyIds){string text=(string)value;if(string.IsNullOrEmpty(text))throw new FormatException("Legacy binding id required.");values.Add(text);}entry.LegacyBindingIds=values.ToArray();}
                 var shared=item["sharedInputWith"] as JArray;if(shared!=null){var values=new List<string>();foreach(var value in shared)values.Add((string)value);entry.SharedInputWith=values.ToArray();}
                 if(item["onRegistered"]!=null)entry.Registered=Handler((string)item["onRegistered"],assembly);

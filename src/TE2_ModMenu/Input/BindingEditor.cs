@@ -113,8 +113,8 @@ namespace TE2_ModMenu
             if(_context=="地图")_rows.Sort(delegate(Row a,Row b){int rank=MapBindingOrder.Rank(a.Action).CompareTo(MapBindingOrder.Rank(b.Action));return rank!=0?rank:a.Order.CompareTo(b.Order);});
             foreach(var action in ExternalBindings.All)
             {
-                bool visible=action.Page==_context;if(!visible&&!action.Active(_context))continue;
-                var row=NewRow("mod/"+action.Id,action.Id,Pole.Positive,false,action.Name,visible);
+                bool visible=action.Visible&&action.Page==_context;if(!visible&&!action.Active(_context))continue;
+                var row=NewRow("mod/"+action.Id,action.Id,Pole.Positive,false,action.DisplayName,visible);
                 row.Targets.Add(new Target{Id=action.StoreId,Context=action.Page,Action=action.Id,Original=action.Default,Default=action.Default});
             }
         }
@@ -218,7 +218,7 @@ namespace TE2_ModMenu
             foreach(var other in ExternalBindings.All)
             {
                 if(other==editing||SharedGesture(editing.Id,other.Id))continue;bool overlap=false;foreach(var context in editing.Contexts)if(other.Active(context)){overlap=true;break;}
-                if(overlap){var target=new Target{Id=other.StoreId,Context=other.Page,Original=other.Default};if(Read(target,other.Id).Serialize()==chosen.Serialize())return other.Name;}
+                if(overlap){var target=new Target{Id=other.StoreId,Context=other.Page,Original=other.Default};if(Read(target,other.Id).Serialize()==chosen.Serialize())return other.DisplayName;}
             }
             var maps=BindingRuntime.Originals(_menu.CurrentGamer.m_RewiredPlayer);
             foreach(var context in editing.Contexts)

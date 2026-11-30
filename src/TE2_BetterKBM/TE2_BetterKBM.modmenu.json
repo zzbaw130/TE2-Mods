@@ -60,7 +60,7 @@
     },
     {
       "id": "HudUseDrop",
-      "name": "物品使用／丢弃",
+      "name": "背包消耗品使用",
       "page": "game",
       "default": "Mouse1",
       "pollOnly": true,
@@ -75,8 +75,7 @@
       "sharedInputWith": [
         "UI_Drop",
         "UI_PutIntoHidden",
-        "TE2_BetterKBM/MenuDrop",
-        "TE2_BetterKBM/HudUseDrop"
+        "Block"
       ]
     },
     {
@@ -95,28 +94,8 @@
       ],
       "sharedInputWith": [
         "UI_Submit"
-      ]
-    },
-    {
-      "id": "MenuDrop",
-      "name": "背包丢弃",
-      "page": "game",
-      "default": "Mouse1",
-      "pollOnly": true,
-      "contexts": [
-        "game",
-        "self",
-        "interaction"
       ],
-      "legacyBindingIds": [
-        "游戏/mouse/MenuDrop"
-      ],
-      "sharedInputWith": [
-        "UI_Drop",
-        "UI_PutIntoHidden",
-        "TE2_BetterKBM/MenuDrop",
-        "TE2_BetterKBM/HudUseDrop"
-      ]
+      "visible": false
     }
   ]
 }

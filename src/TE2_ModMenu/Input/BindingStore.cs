@@ -69,12 +69,13 @@ namespace TE2_ModMenu
         internal static void ApplyGameDefaults()
         {
             if(_gamePresetChecked||_file==null||!ReInput.isReady||ReInput.mapping.Actions.Count==0)return;
-            _gamePresetChecked=true;if(_gamePresetVersion.Value>=1)return;
+            _gamePresetChecked=true;if(_gamePresetVersion.Value>=2)return;
+            bool initial=_gamePresetVersion.Value<1;
             foreach(var entry in Entries){var parts=entry.Key.Split('/');int actionId;
                 if(parts.Length!=7||parts[0]!="游戏"||!int.TryParse(parts[4],out actionId))continue;
-                var action=ReInput.mapping.GetAction(actionId);if(action!=null&&BindingGroups.HasGameDefault(action.name))entry.Value.Value="native";
+                var action=ReInput.mapping.GetAction(actionId);if(action!=null&&(initial&&BindingGroups.HasGameDefault(action.name)||action.name=="UI_Drop"))entry.Value.Value="native";
             }
-            _gamePresetVersion.Value=1;Cache.Clear();Revision++;_file.Save();
+            _gamePresetVersion.Value=2;Cache.Clear();Revision++;_file.Save();
         }
         internal static string Id(string context,ControllerMap map,int action,Pole pole,int slot)
         {return BindingPolicy.Normalize(context)+"/"+map.categoryId+"/"+map.layoutId+"/"+map.controllerType+"/"+action+"/"+pole+"/"+slot;}

@@ -8,8 +8,8 @@ using HarmonyLib;
 using TE2_ModMenu;
 namespace TE2_BetterKBM
 {
-    [BepInPlugin(Id,"TE2_BetterKBM","1.2.0")]
-    [BepInDependency(MenuApi.PluginId,"1.3.2")]
+    [BepInPlugin(Id,"TE2_BetterKBM","1.3.0")]
+    [BepInDependency(MenuApi.PluginId,"1.5.0")]
     public sealed class Plugin:BaseUnityPlugin
     {
         public const string Id="TE2_BetterKBM";
@@ -18,7 +18,7 @@ namespace TE2_BetterKBM
         internal static ConfigEntry<float> MapZoomStep;
         internal static ConfigEntry<bool> Walking;
         private Harmony _harmony;
-        private IDisposable _pointer,_profile,_mapTag;
+        private IDisposable _pointer,_profile,_mapTag,_dropSelf,_dropInteraction;
         private void Awake()
         {
             Log=Logger;
@@ -32,6 +32,8 @@ namespace TE2_BetterKBM
             if(previous.HasValue||walking.HasValue)menu.File.Save();
             SelfMenuMovement.Initialize(this);
             _mapTag=KeyboardApi.RegisterInputInheritance(this,"MapTag",KeyboardPage.Map,KeyboardPage.Game,new[]{"Tag"},delegate{return true;},delegate(InGameRootMenu root){return Focused;});
+            _dropSelf=KeyboardApi.RegisterInputInheritance(this,"BackpackDropSelf",KeyboardPage.Self,KeyboardPage.Game,new[]{"UI_Drop"},delegate{return true;},delegate(InGameRootMenu root){return Focused;});
+            _dropInteraction=KeyboardApi.RegisterInputInheritance(this,"BackpackDropInteraction",KeyboardPage.Interaction,KeyboardPage.Game,new[]{"UI_Drop"},delegate{return true;},delegate(InGameRootMenu root){return Focused;});
             _pointer=KeyboardApi.RegisterPointerFilter(this,"ItemPrimary",1000,ItemPrimaryPatches.Click);
             _profile=KeyboardApi.RegisterInputInheritance(this,"ProfileShortcut",KeyboardPage.Self,KeyboardPage.Game,
                 new[]{"Open Ingame Menu"},delegate{return true;},delegate(InGameRootMenu root){return Focused&&root!=null&&root.gameObject.activeInHierarchy;});
@@ -42,12 +44,12 @@ namespace TE2_BetterKBM
                 if(hooks==null||hooks.Count==0)throw new InvalidOperationException("Missing BetterKBM hooks: "+type.Name);
                 Log.LogInfo("[patch] "+type.Name+": "+hooks.Count);
             }
-            Log.LogInfo("TE2_BetterKBM 1.2.0 loaded; QoL is optional.");
+            Log.LogInfo("TE2_BetterKBM 1.3.0 loaded; QoL is optional.");
         }
         private void Update(){ItemPrimaryInput.Tick();MultiTagInput.Tick();}
         private void LateUpdate(){MultiTagStore.Flush();}
         private void OnApplicationFocus(bool focused){Focused=focused;SelfMenuMovement.Focus(focused);}
         private void OnDestroy()
-        {MultiTagInput.Shutdown();SelfMenuMovement.Shutdown();if(_mapTag!=null)_mapTag.Dispose();if(_pointer!=null)_pointer.Dispose();if(_profile!=null)_profile.Dispose();if(_harmony!=null)_harmony.UnpatchSelf();}
+        {MultiTagInput.Shutdown();SelfMenuMovement.Shutdown();if(_dropSelf!=null)_dropSelf.Dispose();if(_dropInteraction!=null)_dropInteraction.Dispose();if(_mapTag!=null)_mapTag.Dispose();if(_pointer!=null)_pointer.Dispose();if(_profile!=null)_profile.Dispose();if(_harmony!=null)_harmony.UnpatchSelf();}
     }
 }

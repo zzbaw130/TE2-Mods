@@ -379,3 +379,11 @@ PowerShell 校验脚本以异常表示失败；**不能把未定义或残留的 
 * 84项相关默认值、重复设备/槽、隐藏解绑、旧值迁移隔离与运行时映射检查通过，ModMenu编译0警告0错误。只替换该DLL；游戏已退出时安装，保留旧DLL和cfg备份，未自动启动实测。
 
 * 1.4.2：按用户补充要求撤回移动方向名称覆盖，继续显示原版向上/下/左/右移动；其余1.4.1修改不变。仅重新编译并替换基础DLL。
+
+## 27. 统一丢弃与独立背包消耗品使用（2026-11-30）
+
+* ModMenu1.5.0、BetterKBM1.3.0（依赖ModMenu>=1.5.0）；QoL/ChatCheat无需重编译。UI_Drop标题统一丢弃，默认只有Mouse1，旧MenuDrop从manifest移除，业务不再读取独立丢弃配置。原生物品提示继续读同一个UI_Drop映射。键位兼容版本2只迁移UI_Drop，版本1后的其他游戏改键保留；旧MenuDrop cfg仍保留不消费。
+* BetterKBM HudUseDrop稳定ID/既有绑定保留，显示背包消耗品使用、默认右键。BackpackGesture把使用/丢弃分别跟踪：同键自然同时启动，按下立即显示长按进度；短按<200ms尝试原生即时消耗品，原版长按阈值触发丢弃，之后松开不使用；分键时使用键无丢弃动画/计时。目标变化、失焦、页面关闭取消手势，不跨页面累计。HUD和独立PlayerInventoryMenu均使用同一手势与HudItemUse所有权/原生CanUse/Use接口。
+* 丢弃输入只读原生Rewired UI_Drop的Down/Held/Up，BetterKBM用通用RegisterInputInheritance注册Self/Interaction<-Game的UI_Drop，改键/解绑与原生提示一致；MenuDrop cfg不再参与。CancelHudHold移除硬编码鼠标右键，跟随实际丢弃/使用输入。菜单短按若消费成功则不再触发隐藏/取出；非消耗品保留可用的原生短按隐藏操作。智能存放桥仍能禁止背包的次操作丢弃/隐藏，但不阻止独立的消耗品使用。
+* ModMenu ExternalBinding保存OwnerName，ActionLabels统一生成前缀（根name/插件Metadata.Name，省略TE2_）；QoL-游戏暂停、BetterKBM-背包消耗品使用等，不修改稳定ID/配置记录。actions新增visible（默认true），用于ItemPrimary隐藏设置行；输入/冲突/默认预设仍有效。原生丢弃是复用动作，因此不加模组前缀。
+* 针对同键短按/长按、分键使用/丢弃、200ms边界、跨目标取消、前缀及manifest隐藏/合并的检查通过；两个net35插件编译0警告0错误。只替换两个DLL和BetterKBM声明文件，保留业务cfg与绑定，未自动启动游戏实测。
