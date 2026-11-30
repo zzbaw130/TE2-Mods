@@ -373,7 +373,9 @@ PowerShell 校验脚本以异常表示失败；**不能把未定义或残留的 
 ## 26. 游戏页默认键与当前页重置（2026-11-30）
 
 * ModMenu1.4.1。只移除键盘设置的推荐按钮，模组配置的推荐按钮不变；Defaults不再清空全局pending或遍历所有页面，只恢复当前页所拥有的目标，其他页面的已保存/待应用值保留。隐藏的本页内置目标仍在冲突/预设集合，其他页继承的游戏通用目标不参与当前页重置。
-* 游戏页隐藏UI_Submit，保留原生点击/确认功能；UI_PutIntoHidden只留鼠标右键并隐藏，原H删除；TertiaryInteraction解绑隐藏。档案H、制作C、日志J、StopInteraction Q；Attack/Block/CombatTargetting默认仅Mouse0/Mouse1/Mouse2，主要互动组E，次要互动组Space。默认键按原生来源设备及slot0选择，其余替代槽默认None，避免把键盘副键改成重复鼠标键。移动显示上/下/左/右并按清单排序，其余保持。
+* 游戏页隐藏UI_Submit，保留原生点击/确认功能；UI_PutIntoHidden只留鼠标右键并隐藏，原H删除；TertiaryInteraction解绑隐藏。档案H、制作C、日志J、StopInteraction Q；Attack/Block/CombatTargetting默认仅Mouse0/Mouse1/Mouse2，主要互动组E，次要互动组Space。默认键按原生来源设备及slot0选择，其余替代槽默认None，避免把键盘副键改成重复鼠标键。移动名称沿用原版并按清单排序，其余保持。
 * BindingStore在原生Actions准备后只迁移一次：兼容/游戏默认键位版本=1，已知游戏页的上述指定action记录恢复native新预设；其他上下文及第三方动作不重置。后续可见动作的用户自定义保留，两个隐藏动作持续保持规定输入。只在迁移时写绑定cfg，不改变保存模式或模组业务cfg。
 * 原版资源Text.RewiredAction.UI_Drop的简中放下，Player.ProcessDropItemHUD长按超过m_DropItemHoldTime默认0.5秒后丢弃选中容器物品/手持物；场景搬运物由ProcessStopInteraction→RequestStopInteraction结束。StopInteraction原版在AnyMenusOpen且非SmallMenu时返回false，因此它不是关闭制作/工作台的动作；ProcessCloseContainer等读UI_Close。未为其擅自添加关闭页面语义。
 * 84项相关默认值、重复设备/槽、隐藏解绑、旧值迁移隔离与运行时映射检查通过，ModMenu编译0警告0错误。只替换该DLL；游戏已退出时安装，保留旧DLL和cfg备份，未自动启动实测。
+
+* 1.4.2：按用户补充要求撤回移动方向名称覆盖，继续显示原版向上/下/左/右移动；其余1.4.1修改不变。仅重新编译并替换基础DLL。

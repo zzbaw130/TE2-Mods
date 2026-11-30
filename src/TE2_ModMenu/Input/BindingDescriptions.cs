@@ -35,8 +35,6 @@ namespace TE2_ModMenu
         {if(string.IsNullOrEmpty(value)||value.StartsWith("Text."))return false;foreach(char c in value)if(c>='一'&&c<='鿿')return true;return false;}
         internal static string Caption(string action,string localized,bool positive,bool analog)
         {
-            if(action=="Move_Horizontal")return analog?"左右":positive?"右":"左";
-            if(action=="Move_Vertical")return analog?"上下":positive?"上":"下";
             string grouped=BindingGroups.Caption(action);if(grouped!=null)return grouped;
             string mapName=MapName(action);if(mapName!=null)return mapName;
             if(Readable(localized))return localized;
