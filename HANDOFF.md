@@ -8,16 +8,17 @@
 | --- | --- |
 | `D:\Escapists2Mod` | **Git 源码仓库，最终源码以此处为准** |
 | `D:\SteamLibrary\steamapps\common\The Escapists 2` | 游戏目录，也是当前 Codex 项目的默认工作目录 |
-| 游戏目录下 `_mod_work` | 可写实验区、源码镜像、测试日志和资源解析缓存；不是 Git 仓库 |
+| 游戏目录下 `_mod_work` | 临时构建、测试及资源缓存，可整体删除并按需重建；不是正式源码或运行依赖 |
 | 仓库下 `_decompiled\Assembly-CSharp\Assembly-CSharp` | 当前游戏反编译的 C#，仅为本机缓存，不入 Git |
 | 仓库下 `tools\dnSpy\dnSpy.Console.exe` | 本机反编译工具，不入 Git |
 | 游戏目录下 `BepInEx\plugins` | 实际加载的插件 DLL |
-| 游戏目录下 `_mod_backups` / `_mod_releases` | 安装前备份 / 可分发 ZIP，不入源码提交 |
-| 仓库下 `_backup` | 源码修改前的本机备份，不入 Git |
+| 游戏目录下 `_mod_releases` | 可分发 ZIP，保留，不入源码提交 |
+| 游戏目录下 `_mod_backups` | 已按用户要求删除，今后不再创建安装备份，版本由 Git 管理 |
+| 仓库下 `_backup` | 历史本机备份；今后不再新增，源码版本由 Git 管理 |
 
 开始时读本文件、两份 README、`git status --short`，再定位本次需求的代码。早期雏形有很多错误，不应直接照搬；涉及原版行为，以实际游戏 DLL、资源和调用链为依据。不要把 `_stage`、旧 ZIP 或 `_mod_work` 中的旧副本当作最新源码。
 
-当前 Codex 沙箱默认只允许写游戏目录。编辑/编译 `D:\Escapists2Mod`、写 Git 索引和提交需要相应提权工具权限；这是工作区边界，不是需要反复询问用户的产品审批。也可以先在 `_mod_work` 修改验证，再同步回源码仓库。Windows 文件操作使用同一 PowerShell，明确路径，先备份再移动或替换。
+当前 Codex 沙箱默认只允许写游戏目录。编辑/编译 `D:\Escapists2Mod`、写 Git 索引和提交需要相应提权工具权限；这是工作区边界，不是需要反复询问用户的产品审批。也可以先在 `_mod_work` 修改验证，再同步回源码仓库。Windows 文件操作使用同一 PowerShell，确认实际目标路径后操作；不再创建 `_mod_backups` 或其他安装前备份。
 
 ## 2. 当前可续用的基线
 
@@ -200,7 +201,7 @@ PowerShell 校验脚本以异常表示失败；**不能把未定义或残留的 
 
 1. 构建输出在 `src\模组\bin\Release\模组.dll`。先完成可审查源码和检查，再安装。
 2. 只检测 `Get-Process -Name TheEscapists2 -ErrorAction SilentlyContinue`。游戏运行时先继续编译准备，等用户退出再替换；不要擅自关闭或启动游戏。
-3. 在 `_mod_backups\功能_时间戳` 备份旧 DLL 和相关配置。可先复制为 `目标.dll.new` 再 `Move-Item -LiteralPath ... -Force` 替换，不删除或覆盖用户存档。
+3. 用户已明确不需要 `_mod_backups`：使用 Git 管理版本，不再备份源码、旧 DLL 或配置。游戏退出后替换构建产物，保留个人配置和存档；`_mod_releases` 保留。`_mod_work` 只存可重建临时内容，不能作为唯一源码。
 4. 从**源码仓库最终构建输出**打包，目录为 `BepInEx\plugins\模组名\模组.dll`，可另放根目录 `说明.txt`。ZIP 必须保留 `BepInEx` 顶层目录，用户可直接解压到游戏目录。
 5. 核对源码构建输出、已安装 DLL、ZIP 中 DLL 的 SHA256 相同。不要打包个人 cfg、存档、日志、游戏 DLL、测试依赖或备份。BepInEx 原版包与插件包分开。
 6. 读 `BepInEx\LogOutput.log` 判断实际加载版本、注册数和异常；成功编译或出现 loaded 日志都不代表补丁正确执行。安装后尚未游戏测试就明确说明。
