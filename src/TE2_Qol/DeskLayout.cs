@@ -235,6 +235,14 @@ namespace TE2_Qol
     internal static class DeskTabs
     {
         private static bool Rebinding;
+        private static readonly DeskTabMemory Memory=new DeskTabMemory();
+        internal static void ResetRemembered(){Memory.Reset();}
+        internal static void RememberSelection(DeskMenu desk)
+        {
+            var info=DeskLayout.Information(desk);var root=FindRoot(desk);
+            if(info.m_Player!=null&&root!=null&&root.m_CurrentInGameMenuType==InGameRootMenu.InGameMenuTypeToOpen.Desk)
+                Memory.Remember(info.m_Player.GetInstanceID(),DeskLayout.Split(desk),HiddenSelected(desk));
+        }
         private static readonly Dictionary<DeskMenu,DeskMenu> HiddenPages=new Dictionary<DeskMenu,DeskMenu>();
         private static readonly HashSet<DeskMenu> Secondary=new HashSet<DeskMenu>();
         // 注册发生在菜单 Show 之前；GetComponentInParent 会漏掉未激活的父对象。
@@ -267,7 +275,7 @@ namespace TE2_Qol
             var list=root.m_InGameTabableMenuTypes[InGameRootMenu.InGameMenuTypeToOpen.Desk].m_Menus;
             bool split=DeskLayout.Split(desk);
             root.m_InGameTabableMenuTypes[InGameRootMenu.InGameMenuTypeToOpen.Desk].m_DefaultTab=
-                split&&Plugin.DefaultDeskTab.Value==DeskDefaultTab.隐藏隔间?1:0;
+                Memory.Default(DeskLayout.Information(desk).m_Player!=null?DeskLayout.Information(desk).m_Player.GetInstanceID():0,split);
             DeskMenu hidden;
             if(split)
             {

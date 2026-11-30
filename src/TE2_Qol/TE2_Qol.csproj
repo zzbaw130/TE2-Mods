@@ -46,4 +46,8 @@
     </Reference>
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="../TE2_ModMenu/TE2_ModMenu.csproj"><Private>false</Private></ProjectReference>
+    <None Update="*.modmenu.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

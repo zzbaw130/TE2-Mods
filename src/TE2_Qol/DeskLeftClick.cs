@@ -13,25 +13,29 @@ namespace TE2_Qol
             var root=slot.GetComponentInParent<InGameRootMenu>();
             if(root==null||root.m_CurrentInGameMenuType!=InGameRootMenu.InGameMenuTypeToOpen.Desk)return true;
             var desk=root.GetCurrentOpenMenu() as DeskMenu;
-            if(desk==null||!DeskClickRoute.Enabled(DeskLayout.Split(desk),enabled,true))return true;
+            if(desk==null||!DeskClickRoute.Enabled(DeskLayout.CanViewHidden(desk),enabled,true))return true;
             if(!__instance.IsActive()||!__instance.IsInteractable()||!__instance.m_bCanInteractWithMouse
                 )return true;
             var pack=slot.GetComponentInParent<PlayerInventoryMenu>();
             bool fromBackpack=pack!=null;
             if(!fromBackpack&&slot.GetComponentInParent<DeskMenu>()!=desk)return true;
-            var item=slot.GetLinkedItem();if(item==null)return true;
+            var item=slot.GetLinkedItem();if(item==null||item.m_ItemData==null)return true;
             try
             {
                 var info=Traverse.Create(desk).Field("m_GameMenuInformation").GetValue<GameMenuBehaviour.GameMenuInformation>();var player=info.m_Player;var container=info.m_MenuRepresentativeContainer;
                 if(player==null||container==null||player.m_NetView==null||item.m_NetView==null)return true;
-                if(item.IsInUse())return false;
+                if(player.m_bPendingRequest||item.IsInUse())return false;
                 if(item.IsQuestItem()&&QuestManager.GetInstance()!=null
                     &&!QuestManager.GetInstance().DoesPlayerOwnQuestItem(item.m_NetView.viewID,player.m_NetView.viewID))
                 {
                     SpeechManager.GetInstance().SaySomething(player,"Text.Dialog.NotOurQuestItem",SpeechTone.Negative,-1f,0,-1,false,false);
                     return false;
                 }
-                var route=DeskClickRoute.Calculate(fromBackpack,DeskTabs.HiddenSelected(desk));
+                // The combined page may contain both compartments. Use actual
+                // membership, never the selected tab, to identify the source.
+                bool fromHidden=!fromBackpack&&container.GetHiddenItemByViewID(item.m_NetView.viewID)!=null;
+                if(!fromBackpack&&!fromHidden&&!container.HasSpecificItem(item.m_NetView.viewID))return false;
+                var route=DeskClickRoute.Calculate(fromBackpack,fromHidden,item.m_ItemData.IsContraband());
                 if(fromBackpack&&item==player.GetEquippedItem())
                 {
                     player.m_NetView.RPC("RPC_MASTER_PutEquipedItemIntoContainer",NetTargets.MasterClient,

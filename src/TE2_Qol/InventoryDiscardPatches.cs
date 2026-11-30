@@ -9,7 +9,7 @@ namespace TE2_Qol
     {
         [HarmonyPostfix,HarmonyPatch(typeof(PlayerInventoryHUD),"get_CurrentSelectedObjectIndex")]
         private static void Selected(PlayerInventoryHUD __instance,ref int __result)
-        {__result=HudPaging.AbsoluteIndex(__instance,__result);}
+        {__result=BackpackHud.AbsoluteIndex(__instance,__result);}
         [HarmonyPrefix,HarmonyPatch(typeof(PlayerInventoryHUD),"HasItemInCurrentSlot")]
         private static bool HasItem(PlayerInventoryHUD __instance,ref bool __result)
         {
@@ -21,6 +21,6 @@ namespace TE2_Qol
         }
         [HarmonyPrefix,HarmonyPatch(typeof(PlayerInventoryHUD),"OnItemClicked")]
         private static bool HudClick(PlayerInventoryHUD __instance,ref int index)
-        {index=HudPaging.AbsoluteIndex(__instance,index);return index!=InventoryDiscardPolicy.Invalid;}
+        {index=BackpackHud.AbsoluteIndex(__instance,index);return index!=InventoryDiscardPolicy.Invalid;}
     }
 }

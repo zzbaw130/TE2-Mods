@@ -1,6 +1,6 @@
 # The Escapists 2 模组开发交接
 
-更新日期：2026-11-30（Asia/Shanghai）。面向后续新会话、新模组开发；不依赖聊天历史。
+更新日期：2026-11-30（Asia/Shanghai）。面向后续新会话、新模组开发；不依赖聊天历史。当前以第14节统一架构和README-ModMenu.txt为准。
 
 ## 1. 先确认工作位置
 
@@ -21,11 +21,12 @@
 
 ## 2. 当前可续用的基线
 
-* `src\TE2_Qol`：**1.18.4**。容量和存档兼容、房主控制的联机参数、储物 UI、制作/物品详情、多级 tooltip、NPC 口袋、物品追踪；背包 HUD 常显、多 tab 左键优化也属于此插件。
-* `src\te2_KeyboardTweak`：**1.0.7**。上下文改键、随身界面移动、键鼠焦点、右键使用/长按丢弃、地图键鼠操作、名称常显和滚轮缩放。
-* 两插件可以独立加载，KeyboardTweak 不引用 QoL 程序集。其改绑主操作通过可选的 `StorageUiAccess.Primary` 接口调用 QoL 的储物行为；没有 QoL 时保留原版操作。
+* `src\TE2_Qol`：**1.21.0**。容量和存档兼容、房主控制的联机参数、储物 UI、制作/物品详情、多级 tooltip、NPC 口袋、物品追踪；背包 HUD 常显、多 tab 左键优化也属于此插件。
+* 原KeyboardTweak已并入`src\TE2_ModMenu\Input`，不再有独立插件、项目或依赖。
+* `src\TE2_ModMenu`：**1.1.0**，统一的配置菜单、本地/房主配置管理、键盘映射与基础输入优化。QoL、ChatCheat仅依赖它；业务插件之间仍互不引用。
+* 输入子系统通过可选的`StorageUiAccess.Primary`调用QoL储物行为；通用外部动作由每个模组自己的`*.modmenu.json`的actions段声明并调用拥有者程序集的公开处理器。QoL暂停已采用此协议。
 * 配置：`BepInEx\config\te2qol.cfg`、`te2_KeyboardTweak.cfg`、`te2_keyboardbindings.cfg`。保留旧值和迁移逻辑，不把个人配置打包发布。
-* 当前安装包：`_mod_releases\TE2_Qol-1.18.4.zip`、`te2_KeyboardTweak-1.0.7.zip`，都包含 `BepInEx` 顶层目录。
+* 当前安装包：`_mod_releases\TE2_Qol-1.21.0.zip`、`TE2_ModMenu-1.1.0.zip`，都包含 `BepInEx` 顶层目录。
 
 最近的修复已编译并安装，但**没有自动启动游戏实测**。NPC 交易/默认口袋、最新地图提示，以及追踪掉帧的实际改善，需要用户在游戏中复测。不要把离线检查通过写成实机或联机验证通过。
 
@@ -35,8 +36,8 @@
 
 1. 在 `src\te2_新名字` 新建项目，复制现有 KeyboardTweak 的 `.csproj` 作为构建模板，修改 `AssemblyName`、`RootNamespace`，不要复制其所有功能源文件。
 2. 使用唯一 `BepInPlugin` ID、名称和版本，例如 ID/名称都为 `te2_NewMod`。不要把用户名写进角色背包或工作台标题；显示名应来自当前角色。
-3. 普通配置优先使用 `BaseUnityPlugin.Config.Bind`，文件名由插件 ID 决定。若安装 QoL，`ModSettingsCatalog` 会自动枚举其他已加载 BepInEx 插件的配置并分组显示；无需为每个新插件重写设置界面。
-4. 配置说明、范围、默认值在插件内声明。通用设置 UI 支持 `ConfigDescription.Tags` 中的 `KeyValuePair<string, object>("RecommendedValue", 值)` 作为推荐预设元数据，参见 KeyboardTweak 的滚轮配置。
+3. 新插件优先在DLL旁发布`<名称>.modmenu.json`：类型、范围、默认/原版/推荐、步长、说明、scope均在文件声明。Awake调用`TE2_ModMenu.MenuApi.Load(this,声明文件名)`，用返回值的`Get<T>(section,key)`获取配置句柄。无需写菜单代码。添加`BepInDependency(MenuApi.PluginId)`并引用菜单项目/DLL，Private=false。标准Config.Bind旧插件仍可自动发现。
+4. `scope=local`仅本机生效；`scope=host`由房主修改、自动同步普通模组配置，并保护访客个人文件。已有业务同步用`SettingsProvider.HandlesNetwork=true`接管，QoL即此模式。自定义动作写入同一个`*.modmenu.json`的actions段；公开静态处理器实现功能，KeyboardTweak负责页面限定、显示、改绑、取消绑定和输入分发。详读`README-ModMenu.txt`和可编译的`examples/ExampleMod`。
 5. 优先复用原版方法、事件、UI 和网络请求。新功能不要默认塞进 QoL 或 KeyboardTweak；先判断其归属，保持独立模组边界。
 
 项目中的 `GameDir` 默认是本机游戏路径，也可以在构建时用 `-p:GameDir="实际游戏目录"` 覆盖。引用游戏程序集时保留 `<Private>false</Private>`，避免复制游戏 DLL 到输出和发布包。
@@ -124,16 +125,17 @@ var a = u.open('D:/SteamLibrary/steamapps/common/The Escapists 2/TheEscapists2_D
 
 | 需求 | 主要入口 |
 | --- | --- |
-| 配置页、折叠、说明、预设 | QoL `ModSettings.cs`、`QoLMenuPage.cs`、`ModTab.cs` |
+| 配置页、折叠、说明、预设 | ModMenu `Manifest`、`MenuApi`、`ModSettings`、`ModMenuPage`、`ModTab`、`MenuTransaction` |
+| 普通房主配置同步/访客文件保护 | ModMenu `HostSettingsSync`、`ConfigMirror`；QoL使用`QoLSettingsProvider`接管业务同步 |
 | 容量、房主同步、存档保护 | `SessionSettings`、`MultiplayerSession/Patches`、`PlayerContainerCapacity`、`InventorySnapshotBackup` |
 | 背包/工作台布局 | `InventoryPaging`、`HudPaging`、`DeskLayout`、`DeskPageLayout`、`NativeInventoryPanels` |
 | 制作材料及多级 tooltip | `CraftIngredientNames`、`ItemTooltipDetails/Placement/Transition`、`ItemSpecificDetails` |
 | NPC 聊天/交易/口袋 | `NpcInspectionPatches`、`NativePocketPreview`、`NpcPagePolicy`；原版 `TalkInteraction`、`CharacterInventoryInteraction` |
 | 物品追踪 | `DeskItemTracker`、`DeskContentIndex`、`NpcInventoryIndex`、`TrackingTopology`、`ItemTrackingPin` |
-| 按键编辑和生效 | Keyboard `BindingEditor/Catalog/Policy/Store/Runtime`、`NativeMapFactory` |
+| 按键编辑和生效 | ModMenu/Input `BindingEditor/Catalog/Policy/Store/Runtime`、`NativeMapFactory`；外部动作`KeyboardApi`、`ExternalBindings`、各插件`*.keybinds.json` |
 | 按键提示和焦点 | `BindingPromptPatches`、`MapTextPolicy/Patches`、`KeyboardFocusPatches` |
-| 地图名称/滚轮 | Keyboard `MapNameControls/State/Layout`、`MapControls`、`WheelSettingsMigration` |
-| 右键使用/丢弃 | Keyboard `HudItemActions/Use`、`HudClickPolicy`、`InventoryDiscardInput/Policy`、`MenuDiscardPatches` |
+| 地图名称/滚轮 | ModMenu/Input `MapNameControls/State/Layout`、`MapControls`、`WheelSettingsMigration` |
+| 右键使用/丢弃 | ModMenu/Input `HudItemActions/Use`、`HudClickPolicy`、`InventoryDiscardInput/Policy`、`MenuDiscardPatches` |
 | HUD 常显 / 多 tab 转移 | QoL `HudVisibilityPatches`、`DeskLeftClick/DeskClickRoute`、`StorageUiAccess` |
 
 ## 6. UI 和输入的已知陷阱
@@ -207,3 +209,119 @@ PowerShell 校验脚本以异常表示失败；**不能把未定义或残留的 
 ## 10. 新会话可直接使用的开场说明
 
 > 请先读取 `D:\Escapists2Mod\HANDOFF.md`，并检查该仓库的 Git 状态。游戏在 `D:\SteamLibrary\steamapps\common\The Escapists 2`。我要新增独立模组【名称/需求】；先定位实际游戏逻辑，再实现、编译和验证。保留现有模组边界、配置和存档；不要擅自启动/关闭游戏。
+
+## 11. 独立聊天作弊模组（2026-11-30）
+
+* `src\TE2_ChatCheat`：**1.3.1**，唯一插件ID/名称均为 `TE2_ChatCheat`，独立于QoL与KeyboardTweak。说明：`README-ChatCheat.txt`。
+* 当前语法为 `add <金额> [to 玩家名]` 或 `add [数量] <物品名> [to 玩家名]`，替换1.0.0的add item/add money。纯数字代表正整数金额（1至2147483647），非数字按名称生成物品，数量默认1，可在物品名前写正整数数量；不再通过纯数字指定物品ID。省略to给当前输入者，指定目标按完整聊天显示名或角色名匹配；大小写不敏感，支持多词、英文双引号和可选 `/`。名称含独立单词to时需加引号。
+* `ChatSubmitPatch` 在 `ChatFeedHUD.InputSubmitted(string message)` Prefix拦截；显式 `CreateClassProcessor(type, true)`，注册数必须为1。提交时要求 `T17NetManager.IsMasterClient` 及输入者本地/拥有的角色；不监听其他玩家收到的聊天。单人视为房主；非房主指令被本地拒绝且不广播。
+* 目标来自 `Gamer.GetAllGamers()` 的active且已生成角色，支持远端玩家；未知、重名、别名碰撞时取消，不猜测玩家。给远端增加金钱沿用 `CharacterStats.IncreaseMoney` 的原生owner RPC，保留999上限并反馈实际增量。
+* 物品数据来源与原版GetItemDataWithID一致：existing列表优先，空时allowed回退。中英文、内部名、本地化键精确优先，唯一部分名称可用；重名提示完整/内部名称。按提交事件生成 `BepInEx/TE2_ChatCheat/items.txt`，无逐帧搜索。表中ID仅供参考。
+* 原生生成链：`AssignItemRPC(目标ownerId, dataId, callback, ref requestId, -1)` → 核对回调ID/会话/房主权限/目标active和原背包 → `AddItemRPC`。失败、目标离开、背包变满/改变、关闭插件或失去房主权限时通过 `RequestReleaseItem` 归还新物品。每个目标背包仅允许一个在途请求；原版隐藏钥匙仍拒绝。
+* 配置 `BepInEx/config/TE2_ChatCheat.cfg`，`General.Enabled` 默认true；保留原生聊天键和普通聊天，指令/反馈不广播，角色数据通过原版RPC同步。
+* `tests/ChatCheatChecks`：net10.0链接生产源码，替身覆盖语法、权限、目标/重名、同步和异步回调、离开/房主切换/失效清理；Mono.Cecil检查实际生产DLL原生引用、Harmony参数、999上限、owner转发及requestId写入顺序。**275项通过**，编译0警告/0错误；替身不等于实机验证。
+* 构建：`dotnet build D:\Escapists2Mod\src\TE2_ChatCheat\TE2_ChatCheat.csproj -c Release`。
+* 检查（游戏目录cwd）：`dotnet run --project D:\Escapists2Mod\tests\ChatCheatChecks\ChatCheatChecks.csproj -c Release -- "D:\SteamLibrary\steamapps\common\The Escapists 2" "D:\Escapists2Mod\src\TE2_ChatCheat\bin\Release\TE2_ChatCheat.dll"`。
+* 安装 `BepInEx/plugins/TE2_ChatCheat/TE2_ChatCheat.dll`，发行包 `_mod_releases/TE2_ChatCheat-1.3.1.zip`。未自动启动/关闭游戏；实际加载（`ChatSubmitPatch: 1 target`）、给自己/他人加钱/物品、非房主拒绝、存读档和联机两端同步仍需实测。
+
+
+* 1.2.0数量实现：每个目标背包保持一批在途请求，按原生回调逐件生成。初始GetFreeSpaceCount限定实际生成上限；空间不足只添加能放下的数量。同步回调用迭代pump避免递归栈增长；每件前重新验证会话/房主/玩家/背包，失败停止并反馈实际数/请求数，失败的新物品归还，已成功的保留。数量必须为1至2147483647的正整数，金额格式不变。保留TE2_ModMenu>=1.1.0依赖及同目录modmenu.json，包内须包含JSON。
+
+* 1.3.0补全：`Completion.cs`提供光标上下文、候选排序、唯一别名和Tab循环；`ChatCompletionView.cs`在原生ChatFeedHUD.SingleTimeInitialize后给聊天输入框附加一个组件，通过原生InputFieldFixedCaret.KeyPressed(Event evt)拦截Tab（Continue枚举值0），保留其余键与其他输入框。新增两个补丁各检查注册数量1，连同提交共三个补丁。
+* 候选支持中英文前缀/部分名称及中文拼音首字母前缀（dyt/dytgj→多用途工具，xm→小明），Tab循环，Shift+Tab反向；保留数量/原有目标，含空格或to自动加引号。IME组字/文本选择期间不补全；仅启用且房主可见，原生字符上限过滤过长候选。
+* 物品别名与拼音索引按会话/语言变更缓存，按文本/光标变动重算，不逐帧扫描物品或刷新文本；玩家名单仅在目标补全时每0.5秒轻量核对。UI复用原生字体，按输入框世界坐标定位到SafeZone/Canvas，裁到父级边界，最多8行并随Tab翻页，不接收鼠标射线。销毁时解绑监听与语言事件。
+* `Data/PinyinInitials.txt`是MIT许可mozillazg/pinyin-data 0.16.1派生的26784个BMP汉字首字母表，多音字保留多个首字母；原始数据SHA、来源与许可见Data/README.txt和pinyin-data.LICENSE.txt，表和许可内嵌DLL，发行包另附许可。运行时不联网。275项相关逻辑/实际DLL接口检查通过；候选位置、分屏、中文输入法与Tab配合尚未实机验证。
+
+* 1.3.1：ChatCompletionView.HandleKey在原生KeyPressed事件中处理UpArrow/DownArrow，候选存在才吞键；仅改变CompletionCycle.Selected，首尾循环并随高亮翻页。标记箭头显式选择后，下一次Tab直接补全当前高亮项，不先移动到下一项；后续Tab/Shift+Tab保留原有循环。无候选、IME组字、文本选中、Shift/Ctrl/Alt/Command+方向键沿用原生行为。275项相关检查通过，未启动游戏实测。
+
+## 12. QoL全局暂停（1.19.0）
+
+* 工作台搜索速率推荐值0.1，原版/初次默认仍为1。
+* `GamePause.cs`复用`InGameMenuFlow.OpenPauseMenu`、`PauseMenu.ResumeGame`和`Time.timeScale`；`PauseState.cs`在独立房间属性`te2qol.pause`中保存房主ID、会话epoch、单调版本号与暂停标记。不写物品存档、不占用容量配置帧。
+* 1.21.0起暂停通过`TE2_Qol.modmenu.json`的actions注册到TE2_ModMenu的“游戏界面→游戏暂停”，默认F9，可改绑/清空；旧暂停键自动迁移。QoL已删去独立按键轮询和暂停键配置声明。单机可控制，联机仅房主有权限，访客ResumeGame入口及按钮受控；原生退出和设置仍可用。
+* `Plugin.Update`轮询房间属性与快捷键，LateUpdate维护暂停。`PhotonHandler.Update`用realtime发送/收包，暂停不停止队列；`RoutineManager.ProcessTime`按UpdateManager.deltaTime推进。进入IN_LEVEL且本地玩家就绪才冻结，避免中途加入卡在加载。换房/房主切换/退出关卡清理暂停，恢复原有时间倍率；保留暂停前已打开的原生菜单，房主继续时不强制关闭访客的设置/存档子页。
+* `tests/PauseChecks`链接生产控制器并替换游戏边界，覆盖权限、过期帧、暂停/继续、原生菜单、晚加入、房主切换、断线和关卡退出；`verify-multiplayer.ps1`校验实际游戏Harmony入口。尚未实机联机验证。
+
+
+## 13. 历史双插件协议（已被第14节替代）
+
+详细规范：`README-ModMenu.txt`；可直接编译复制：`examples/ExampleMod`。不要重新把菜单、配置预设或键位轮询塞回QoL。
+
+* **配置声明**放业务DLL旁的`<名称>.modmenu.json`；`schemaVersion=1`、匹配真实BepInPlugin的`pluginId`、`configFile`、`settings`数组。值仍保存在原有`BepInEx/config/*.cfg`，范围和默认等元数据为标准BepInEx ConfigEntry；借鉴ConfigurationManager的自动发现及属性约定，JSON协议为本项目扩展。
+* `type`支持bool/int/float/double/string/shortcut，以及本插件程序集里的完整枚举名；`min/max/step`、`choices`、`default/original/recommended`、`label/description/order/visible/readOnly`详见规范。默认不覆盖已有值，原版和推荐只填待应用值。旧迁移/调试项隐藏，仍保留cfg里的旧值。
+* **本地与联机**通过`scope=local/host`声明；访客host项自动只读，普通插件的房主值通过`te2modmenu.settings.v1`镜像到内存ConfigEntry.Value，保存时用ConfigMirror的个人快照保护原值；离房/换房/主机变更后恢复个人值。房主配置结构/范围不兼容时拒绝该组。帧和签名变更驱动缓存，检查使用realtime，保持暂停期间可收包。
+* **业务扩展**使用`SettingsProvider`：有效值、只读、动态上限、Validate、Confirm、Applied；先验证整批，确认后提交。配置异常回退值和SaveOnConfigSet标志；无法撤回业务代码已删除物品等不可逆副作用。QoL通过`HandlesNetwork=true`保留原有容量RPC/存档/晚加入握手，不能改为通用同步，否则可能重新引入物品丢失。
+* **键位声明**放`<名称>.keybinds.json`，由KeyboardTweak在所有插件Awake后的Start扫描；action的`id/name/page/default/handler`必填，`contexts/onRegistered/legacy`可选。page为game/map/minigame/self/interaction，contexts还可含pause。handler只能为所属插件程序集里的public static void无参方法。不可声明执行外部程序集或字符串脚本。
+* **暂停实例**：`TE2_Qol.KeyboardActions.TogglePause`处理游戏规则，KeyboardTweak只调度；onRegistered停掉旧轮询，legacy迁移已有F9/组合键/未绑定状态。按键通过原生按键设置编辑并使用同一BindingStore存储；跨不同页面可复用键，同一活动页面执行冲突检查。
+* SDK示例构建：`dotnet build D:\Escapists2Mod\examples\ExampleMod\ExampleMod.csproj -c Release`。示例DLL仅用于编译验证，默认不安装。
+* 新增`tests/ModMenuChecks`，覆盖声明文件校验、旧cfg保留、预设、权限变化、事务、个人值保护/恢复、自定义动作注册/解绑、真实原生Hook和程序集依赖；旧MenuChecks的业务预设测试迁到这里，其布局/物品回归保留。
+* 验证命令（游戏目录cwd）：`dotnet run --project D:\Escapists2Mod\tests\ModMenuChecks\ModMenuChecks.csproj -c Release -- D:\Escapists2Mod\src`。
+* 本次：4个net35插件和第三方示例编译0警告0错误；ModMenu108、配置布局3343、联机165、暂停46、Keyboard217、输入1072、实际程序集54、聊天156项通过。未自动启动游戏，真实菜单视觉、按键和联机仍需用户复测。
+* 发行包含`TE2_ModMenu-1.0.0.zip`、QoL1.20.0、Keyboard1.1.0、ChatCheat1.1.1及整合包；业务插件依赖菜单，发包须明确要求先装菜单。仅声明动作的模组不必引用KeyboardTweak程序集，未安装时该动作不会注册。
+
+
+## 14. 统一基础插件（当前规范）
+
+* 现在只安装三个插件：**TE2_ModMenu 1.1.2、TE2_Qol 1.22.1、TE2_ChatCheat 1.3.1**。旧KeyboardTweak的源码已移动到ModMenu/Input，旧项目移除；安装时必须把旧te2_KeyboardTweak.dll移出plugins，防止重复输入补丁。新基础插件声明了与旧插件不兼容。
+* **每个其他模组各自提供一份`名称.modmenu.json`，放自己的DLL旁**。不是一个全局modmenu.json。相同文件同时包含`settings`和`actions`，也允许只提供其中一段。现有文件为TE2_ModMenu.modmenu.json、TE2_Qol.modmenu.json、TE2_ChatCheat.modmenu.json。
+* 新模组只需引用并依赖`TE2_ModMenu>=1.1.0`。`MenuApi`、`KeyboardApi`、`KeyboardPage`均位于TE2_ModMenu命名空间、同一个DLL。类型/范围/说明/默认/推荐保存在settings；动作的页面/默认键/处理器保存在actions；C#只读取ConfigEntry和实现业务处理器。
+* `MenuApi.Load(this,"名称.modmenu.json")`加载设置；复杂配置通过SettingsProvider接入。声明文件在绑定配置前一起验证动作，Start阶段统一注册，避免其他模组Awake尚未完成时执行处理器。
+* 配置生成于`TE2_ModMenu.cfg`，改键保存到`TE2_ModMenu.bindings.cfg`。首次导入te2_KeyboardTweak.cfg里的行走/滚轮值，并逐字复制旧te2_keyboardbindings.cfg（含未绑定和第三方动作ID）；新文件已有值优先。旧文件保留，不改写。
+* QoL/ChatCheat配置现在只保留Get<T>取句柄；元数据和动作都由各自的声明文件提供。QoL仍通过HandlesNetwork=true保留容量/物品专有网络与存档握手，不能改成普通房主参数镜像。暂停只保留KeyboardActions.TogglePause业务回调，F9检测完全归基础插件，旧暂停配置仅用于首次导入。
+* 统一规范：`README-ModMenu.txt`；可编译源码示例：`examples/ExampleMod`（同一个JSON里有settings和actions）。旧独立*.keybinds.json已删除，不再扫描。
+* 用户要求减少验证和过程汇报：后续默认只编译受影响插件，运行与改动直接相关的必要检查；不要默认跑整套回归。本次仅0警告0错误编译和15项合并/迁移检查；未启动游戏实测。
+* 必要合并检查：`dotnet run --project D:\Escapists2Mod\tests\UnifiedMenuChecks\UnifiedMenuChecks.csproj -c Release -- D:\Escapists2Mod\src`。旧输入测试路径已随源码移动，测试名称可保留；不要再构建已删除的KeyboardTweak项目。
+* 发行包：`TE2_ModMenu-1.1.0.zip`、`TE2_Qol-1.21.0.zip`、`TE2_ChatCheat-1.1.2.zip`，以及`TE2-Mods-Unified-1.1.0-All.zip`，均为BepInEx顶层。整合包不包含旧独立KeyboardTweak或个人cfg。
+
+## 15. 固定HUD、智能存放与按键预设（2026-11-30，当前行为）
+
+* QoL1.22.0依赖ModMenu1.1.1。BackpackHud替代HudPaging；6格保持原生尺寸，大于6固定普通格半尺寸两行平铺，手持位不变，直接绝对索引，不再有分页状态。HUD固定展开；删除背包HUD展示方式、背包HUD始终显示、默认工作台tab配置。RetiredStorageSettings在绑定ConfigFile前清理废弃键，不改容量/其他个人值。
+* DeskTabMemory按本地玩家记住本局最后选择的双页工作台页签，默认隐藏隔间；单页/NPC工作台不覆盖记忆，GlobalStart.EndLevel清空。Register写原生m_DefaultTab，SwitchToTab后记录。
+* 智能存放替代多tab左键优化，local，default/original=false、recommended=true，不将旧true迁到新行为。单页/双页及允许共享隐藏空间的玩家工作台均可使用，NPC/未共享工作台保留原生逻辑。左键背包按ItemData.IsContraband决定IntoHidden，左键工作台按实际列表成员决定FromHidden，统一取回背包；全部复用原生RPC及服务端满格检查，不回退到另一空间。右键工作台继续原生DeskMenu.Update互转；背包右键无动作，由基础插件的可选StorageUiAccess.BlockBackpackSecondary委托桥屏蔽隐藏/丢弃累计。未改容量协议和物品存档流程。
+* 按键页新增推荐按钮，布局计算使用原生按钮/列表边界。BindingRecommendations只改地图指定动作及随身/交互导航，游戏/小游戏与第三方动作保留；预设先写pending，应用后生效。地图方向及键盘缩放/图例显隐清空，楼层W/S，上下图例Q/E，左键拖动，R/G不变，鼠标滚轮保留。默认通过Rewired.GetControllerMapInstance读取出厂键位，不再在inherit时隐式清空随身导航。
+* 原生CharacterInformation没有制作/日志的快捷键关闭分支。ProfileHotkeyPatches补齐仅MainSelf档案页的再次按“Open Ingame Menu”关闭，先忽略打开这次按键的释放（兼容异步锁），复用RequestCloseContainer，不硬编码Q。BindingRuntime在随身页保留这一游戏动作，即使其原始InGame类别被关闭；不额外激活攻击/世界交互。
+* 必要检查：只编译受影响两个插件（0警告/错误）及43项存放/配置迁移/推荐键值检查：dotnet run --project tests/StorageBindingChecks/StorageBindingChecks.csproj -c Release -- D:\Escapists2Mod\src\TE2_Qol 。未启动游戏实测；历史HUD分页/默认随身未绑定断言已过时，后续不要用旧预期否定新需求。
+* 安装/发行TE2_ModMenu-1.1.1.zip、TE2_Qol-1.22.0.zip，整合包TE2-Mods-Unified-1.1.1-All.zip含未改动ChatCheat1.1.2；均为BepInEx顶层，不带个人cfg。
+## 16. 档案键跨页与重复转移修复（2026-11-30，覆盖第15节相关实现）
+
+* TE2_ModMenu1.1.2 / QoL1.22.1。ProfileHotkeyPatches改为Player.ProcessShowSelfMenu的Postfix，原生返回true（刚打开）不再处理；已有MainSelf菜单且按下映射的Open Ingame Menu时，非档案切索引0，已是档案则原生RequestCloseContainer。保留输入权限、暂停/地图/弹窗、pending、本地玩家和文本焦点检查。删除旧CharacterInformation的Show/Update与释放等待状态，避免从制作切到档案时松开Q又关闭。C/J仍沿用原生切页和关闭。
+* 物品左键曾由ModMenu.ItemPrimaryPatches经StorageLayoutBridge分发，又被QoL.DeskLeftClickPatches重复处理；同步转移刷新格子后可能又移动下一件。删除QoL这类补丁及注册，StorageUiAccess只保留业务入口，标准鼠标与改绑主操作均通过ModMenu一次分发。不要重新为QoL添加OnPointerClick智能存放Hook。QoL中键追踪补丁保留。
+* 两插件编译0警告/0错误；5项实际程序集接线检查确认Q切页/关闭入口和单次转移分发；未启动游戏实测。安装前已检测游戏退出，个人cfg未改写，旧DLL和源码在游戏_mod_backups/profile-transfer-*。
+* 发行：TE2_ModMenu-1.1.2.zip、TE2_Qol-1.22.1.zip、TE2-Mods-Unified-1.1.2-All.zip（ChatCheat不变）。
+## 17. 独立暂停（2026-11-30，覆盖第12节菜单联动行为）
+
+* QoL1.22.2，ModMenu仍为1.1.2。F9通过现有JSON动作在游戏/地图/随身/交互/暂停设置等页面切换。GamePause.Acquire只持有原时间倍率并Time.timeScale=0，不打开/关闭任何菜单，不锁访客继续按钮。RequestToggle允许设置/存档子页，仍阻止文字输入、模态确认、失焦和过场中的误触。
+* PauseMenu.ResumeGame改为Postfix Enforce：让原生恢复输入类别、关闭本地菜单完整执行，立即重新钳制timeScale=0，不清理/广播暂停状态。因此房主与访客Esc/继续均只能退出菜单，自定义暂停只通过房主再次按快捷键清除。Release恢复旧倍率且不关闭地图/设置；已有原生单人暂停菜单仍拥有自己的0倍率。
+* PausedMapPatches只替换MainMap.Update中3处UpdateManager.deltaTime读取；Active时返回Time.unscaledDeltaTime，其余用原值。不修改全局UpdateManager，游戏模拟和Photon消息机制不变。ModMenu的地图滚轮速度补丁与此修改作用于不同字段，保持兼容。
+* PauseState房主属性协议、晚加入等待加载完成、房主切换/断线/退出清理不变。只编译受影响插件，41项独立暂停/联机生命周期场景通过，另确认实际游戏地图有3处时间读取且控制器已无OpenPauseMenu调用。未启动游戏进行实机/实机联机验证。
+* 安装前检测游戏未运行；旧DLL和源码备份在游戏_mod_backups/independent-pause-*，个人cfg未动。发行TE2_Qol-1.22.2.zip与TE2-Mods-QoL-1.22.2-All.zip，BepInEx顶层，不含个人配置。
+## 18. 保存模式诊断（2026-11-30）
+
+* TE2_ModMenu1.1.3，QoL不变。SaveModeDiagnostics由基础插件Awake隔离注册4个原生目标：SaveManager.CycleSaveMode、set_CurrentSaveMode、LoadSaveManagerData、ResetUIMode。Prefix快照+void Finalizer记录，不抑制/修改原生异常、不写保存模式；Cycle内部setter通过ThreadStatic深度合并，避免同一次点击重复日志。已加载的LoadSaveManagerData入口立即跳过，不做逐帧轮询或重复堆栈收集。
+* 输出[save-mode]，含本机ISO时间、入口名、前后effective/runtime/preference、游戏阶段、offline/online及房主状态、原生事件系统当前选中/鼠标悬停对象路径、最多12层调用方法。首次载入全局偏好也记录，即使值没变；可区分本次切换与原本已保存为手动。诊断失败只警告，业务继续。
+* 同时写BepInEx/LogOutput.log与追加文件BepInEx/TE2_ModMenu/save-mode.log。后者跨重启保留，不记录存档内容/聊天或输入文本。没有改变原生自动保存/手动保存、Esc或F9规则。
+* 只编译基础插件（0警告/错误），确认实际游戏4个方法都存在。用户已退出后替换DLL；未启动游戏实测。备份游戏_mod_backups/save-mode-log-*；发行TE2_ModMenu-1.1.3.zip。不要覆盖其他聊天正在更新的ChatCheat源码/二进制。
+## 19. 业务行为与映射解耦（2026-11-30，当前规范）
+
+* TE2_ModMenu1.2.0 / QoL1.23.0。只处理本次指定的随身移动和缩放步长归属，未擅自改动其他键盘功能或ChatCheat。基础插件settings为空，这两项元数据迁入QoL的TE2_Qol.modmenu.json，旧cfg/按键绑定及保存模式日志保留。
+* 基础插件新增InputInheritance：KeyboardApi.RegisterInputInheritance返回IDisposable。业务提供目标/来源页面、动作白名单、配置启用/运行可用谓词；每玩家Selection缓存活动集合及单调版本，稳定帧不重建映射。BindingRuntime只组合许可动作和来源绑定；BindingEditor通过注册信息作冲突检查，不再引用Walking/地图步长。无QoL注册时不会启用随身移动。
+* QoL.SelfMenuMovement注册Self<-Game的Move_Horizontal/Move_Vertical/Walk并保留暂停/对话/文本输入/失焦/角色限制，卸载Dispose。MenuControlPolicy随业务迁移。原SelfMenuMovementPatches的“只有已绑定UI动作才能抢焦点”属于基础输入正确性，保留并改名InputFocusPatches；未把选格/Tab强制禁用塞回QoL。
+* QoL.MapControls只读取KeyboardApi.GetActionInput的ZoomIn/ZoomOut鼠标Pulse应用配置步长，不再轮询Input.mouseScrollDelta；通过GetButtonExcept排除原生鼠标缩放，其他设备/拖动继续原逻辑，不会重复或长按叠加。原生MainMap.Update有3处GetButton读取，QoL对应Transpiler仅将这些读取导向设备过滤包装器；暂停地图delta补丁仍兼容。
+* MappedActionInput属于框架：读取当前启用的Rewired.GetCurrentInputSources，按实际映射解析按钮/相对轴。按钮单次按下Pulse=1，相对轴保留变化量，重复源取最大不叠加。只有实际绑定来源是滚轮时框架适配层才读取平台滚轮格数，改绑或解绑后旧物理键不响应；业务代码不能硬编码滚轮。接口读取不会自动替换任意游戏函数，具体业务入口的接管仍由业务模组负责。
+* 用户澄清：鼠标侧键仅举架构例子，禁止为其新增鼠标缩放配置行。BindingCatalog继续隐藏原生ZoomIn/ZoomOut鼠标轴，按键UI仍只展示原有键盘缩放行；不要再添加重复鼠标按键条目。已有动作复用动作API，原生没有的动作继续由每个模组自己的名称.modmenu.json/actions注册。
+* BehaviorSettingsMigration在QoL绑定配置前读取一次旧值，优先当前TE2_ModMenu.cfg，再旧KeyboardTweak，再QoL遗留值；兼容/操作体验配置迁移版本=1后不再覆盖QoL新值。标记为隐藏本地配置。基础插件只保留按键文件迁移，旧业务cfg保留作兼容输入、不再生效。
+* 移除基础插件的MapControls、MapControlState、MenuControlPolicy、WheelSettingsMigration、SelfMenuMovement业务类型及配置字段。更新相关历史检查引用路径和已变更的原版默认值预期；本次只编译两个插件并运行29项输入继承/一次迁移/来源改绑与重复抑制检查，另核对实际程序集边界及原生3个按钮读取，未启动游戏实测。
+* SDK规范README-ModMenu.txt说明新API及归属。安装/发行TE2_ModMenu-1.2.0.zip、TE2_Qol-1.23.0.zip、TE2-Mods-Unified-1.2.0-All.zip；整合包保留当前已安装ChatCheat，不替换其源码。个人cfg安装时原样备份，不修改保存模式。
+## 20. 独立键鼠业务插件（2026-11-30，覆盖第14—19节相关归属）
+
+* 当前版本：TE2_ModMenu **1.3.0**、TE2_Qol **1.24.0**、新增 **TE2_BetterKBM 1.0.0**。ChatCheat源码和已安装二进制保持原样。BetterKBM只依赖ModMenu1.3.0，不依赖QoL；QoL也不依赖BetterKBM。联机各端请保持QoL版本一致。
+* ModMenu只保留模组菜单/声明文件/联机配置权限、上下文按键映射、推荐键位、输入焦点和通用API。移出MapNameControls/MapText/MapPrompt、HUD右键使用丢弃、菜单丢弃、物品主操作、ProfileHotkey。原生动作的中文标题/列表分组属于映射UI，保留核心。每个插件仍各自提供“名称.modmenu.json”。
+* BetterKBM负责地图NPC/地名常显与中键单个固定、动态底部提示/图例名称/重复滚轮提示去重，原QoL的地图鼠标缩放步长，以及上述物品/档案快捷键业务。缩放继续调用KeyboardApi.GetActionInput/GetButtonExcept，不直接轮询物理滚轮；原生鼠标缩放改键行仍隐藏。QoL的随身移动、HUD平铺常显、智能存放、物品追踪、容量网络/存档及暂停保持QoL归属。
+* BetterKBM配置TE2_BetterKBM.cfg，manifest随DLL。ZoomMigration在MenuApi.Load前捕获旧值：新配置已有键则不导入；QoL兼容标记>=1时QoL值优先，否则ModMenu优先，最后兼容旧KeyboardTweak。旧文件原样保留。5个动作通过actions/pollOnly声明，legacyBindingIds逐字导入旧“地图/mouse/MapNpcNames、MapPlaceNames”和“游戏/mouse/HudUseDrop、ItemPrimary、MenuDrop”记录；包含0:0/修饰键，新记录存在即不再覆盖。
+* KeyboardApi新增GetBinding返回公开只读KeyBinding（Key/Modifiers/Down/Held/Up/ModifiersHeld），IsContext查询页面。pollOnly无需handler、不会自动派发，业务自行处理按住/释放及安全上下文；sharedInputWith声明确实可共用手势的原生或pluginId/actionId，冲突检查全部活动页面仍生效。旧一键handler规范不变。
+* 通用RegisterPointerFilter(owner,id,priority,filter)返回IDisposable，优先级递减，false消费。QoL.SmartStorage优先级0，BetterKBM改绑闸门1000，核心只Hook一次T17Button.OnPointerClick。合成点击调用FilterPointerClick后直接Invoke一次onClick，不能再次走OnPointerClick或另加QoL的智能存放Hook。这样未安装BetterKBM时QoL智能存放也可独立使用。
+* RMB用原生InventoryItem/GetLinkedItem和Player/Item方法/RPC，不依赖QoL格子实现。仅缓存可选StorageUiAccess.BlockBackpackSecondary委托，保留智能存放时自身背包右键无动作规则。原生工具不可短按使用，<200ms只用消耗品，长按从按下时就累计/显示。
+* 档案快捷键特殊行为已迁BetterKBM，Self<-Game Open Ingame Menu通过RegisterInputInheritance注册；ModMenu不再硬编码强行启用该动作。QoL行走继承另行注册，两者合并且卸载独立Dispose。
+* SaveModeDiagnostics作为游戏诊断迁至QoL，仍只观测4个原生保存模式入口。跨重启日志仍追加BepInEx/TE2_ModMenu/save-mode.log，保留历史路径，无保存模式变更。
+* 必要验证：三个net35插件0警告0错误编译，15项旧键位/未绑定/修饰键保留、单次迁移、缩放优先级和程序集边界检查，以及39个原生游戏补丁目标核对通过。命令dotnet run --project tests/BetterKBMChecks/BetterKBMChecks.csproj -c Release -- 游戏目录 src/TE2_BetterKBM/TE2_BetterKBM.modmenu.json src/TE2_BetterKBM/bin/Release/TE2_BetterKBM.dll。未启动游戏或进行完整回归。
+* 安装前检查游戏关闭；备份到游戏_mod_backups/better-kbm-*。三个插件单独发包和整合包均包含BepInEx顶层，不包含个人cfg/日志/存档。安装不写个人配置，迁移在下次启动执行。旧te2_KeyboardTweak必须继续停用，不得与BetterKBM并用。

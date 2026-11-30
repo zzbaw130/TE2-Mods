@@ -1,6 +1,7 @@
+using TE2_BetterKBM;
 using System;
 using Rewired;
-using TE2_KeyboardTweak;
+using TE2_ModMenu;
 using System.Reflection;
 using HarmonyLib;
 using System.Collections.Generic;
@@ -99,8 +100,9 @@ class Program
         private static bool Prefix(ref int __result){__result=2;return false;}
     }
 }
-namespace TE2_KeyboardTweak
+namespace TE2_ModMenu
 {
     internal static class BindingRuntime{internal static string Context(Rewired.Player player){return "地图";}}
-    internal static class BindingStore{internal static string Synthetic(string context,string action,UnityEngine.KeyCode key){return key.ToString();}}
+    public enum KeyboardPage {Map}
+    internal static class KeyboardApi{internal static string GetBindingLabel(string plugin,string action){return action;} internal static bool IsContext(Rewired.Player player,KeyboardPage page){return true;}}
 }

@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "TE2_ModMenu",
+  "name": "TE2_ModMenu",
+  "configFile": "TE2_ModMenu.cfg",
+  "settings": [],
+  "actions": []
+}

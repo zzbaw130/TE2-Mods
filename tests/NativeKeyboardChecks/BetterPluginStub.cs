@@ -1,0 +1,1 @@
+namespace TE2_BetterKBM {internal static class Plugin {internal const string Id="TE2_BetterKBM";}}

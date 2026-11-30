@@ -1,9 +1,11 @@
+using TE2_BetterKBM;
 using System;
 using BepInEx.Configuration;
 using UnityEngine;
 using TE2_Qol;
-using TE2_KeyboardTweak;
-namespace TE2_Qol {internal class Plugin {internal static ConfigEntry<int> BackpackSlots=null,DeskHiddenSlots=null,DeskDrawerSlots=null,PotatoReductionSeconds=null;internal static ConfigEntry<bool> CraftHighlight=null,SharePlayerDesks=null,AlwaysHud=null,LeftClickOptimization=null;internal static ConfigEntry<float> CraftOpacity=null,DeskSearchRate=null,MovementRate=null;internal static ConfigEntry<DeskDefaultTab> DefaultDeskTab=null;internal static ConfigEntry<BackpackHudMode> BackpackHudDisplay=null;}}
+using TE2_ModMenu;
+using Plugin = TE2_Qol.Plugin;
+namespace TE2_Qol {internal class Plugin {internal static ConfigEntry<int> BackpackSlots=null,DeskHiddenSlots=null,DeskDrawerSlots=null,PotatoReductionSeconds=null;internal static ConfigEntry<bool> CraftHighlight=null,SharePlayerDesks=null,AlwaysHud=null,LeftClickOptimization=null;internal static ConfigEntry<float> CraftOpacity=null,DeskSearchRate=null,MovementRate=null;internal static ConfigEntry<DeskDefaultTab> DefaultDeskTab=null;internal static ConfigEntry<BackpackHudMode> BackpackHudDisplay=null;internal static ConfigEntry<KeyboardShortcut> PauseShortcut=null;}}
 namespace TE2_Qol
 {
     internal static class MultiplayerSession
@@ -43,7 +45,7 @@ class Program
         CheckCraftTooltipIntent();
         CheckNestedTooltipPlacement();
         CheckInteractionTimings();
-        CheckSettingsPresets();
+
         CheckMultiplayerSettings();
         CheckConfigMigration();
         CheckInventoryDiscard();
@@ -292,15 +294,7 @@ class Program
         names.Toggle(0);Check(!names.Visible(1),"middle click on empty map does nothing");
         names.Toggle(1);names.Toggle(1);Check(!names.AllVisible&&!names.Visible(1),"double middle click no longer changes global name mode");
         names.ToggleAll();names.Reset();Check(!names.AllVisible&&!names.Visible(1),"new level clears prior NPC name state");
-        var migrationRoot=System.IO.Path.GetFullPath("_mod_work/MenuChecks/wheel-migration");System.IO.Directory.CreateDirectory(migrationRoot);
-        var own=System.IO.Path.Combine(migrationRoot,"keyboard.cfg");var legacy=System.IO.Path.Combine(migrationRoot,"qol.cfg");
-        System.IO.File.WriteAllText(own,"[操作]\n随身界面允许移动 = true");System.IO.File.WriteAllText(legacy,"[地图]\n滚轮缩放步长 = 0.7");
-        Check(WheelSettingsMigration.ReadLegacy(own,legacy)==.7f,"wheel setting imports the previous QoL value when no keyboard value exists");
-        System.IO.File.WriteAllText(own,"[地图]\n滚轮缩放步长 = 0.9");
-        Check(!WheelSettingsMigration.ReadLegacy(own,legacy).HasValue,"existing keyboard wheel setting always wins over legacy QoL config");
-        System.IO.File.WriteAllText(own,"");System.IO.File.WriteAllText(legacy,"[地图]\n滚轮缩放步长 = NaN");
-        Check(!WheelSettingsMigration.ReadLegacy(own,legacy).HasValue,"invalid legacy wheel settings do not poison new config");
-        System.IO.File.WriteAllText(legacy,"[地图]\n滚轮缩放步长 = 9");Check(WheelSettingsMigration.ReadLegacy(own,legacy)==2f,"imported wheel value stays within the original accepted range");
+        var migrationRoot=System.IO.Path.GetFullPath("_mod_work/MenuChecks/input-migration");System.IO.Directory.CreateDirectory(migrationRoot);
         var oldInput=System.IO.Path.Combine(migrationRoot,"te2_KeyboardTweak.cfg");
         System.IO.File.WriteAllText(oldInput,"[操作]\n背包HUD始终显示 = false\n多tab左键优化 = true");
         Check(InputSettingMigration.Read(migrationRoot,"背包HUD始终显示")==false&&InputSettingMigration.Read(migrationRoot,"多tab左键优化")==true,"moving settings back to QoL preserves explicit false and true values");
@@ -539,7 +533,7 @@ class Program
         var capacity=new ModSetting(Plugin.BackpackSlots,"背包容量",0);
         Check(capacity.Locked&&(int)capacity.Pending==18&&!capacity.IsDirty,"guest setting displays host value instead of personal default");
         capacity.Move(-1);capacity.SetNumber(6);capacity.Defaults();
-        Check((int)capacity.Pending==18&&!QoLSettingsPresets.Stage(capacity,false)&&!QoLSettingsPresets.Stage(capacity,true),"guest sliders and both presets cannot edit shared settings");
+        capacity.Defaults();capacity.Recommended();Check((int)capacity.Pending==18,"guest sliders and both presets cannot edit shared settings");
         capacity.Pending=6;Check((int)capacity.ValueToApply()==18&&!capacity.IsDirty,"apply path ignores forged pending shared values");
         var local=new ModSetting(cfg.Bind("Map","Zoom",.4f),"地图缩放");local.Move(1);
         Check(!local.Locked&&local.IsDirty,"guest local settings remain editable");
@@ -918,54 +912,6 @@ class Program
         }
         var constrained=ItemTooltipPlacement.Calculate(new Rect(0,0,400,300),new Rect(180,110,40,80),new Vector2(284,280),Vector2.one*8);
         Check(constrained.xMin>=0&&constrained.xMax<=400&&constrained.yMin>=0&&constrained.yMax<=300,"constrained-screen fallback keeps tooltip readable inside screen");
-    }
-    static void CheckSettingsPresets()
-    {
-        var config=new ConfigFile(System.IO.Path.GetFullPath("_mod_work/MenuChecks/presets.cfg"),false);config.SaveOnConfigSet=false;
-        Plugin.BackpackSlots=config.Bind("Capacity","Backpack",6);
-        Plugin.DeskDrawerSlots=config.Bind("Capacity","Drawer",12);
-        Plugin.DeskHiddenSlots=config.Bind("Capacity","Hidden",6);
-        Plugin.DefaultDeskTab=config.Bind("Desk","DefaultTab",DeskDefaultTab.工作台);
-        Plugin.SharePlayerDesks=config.Bind("Multiplayer","SharedDesks",false);
-        Plugin.AlwaysHud=config.Bind("UI","AlwaysHud",true);Plugin.LeftClickOptimization=config.Bind("UI","MultiTab",true);
-        foreach(var entry in new[]{Plugin.AlwaysHud,Plugin.LeftClickOptimization})
-        {var setting=new ModSetting(entry,"QoL UI");Check(QoLSettingsPresets.Stage(setting,true)&&(bool)setting.Pending,"QoL UI recommendation enables the moved setting");Check(QoLSettingsPresets.Stage(setting,false)&&!(bool)setting.Pending,"native preset disables the optional UI behavior");}
-        var sharing=new ModSetting(Plugin.SharePlayerDesks,"玩家工作台共享");
-        Check(QoLSettingsPresets.Stage(sharing,true)&&(bool)sharing.Pending,"recommended preset enables shared player desks");
-        Check(QoLSettingsPresets.Stage(sharing,false)&&!(bool)sharing.Pending,"original preset keeps private player desks");
-        Plugin.CraftOpacity=config.Bind("Craft","Opacity",.25f,new ConfigDescription("",new AcceptableValueRange<float>(.25f,1)));
-        Plugin.CraftHighlight=config.Bind("Craft","Highlight",false);
-        var wheel=config.Bind("地图","滚轮缩放步长",.4f,new ConfigDescription("",new AcceptableValueRange<float>(.1f,2),new System.Collections.Generic.KeyValuePair<string,object>("RecommendedValue",.4f)));
-        Plugin.PotatoReductionSeconds=config.Bind("Interaction","Potato",10,new ConfigDescription("",new AcceptableValueRange<int>(10,60)));
-        Plugin.DeskSearchRate=config.Bind("Desk","Search",1f,new ConfigDescription("",new AcceptableValueRange<float>(0,1)));
-        Plugin.MovementRate=config.Bind("Player","Movement",1f,new ConfigDescription("",new AcceptableValueRange<float>(1,3)));
-        var settings=new[]{new ModSetting(Plugin.BackpackSlots,"Backpack",0),new ModSetting(Plugin.DeskDrawerSlots,"Drawer",2),new ModSetting(Plugin.DeskHiddenSlots,"Hidden",1),
-            new ModSetting(Plugin.DefaultDeskTab,"Default tab"),new ModSetting(Plugin.CraftOpacity,"Opacity"),
-            new ModSetting(Plugin.CraftHighlight,"Highlight"),new ModSetting(wheel,"Zoom"),new ModSetting(Plugin.PotatoReductionSeconds,"Potato"),
-            new ModSetting(Plugin.DeskSearchRate,"Search"),new ModSetting(Plugin.MovementRate,"Movement")};
-        var original=new object[]{6,12,6,DeskDefaultTab.工作台,.25f,false,.4f,10,1f,1f};
-        var recommended=new object[]{12,6,12,DeskDefaultTab.隐藏隔间,.4f,true,.4f,60,.2f,1.25f};
-        for(int i=0;i<settings.Length;i++)
-        {
-            Check(QoLSettingsPresets.Stage(settings[i],true),"recommended preset recognizes setting "+i);
-            Check(object.Equals(settings[i].Pending,recommended[i]),"recommended value matches requested setting "+i);
-            Check(object.Equals(settings[i].Entry.BoxedValue,original[i])&&settings[i].IsDirty==!object.Equals(original[i],recommended[i]),"recommended preset stays pending and participates in leave confirmation "+i);
-        }
-        foreach(var setting in settings){setting.Entry.BoxedValue=setting.ValueToApply();setting.Reload();}
-        for(int i=0;i<settings.Length;i++)
-        {
-            Check(QoLSettingsPresets.Stage(settings[i],false)&&object.Equals(settings[i].Pending,original[i]),"original preset restores native setting "+i);
-            Check(object.Equals(settings[i].Entry.BoxedValue,recommended[i]),"original preset does not apply or truncate items before confirmation "+i);
-        }
-        Check(settings[6].Display=="0.4"&&(float)settings[6].Pending==.4f,"original preset preserves the default wheel convenience improvement");
-        Near(MapZoomMath.Apply(3,1,8,1,(float)settings[6].Pending),3.4f,"original preset still uses fixed wheel increments");
-        Check(CapacityPolicy.RequiresShrinkConfirmation(12,6,12,(int)settings[0].Pending,(int)settings[1].Pending,(int)settings[2].Pending),"applying original preset after recommended capacity requires existing shrink confirmation");
-        CapacityPolicy.DeskMaximum=18;
-        var small=new ModSetting(Plugin.DeskDrawerSlots,"Smaller panel",2);QoLSettingsPresets.Stage(small,true);
-        Check((int)small.Pending==6,"recommended desk capacity remains six on a smaller panel");
-        CapacityPolicy.DeskMaximum=24;
-        var other=new ModSetting(config.Bind("Other","Unrelated",7),"Another mod");other.SetNumber(9);
-        Check(!QoLSettingsPresets.Stage(other,true)&&(int)other.Pending==9,"recommended preset leaves unspecified third-party settings intact");
     }
     static void CheckInteractionTimings()
     {

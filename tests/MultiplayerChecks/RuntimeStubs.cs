@@ -97,3 +97,5 @@ namespace TE2_Qol
     internal static class DeskLayout {internal static void Prepare(DeskMenu menu){}internal static void Apply(DeskMenu menu,string reason){}}
     internal static class QoLMenuPage {internal static int Refreshes;internal static void RefreshNetworkState(){Refreshes++;}}
 }
+
+namespace TE2_ModMenu{internal static class MenuApi{internal static void NotifyChanged(string id){TE2_Qol.QoLMenuPage.RefreshNetworkState();}}}

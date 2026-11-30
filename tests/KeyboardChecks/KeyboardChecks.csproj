@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><EnableDefaultCompileItems>false</EnableDefaultCompileItems><ImplicitUsings>disable</ImplicitUsings><Nullable>disable</Nullable></PropertyGroup>
-<ItemGroup><Compile Include="Program.cs"/><Compile Include="..\..\src\te2_KeyboardTweak\NativeMapFactory.cs"/><Compile Include="Stubs.cs"/><Compile Include="..\..\src\te2_KeyboardTweak\BindingPolicy.cs"/><Compile Include="..\..\src\te2_KeyboardTweak\MenuControlPolicy.cs"/><Compile Include="..\..\src\te2_KeyboardTweak\BindingStore.cs"/><Compile Include="..\..\src\te2_KeyboardTweak\BindingRuntime.cs"/></ItemGroup>
-<ItemGroup><Compile Include="..\..\src\te2_KeyboardTweak\BindingCatalog.cs"/></ItemGroup>
-<ItemGroup><Compile Include="..\..\src\te2_KeyboardTweak\MapNameState.cs"/><Compile Include="..\..\src\te2_KeyboardTweak\KeyboardFocusPolicy.cs"/></ItemGroup>
-</Project>
+<ItemGroup><Compile Include="Program.cs"/><Compile Include="..\..\src\TE2_ModMenu\Input\NativeMapFactory.cs"/><Compile Include="Stubs.cs"/><Compile Include="..\..\src\TE2_ModMenu\Input\BindingPolicy.cs"/><Compile Include="..\..\src\TE2_ModMenu\Input\InputInheritance.cs"/><Compile Include="..\..\src\TE2_ModMenu\Input\BindingStore.cs"/><Compile Include="..\..\src\TE2_ModMenu\Input\BindingRuntime.cs"/></ItemGroup>
+<ItemGroup><Compile Include="..\..\src\TE2_ModMenu\Input\BindingCatalog.cs"/></ItemGroup>
+<ItemGroup><Compile Include="..\..\src\TE2_BetterKBM\MapNameState.cs"/><Compile Include="..\..\src\TE2_ModMenu\Input\KeyboardFocusPolicy.cs"/></ItemGroup>
+<ItemGroup><Compile Include="../../src/TE2_ModMenu/Input/MapBindingOrder.cs" /></ItemGroup></Project>

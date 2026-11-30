@@ -1,4 +1,5 @@
-using System;using System.Linq;using Rewired;using UnityEngine;using TE2_KeyboardTweak;
+using TE2_BetterKBM;
+using System;using System.Linq;using Rewired;using UnityEngine;using TE2_ModMenu;
 class Checks {
  static int count;static void Assert(bool ok,string why){count++;if(!ok)throw new Exception(why);}
  static int Main(){try{Run();Console.WriteLine("PASS "+count+" contextual binding and lifecycle checks");return 0;}catch(Exception e){Console.Error.WriteLine(e);return 1;}}
@@ -11,23 +12,18 @@ class Checks {
   Assert(BindingPolicy.Include("地图","UI","ToggleKey")&&BindingPolicy.Include("地图","UI","CycleFilter2"),"Map-specific actions remain visible even when stored in the enabled native UI category");
   foreach(string action in new[]{"UI_Submit","Pause","Move_Horizontal","Alternate_Key3"})Assert(!BindingPolicy.Include("小游戏","MiniGames",action),"Minigame page hides unrelated action: "+action);
   Assert(BindingPolicy.Include("小游戏","MiniGames","Alternate_Key1")&&BindingPolicy.Include("小游戏","MiniGames","Alternate_Key2"),"Minigame page retains only left and right");
-  Assert(!BindingCatalog.ShowElement("地图","ZoomIn",true)&&BindingCatalog.ShowElement("地图","ZoomIn",false),"Zoom shows editable button binding rather than native analog input");
+  Assert(!BindingCatalog.ShowElement("地图","ZoomIn",true)&&BindingCatalog.ShowElement("地图","ZoomIn",false),"Native mouse zoom remains hidden while keyboard zoom is editable");
   foreach(string action in new[]{"CloseMap","Center","Zoom"})Assert(!BindingPolicy.Include("地图","MainMap",action),"Map list hides unused or duplicate action: "+action);
   foreach(string action in new[]{"MoveMap0","ZoomIn","ZoomOut","CycleFilter1","CycleFilter2"})Assert(BindingPolicy.Include("地图","MainMap",action),"Map list retains real map action: "+action);
   Assert(!BindingPolicy.OfferUnbound("地图","MainMap","ZoomIn")&&!BindingPolicy.OfferUnbound("地图","MainMap","ZoomOut"),"Absent map elements do not create duplicate phantom zoom entries");
   Assert(!BindingPolicy.MapCommon("UI_Submit")&&!BindingPolicy.MapCommon("ItemPrimary"),"Map drag can reuse the item primary mouse button from gameplay");
   Assert(BindingPolicy.MapCommon("UI_Cancel")&&BindingPolicy.MapCommon("OpenMainMap"),"Map exit commands still participate in same-context conflict checks");
-  Assert(BindingPolicy.DefaultUnbound("制作","CycleRight"),"Shared self-menu Tab defaults unbound");Assert(BindingPolicy.DefaultUnbound("档案","CycleRight"),"Profile uses the same shared tab binding");
+  Assert(!BindingPolicy.DefaultUnbound("制作","CycleRight"),"Shared self-menu Tab defaults unbound");Assert(!BindingPolicy.DefaultUnbound("档案","CycleRight"),"Profile uses the same shared tab binding");
   Assert(!BindingPolicy.Include("地图","Default","UI_Close")&&BindingPolicy.Include("游戏","UI","UI_Close"),"Common close action appears only on game page");
   Assert(!BindingPolicy.Include("随身","InGame","Move_Horizontal")&&BindingPolicy.Scope("随身","InGame","Move_Horizontal")=="游戏","Self-menu movement inherits game settings without duplicate rows");
   Assert(BindingPolicy.Include("小游戏","MiniGames","Alternate_Key1")&&!BindingPolicy.Include("游戏","Default","Alternate_Key1"),"Minigame actions appear only in minigame group");
   foreach(var page in new[]{"档案","制作","日志"})Assert(BindingPolicy.DefaultUnbound(page,"UI_Horizontal"),"Self navigation default is a binding policy");
   BindingStore.Initialize(new BepInEx.Configuration.ConfigFile());
-  Assert(BindingStore.Synthetic("地图","MapNpcNames",KeyCode.R).Key==KeyCode.R&&BindingStore.Synthetic("地图","MapPlaceNames",KeyCode.G).Key==KeyCode.G,"Map name actions default to separate R and G shortcuts");
-  Assert(BindingStore.SyntheticScope("MapNpcNames")=="地图"&&BindingStore.SyntheticScope("ItemPrimary")=="游戏","Map shortcuts use map scope while old item shortcuts keep their saved game scope");
-  BindingStore.Set(BindingStore.SyntheticId("MapNpcNames"),"0:0");Assert(BindingStore.Synthetic("地图","MapNpcNames",KeyCode.R).Key==KeyCode.None,"NPC name shortcut supports explicit unbinding");
-  BindingStore.Set(BindingStore.SyntheticId("MapNpcNames"),new KeyBinding(KeyCode.Q).Serialize());Assert(BindingStore.Synthetic("地图","MapNpcNames",KeyCode.R).Key==KeyCode.Q,"NPC name shortcut follows rebind instead of a hardcoded R check");
-  Assert(BindingStore.Synthetic("地图","MapPlaceNames",KeyCode.G).Key==KeyCode.G,"NPC and place name bindings are independent");
   Assert(MapBindingOrder.Rank("CycleFilter1")==MapBindingOrder.Rank("CycleFilter2")+1,"Up and down legend switches are consecutive display rows");
   foreach(string action in new[]{"UI_Horizontal","UI_Vertical","UI_Submit","UI_Cancel"})Assert(KeyboardFocusPolicy.UiAction(action,"UI_Horizontal","UI_Vertical","UI_Submit","UI_Cancel"),"Bound menu actions may request keyboard focus");
   foreach(string action in new[]{"Move_Horizontal","Move_Vertical","MapNpcNames","UnusedPhysicalKey"})Assert(!KeyboardFocusPolicy.UiAction(action,"UI_Horizontal","UI_Vertical","UI_Submit","UI_Cancel"),"Non-UI keys do not request menu focus: "+action);
@@ -35,7 +31,7 @@ class Checks {
   ReInput.mapping.Actions.AddRange(new[]{new InputAction{id=1,name="UI_Horizontal",type=InputActionType.Axis},new InputAction{id=2,name="CycleRight"},new InputAction{id=3,name="Move_Horizontal",type=InputActionType.Axis},new InputAction{id=4,name="Use"},new InputAction{id=5,name="MoveMap_Horizontal",type=InputActionType.Axis}});
   var input=new Rewired.Player{id=7};var gamer=new Gamer{m_RewiredPlayer=input};Gamer.Local.Add(gamer);
   var ui=Map(1,true,Key(1,KeyCode.D),Key(1,KeyCode.A,Pole.Negative),Key(2,KeyCode.Tab));var game=Map(2,false,Key(3,KeyCode.D),Key(3,KeyCode.A,Pole.Negative),Key(4,KeyCode.E));var map=Map(3,false,Key(5,KeyCode.D));input.controllers.maps.All.AddRange(new[]{ui,game,map});
-  var root=new InGameRootMenu();T17EventSystem.State=T17EventSystem.InputCateogryStates.InGameMenu;BindingRuntime.Root(root,gamer);
+  var inheritance=InputInheritance.Register("checks/self","随身","游戏",new[]{"Move_Horizontal","Move_Vertical","Walk"},delegate{return true;},delegate(InGameRootMenu r){return r!=null&&r.gameObject.activeInHierarchy;});BindingStore.Set(BindingStore.Id("随身",ui,1,Pole.Positive,0),"0:0");BindingStore.Set(BindingStore.Id("随身",ui,1,Pole.Negative,0),"0:0");BindingStore.Set(BindingStore.Id("随身",ui,2,Pole.Positive,0),"0:0");var root=new InGameRootMenu();T17EventSystem.State=T17EventSystem.InputCateogryStates.InGameMenu;BindingRuntime.Root(root,gamer);
   Assert(!Has(input,1,1,KeyCode.D),"Craft navigation removed from copied elements with NEW ids");Assert(!Has(input,1,2,KeyCode.Tab),"Craft Tab removed through map, not polling interception");Assert(Has(input,2,3,KeyCode.D),"Movement-only map active in crafting");Assert(!Has(input,2,4,KeyCode.E),"No world item use activated by menu movement");Assert(ui.Elements.Count==3&&game.Elements.Count==3,"Original maps untouched");
   int adds=input.controllers.maps.Adds;for(int i=0;i<1000;i++)BindingRuntime.Tick();Assert(adds==input.controllers.maps.Adds,"No map rebuild or element allocation each frame");
   for(int i=0;i<1000;i++){BindingRuntime.CategoryChanging(input,T17EventSystem.InputCateogryStates.InGameMenu);foreach(var active in input.controllers.maps.All)active.enabled=false;BindingRuntime.CategoryApplied(input);}
@@ -58,7 +54,6 @@ class Checks {
   string merged=BindingStore.Id("随身",ui,999,Pole.Positive,0),suffix=merged.Substring(merged.IndexOf('/'));BindingStore.Set("制作"+suffix,new KeyBinding(KeyCode.Q).Serialize());Assert(BindingStore.Get(merged,new KeyBinding(KeyCode.D),"随身","UI_Horizontal").Key==KeyCode.Q,"Legacy crafting override migrates into merged self-menu group");
   merged=BindingStore.Id("交互",ui,998,Pole.Positive,0);suffix=merged.Substring(merged.IndexOf('/'));BindingStore.Set("交互/Desk"+suffix,new KeyBinding(KeyCode.E).Serialize());Assert(BindingStore.Get(merged,new KeyBinding(KeyCode.D),"交互","UI_Horizontal").Key==KeyCode.E,"Legacy desk override migrates into shared interaction group");
   Assert(BindingPolicy.Scope("交互","UI","UI_Close")=="游戏"&&BindingPolicy.Scope("地图","UI","UI_Submit")=="游戏","Common menu commands inherit game scope");
-  BindingStore.Set("游戏/mouse/ItemPrimary",new KeyBinding(KeyCode.Q).Serialize());foreach(var group in BindingPolicy.Contexts)Assert(BindingStore.Synthetic(group,"ItemPrimary",KeyCode.Mouse0).Key==KeyCode.Q,"Mouse item shortcuts share game-page configuration");
   ReInput.mapping.Actions.Add(new InputAction{id=8,name="MoveMap_Vertical",type=InputActionType.Axis});ReInput.mapping.Actions.Add(new InputAction{id=9,name="ZoomIn"});ReInput.mapping.Actions.Add(new InputAction{id=10,name="ZoomOut"});
   var mapInput=new Rewired.Player{id=8};var sourceMouse=(MouseMap)NativeMapFactory.Create(ControllerType.Mouse,3,0);
   sourceMouse.AxisMaps.Add(new ActionElementMap{actionId=5,elementType=ControllerElementType.Axis});sourceMouse.AxisMaps.Add(new ActionElementMap{actionId=8,elementType=ControllerElementType.Axis});

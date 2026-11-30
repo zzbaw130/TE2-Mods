@@ -51,7 +51,7 @@ namespace TE2_Qol
             {
                 if(!hud.HasPerformedFirstTimeInitialise())continue;
                 if(Plugin.BackpackCapacity()==6)NativeInventoryState.Restore(hud,"m_ExpandItemList");
-                hud.PopulateWithItemContainer(false);HudPaging.Adjust(hud);
+                hud.PopulateWithItemContainer(false);BackpackHud.Adjust(hud);
             }
             foreach(var desk in SceneObjects<DeskMenu>())
             {

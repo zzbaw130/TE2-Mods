@@ -1,9 +1,9 @@
-param([string]$GameDir='D:\SteamLibrary\steamapps\common\The Escapists 2',[string]$PluginPath=(Join-Path $PSScriptRoot '..\src\TE2_Qol\bin\Release\TE2_Qol.dll'))
+param([string]$GameDir='D:\SteamLibrary\steamapps\common\The Escapists 2',[string]$PluginPath=(Join-Path $PSScriptRoot '..\src\TE2_ModMenu\bin\Release\TE2_ModMenu.dll'))
 $ErrorActionPreference='Stop'
 Add-Type -Path (Join-Path $GameDir 'BepInEx\core\Mono.Cecil.dll')
 $mod=[Mono.Cecil.AssemblyDefinition]::ReadAssembly($PluginPath)
 try{
- $page=$mod.MainModule.Types|Where-Object Name -eq 'QoLMenuPage'
+ $page=$mod.MainModule.Types|Where-Object Name -eq 'ModMenuPage'
  $layout=$page.Methods|Where-Object Name -eq 'LayoutGroups'
  $calls=@($layout.Body.Instructions|Where-Object {$_.Operand -is [Mono.Cecil.MethodReference]}|ForEach-Object Operand)
  if(!($calls|Where-Object {$_.DeclaringType.Name -eq 'GameObject' -and $_.Name -eq 'SetActive'})){throw 'Fold must toggle existing editor rows'}

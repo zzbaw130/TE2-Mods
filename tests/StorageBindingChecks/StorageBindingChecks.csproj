@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+ <PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>
+ <ItemGroup>
+  <Compile Include="../../src/TE2_Qol/DeskClickRoute.cs" />
+  <Compile Include="../../src/TE2_Qol/DeskTabMemory.cs" />
+  <Compile Include="../../src/TE2_Qol/HudDisplayPolicy.cs" />
+  <Compile Include="../../src/TE2_Qol/CapacityPolicy.cs" />
+  <Compile Include="../../src/TE2_Qol/InventoryDiscardPolicy.cs" />
+  <Compile Include="../../src/TE2_Qol/RetiredStorageSettings.cs" />
+  <Compile Include="../../src/TE2_ModMenu/Input/BindingPolicy.cs" />
+  <Compile Include="../../src/TE2_ModMenu/Input/BindingRecommendations.cs" />
+  <Reference Include="UnityEngine"><HintPath>D:/SteamLibrary/steamapps/common/The Escapists 2/TheEscapists2_Data/Managed/UnityEngine.dll</HintPath></Reference>
+ </ItemGroup>
+</Project>

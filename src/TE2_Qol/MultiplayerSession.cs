@@ -238,7 +238,7 @@ namespace TE2_Qol
             {_refreshInventory=false;LiveCapacity.RefreshInterfaces();}
             if(_refreshUi)
             {
-                _refreshUi=false;QoLMenuPage.RefreshNetworkState();
+                _refreshUi=false;TE2_ModMenu.MenuApi.NotifyChanged("com.trisoil.esc2tweaks");
             }
         }
     }

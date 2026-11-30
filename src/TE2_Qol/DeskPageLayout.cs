@@ -2,7 +2,6 @@ using System;
 using UnityEngine;
 namespace TE2_Qol
 {
-    internal enum DeskDefaultTab { 工作台, 隐藏隔间 }
     internal struct DeskPageLayout
     {
         internal Rect DrawerHeader,DrawerGrid,HiddenHeader,HiddenGrid;

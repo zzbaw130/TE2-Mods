@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+ <PropertyGroup><OutputType>Exe</OutputType><AssemblyName>ModMenuChecks</AssemblyName><TargetFramework>net10.0</TargetFramework><Nullable>disable</Nullable><ImplicitUsings>disable</ImplicitUsings></PropertyGroup>
+ <ItemGroup>
+  <Reference Include="TE2_ModMenu"><HintPath>../../src/TE2_ModMenu/bin/Release/TE2_ModMenu.dll</HintPath></Reference>
+  <Reference Include="BepInEx"><HintPath>D:\SteamLibrary\steamapps\common\The Escapists 2\BepInEx\core\BepInEx.dll</HintPath></Reference>
+  <Reference Include="UnityEngine"><HintPath>D:\SteamLibrary\steamapps\common\The Escapists 2\TheEscapists2_Data\Managed\UnityEngine.dll</HintPath></Reference>
+  <Reference Include="Assembly-CSharp"><HintPath>D:\SteamLibrary\steamapps\common\The Escapists 2\TheEscapists2_Data\Managed\Assembly-CSharp.dll</HintPath></Reference>
+  <Reference Include="Mono.Cecil"><HintPath>D:\SteamLibrary\steamapps\common\The Escapists 2\BepInEx\core\Mono.Cecil.dll</HintPath></Reference>
+ </ItemGroup>
+<ItemGroup><Reference Include="Rewired_Core"><HintPath>D:/SteamLibrary/steamapps/common/The Escapists 2/TheEscapists2_Data/Managed/Rewired_Core.dll</HintPath></Reference></ItemGroup></Project>

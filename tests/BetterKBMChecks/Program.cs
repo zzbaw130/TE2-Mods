@@ -1,0 +1,31 @@
+using BepInEx.Configuration;
+using TE2_ModMenu;
+using TE2_BetterKBM;
+using Mono.Cecil;
+using System.Reflection;
+int passed=0;
+void Check(bool ok,string message){if(!ok)throw new Exception(message);passed++;}
+var temp=Path.Combine(args[0],"_mod_work","BetterKBMChecks",Guid.NewGuid().ToString("N"));Directory.CreateDirectory(temp);
+var fixture=Path.Combine(temp,"TE2_ModMenu.bindings.cfg");File.WriteAllText(fixture,"[界面绑定]\n地图/mouse/MapNpcNames = 0:0\n地图/mouse/MapPlaceNames = 103:4\n游戏/mouse/HudUseDrop = 324:0\n");
+BindingStore.Initialize(new ConfigFile(fixture,false));
+var actions=ExternalBindings.Parse(File.ReadAllText(args[1]),"TE2_BetterKBM",Assembly.GetExecutingAssembly());
+Check(actions.Count==5&&actions.All(a=>a.PollOnly&&a.Pressed==null),"polling gestures need no callback");
+foreach(var a in actions){ExternalBindings.ImportLegacy(a);ExternalBindings.Add(a);}
+var npc=actions.Single(a=>a.Id.EndsWith("/MapNpcNames"));var place=actions.Single(a=>a.Id.EndsWith("/MapPlaceNames"));var hud=actions.Single(a=>a.Id.EndsWith("/HudUseDrop"));
+Check(npc.Binding.Key==UnityEngine.KeyCode.None,"explicit old unbinding preserved");
+Check(BindingStore.Raw(place.StoreId)=="103:4","custom key and modifiers preserved");
+Check(BindingStore.Raw(hud.StoreId)=="324:0","RMB binding preserved");
+BindingStore.Set(npc.StoreId,"inherit");ExternalBindings.ImportLegacy(npc);Check(BindingStore.Raw(npc.StoreId)=="inherit","later reset to default never reimports legacy");
+Check(ExternalBindings.Shared(hud.Id,"UI_Drop")&&ExternalBindings.Shared("UI_Submit","TE2_BetterKBM/ItemPrimary"),"related native actions may share a gesture");
+Check(!ExternalBindings.Shared(place.Id,"ZoomIn"),"unrelated action conflicts stay enforced");
+var own=Path.Combine(temp,"TE2_BetterKBM.cfg");var qol=Path.Combine(temp,"te2qol.cfg");var core=Path.Combine(temp,"TE2_ModMenu.cfg");
+File.WriteAllText(qol,"[兼容]\n操作体验配置迁移版本 = 1\n[地图]\n滚轮缩放步长 = 0.6\n");File.WriteAllText(core,"[地图]\n滚轮缩放步长 = 0.8\n");Check(ZoomMigration.Capture(temp)==.6f,"already-migrated QoL zoom wins");
+File.WriteAllText(qol,"[地图]\n滚轮缩放步长 = 0.6\n");Check(ZoomMigration.Capture(temp)==.8f,"pre-migration core zoom wins");
+File.WriteAllText(own,"[地图]\n滚轮缩放步长 = 0.3\n");Check(ZoomMigration.Capture(temp)==null,"new business config wins on later starts");
+File.Delete(own);File.WriteAllText(core,"[地图]\n滚轮缩放步长 = NaN\n");Check(ZoomMigration.Capture(temp)==.6f,"invalid legacy value skipped");
+Check(File.ReadAllText(qol).Contains("0.6")&&BindingStore.Raw("地图/mouse/MapNpcNames")=="0:0","legacy files and bindings retained");
+using var framework=ModuleDefinition.ReadModule(typeof(MenuApi).Assembly.Location);using var business=ModuleDefinition.ReadModule(args[2]);
+Check(!framework.Types.Any(t=>t.Name=="HudItemActions"||t.Name=="MapNameControls"||t.Name=="SaveModeDiagnostics"||t.Name=="ProfileHotkeyPatches"),"framework has no extracted behaviors");
+Check(!business.AssemblyReferences.Any(r=>r.Name=="TE2_Qol"),"BetterKBM has no QoL dependency");
+Check(business.Types.Any(t=>t.Name=="HudItemActions")&&business.Types.Any(t=>t.Name=="MapControlPatches"),"business patches in standalone assembly");
+Console.WriteLine(passed+" focused migration and boundary checks passed.");

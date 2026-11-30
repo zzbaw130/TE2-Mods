@@ -53,8 +53,8 @@ public class T17EventSystem {public enum InputCateogryStates{Disabled,MainFronte
 public class T17TabPanel {public Gamer CurrentGamer;}
 public class T17RewiredStandaloneInputModule {public static void ForceTextRefresh(){}public T GetComponent<T>() where T:new(){return new T();}}
 public static class Localization {private static string m_LastTranslatedInput;public static void SetCache(string value){m_LastTranslatedInput=value;}public static string Cache(){return m_LastTranslatedInput;}public static string GetPCInputTranslation(string s){return s;}}
-namespace TE2_KeyboardTweak {
- internal static class Plugin {public static BepInEx.Configuration.ConfigEntry<bool> Walking=new BepInEx.Configuration.ConfigEntry<bool>(true);public static LogSink Log=new LogSink();}internal class LogSink {public void LogError(object s){throw new Exception(s.ToString());}}
+namespace TE2_ModMenu {
+ internal static class KeyboardRuntime {public static BepInEx.Configuration.ConfigEntry<bool> Walking=new BepInEx.Configuration.ConfigEntry<bool>(true);public static LogSink Log=new LogSink();}internal class LogSink {public void LogError(object s){throw new Exception(s.ToString());}}
  internal static class SelfMenuMovement {internal static bool CanMove(InGameRootMenu root){return root!=null&&root.gameObject.activeInHierarchy;}}
- internal static class BindingEditor {internal static bool ApplicableUnbound(string c,string category,string action){return TE2_KeyboardTweak.BindingPolicy.OfferUnbound(c,category,action);}}
+ internal static class BindingEditor {internal static bool ApplicableUnbound(string c,string category,string action){return TE2_ModMenu.BindingPolicy.OfferUnbound(c,category,action);}}
 }

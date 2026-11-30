@@ -1,7 +1,8 @@
+using TE2_BetterKBM;
 using System;
 using System.Reflection;
 using TE2_Qol;
-using TE2_KeyboardTweak;
+using TE2_ModMenu;
 class Program {
  static int count;
  static void Check(bool v,string n){count++;if(!v)throw new Exception(n);}
