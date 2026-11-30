@@ -86,6 +86,7 @@ namespace TE2_ModMenu
         private void BuildRows(List<ControllerMap> maps)
         {
             BindingStore.ApplyGameDefaults();
+            BindingCatalog.ImportClose(maps);
             _rows.Clear();_conflicts.Clear();_index.Clear();
             var existing=new HashSet<int>();foreach(var map in maps)if(map.controllerType==ControllerType.Keyboard||map.controllerType==ControllerType.Mouse)foreach(var element in map.GetElementMaps())existing.Add(element.actionId);
             foreach(var map in maps)
@@ -103,6 +104,10 @@ namespace TE2_ModMenu
                 }
                 foreach(var action in ReInput.mapping.Actions)if(!map.ContainsAction(action.id)&&ApplicableUnbound(_context,category.name,action.name)&&!(BindingGroups.Collapsed(action.name)&&existing.Contains(action.id)))
                     foreach(var pole in action.type==InputActionType.Axis&&!BindingGroups.Collapsed(action.name)?new[]{Pole.Positive,Pole.Negative}:new[]{Pole.Positive})Make(map,action,pole,0,BindingGroups.MissingDefault(action.name),false,category.name,true);
+            }
+            if(BindingCatalog.CommonCloseContext(_context)&&BindingCatalog.CloseAction()!=null){
+                var close=NewRow("common/UI_Close","UI_Close",Pole.Positive,false,BindingGroups.Caption("UI_Close"),_context=="游戏");
+                close.Targets.Add(new Target{Id=BindingCatalog.CloseBindingId,Context="游戏",Action="UI_Close",Original=new KeyBinding(KeyCode.Q),Default=new KeyBinding(KeyCode.Q)});
             }
             if(_context=="地图")
             {
@@ -135,7 +140,7 @@ namespace TE2_ModMenu
         }
         private void Make(ControllerMap map,InputAction action,Pole pole,int index,KeyBinding original,bool analog,string category,bool visible)
         {
-            if(BindingGroups.Locked(action.name,original))return;
+            if(action.name=="UI_Close"||BindingGroups.Locked(action.name,original))return;
             string suffix=action.type==InputActionType.Axis&&!analog?(pole==Pole.Positive?action.positiveDescriptiveName:action.negativeDescriptiveName):string.Empty;
             string localized;Localization.Get(("Text.RewiredAction."+action.name+suffix).Replace(" ",string.Empty),out localized,Localization.GameSupportedLanguages.Unset);
             string title=BindingDescriptions.Caption(action.name,localized,pole==Pole.Positive,analog);if(string.IsNullOrEmpty(title))return;

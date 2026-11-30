@@ -79,4 +79,19 @@ Check(BindingGroups.Effective("MoveMap0",new KeyBinding(KeyCode.None),"native","
 foreach(var page in new[]{"随身","交互"})foreach(var action in new[]{"UI_Horizontal","UI_Vertical","CycleLeft","CycleRight","UI_CycleLeft","UI_CycleRight"})Check(BindingGroups.Effective(action,new KeyBinding(KeyCode.A),"native",page,page+"/1/0/Keyboard/1/Positive/0").Key==KeyCode.None,"page navigation defaults unbound: "+page+action);
 Check(BindingGroups.Effective("UI_Close",new KeyBinding(KeyCode.Backspace),"native","随身").Key==KeyCode.Q,"shared non-Escape close remains available");
 Check(BindingGroups.Effective("CycleFilter2",new KeyBinding(KeyCode.Q),"113:0","地图").Key==KeyCode.Q,"existing explicit map preference preserved");
+
+BindingRuntime.RestoreAll();Gamer.Local.Clear();
+ReInput.mapping.Categories.Add(new InputMapCategory{id=7,name="PCPause"});
+var menuPlayer=new Rewired.Player{id=4};var menuGamer=new Gamer{m_RewiredPlayer=menuPlayer};Gamer.Local.Add(menuGamer);
+var menuDefaults=Map(0);var escapeOnly=Map(1,Key(4,KeyCode.Escape),Key(5,KeyCode.Escape));var inactiveClose=Map(7,Key(4,KeyCode.Backspace),Key(10,KeyCode.Space));inactiveClose.enabled=false;menuPlayer.controllers.maps.All.AddRange(new[]{menuDefaults,escapeOnly,inactiveClose});
+BindingStore.Set(BindingCatalog.CloseBindingId,"native");T17EventSystem.State=T17EventSystem.InputCateogryStates.InGameMenu;
+var root=new InGameRootMenu{m_CurrentInGameMenuType=InGameRootMenu.InGameMenuTypeToOpen.MainSelf};BindingRuntime.Root(root,menuGamer);
+Check(Has(menuPlayer,4,KeyCode.Q)&&Has(menuPlayer,4,KeyCode.Escape),"self menu gets editable Q alongside fixed Escape even when its original close key is Escape only");
+Check(menuPlayer.controllers.maps.All.Any(m=>m.enabled&&m.categoryId==1&&m.GetElementMaps().Any(e=>e.actionId==4&&e.keyCode==KeyCode.Q)),"close is assigned to the enabled native UI category");
+Check(!Has(menuPlayer,10,KeyCode.Space)&&!Has(menuPlayer,4,KeyCode.Backspace),"inactive gameplay keys and stale Backspace are not enabled");
+root.m_CurrentInGameMenuType=InGameRootMenu.InGameMenuTypeToOpen.Desk;BindingRuntime.Root(root,menuGamer);Check(Has(menuPlayer,4,KeyCode.Q),"workbench/interaction context has the same Q close action");
+BindingStore.Set(BindingCatalog.CloseBindingId,"114:0");BindingRuntime.Tick();Check(Has(menuPlayer,4,KeyCode.R)&&!Has(menuPlayer,4,KeyCode.Q),"remapping common close replaces Q on the active UI map");
+BindingStore.Set(BindingCatalog.CloseBindingId,"0:0");BindingRuntime.Tick();Check(!Has(menuPlayer,4,KeyCode.R)&&!Has(menuPlayer,4,KeyCode.Q)&&Has(menuPlayer,4,KeyCode.Escape),"unbinding common close leaves fixed Escape intact");
+BindingStore.Set(BindingCatalog.CloseBindingId,"native");BindingRuntime.Tick();Check(Has(menuPlayer,4,KeyCode.Q),"restoring common close default restores Q");
+
 Console.WriteLine(passed+" grouped binding and runtime checks passed.");

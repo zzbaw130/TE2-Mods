@@ -395,3 +395,10 @@ PowerShell 校验脚本以异常表示失败；**不能把未定义或残留的 
 * BindingRuntime仅让Mouse原生Axis在inherit/native时旁路按钮改绑，保留鼠标滚轮缩放/拖动轴；Keyboard轴元素也经过默认规则，防止导航默认None而原生键盘轴仍生效。手柄保持原生。ModMenuPage改用空的ExpandedGroups集合，初始各组均收起，会话内手动展开状态保持。
 * 关闭路径核对：原生CraftingMenu.Update监听Hotkey_CraftingMenu松键并RequestCloseContainer；JournalFavoursMenu同理Hotkey_Journal。原生Player.ProcessShowSelfMenu只打开/切换C/J，档案重复H关闭来自BetterKBM.ProfileHotkeyPatches。原生ProcessCloseContainer监听UI_Close且要求m_OpenContainer有效（原版Backspace，当前默认Q），并在必要时结束交互；Payphone/JobBoard等小页面还有各自UI_Cancel检查，不能泛称所有交互页都一定响应Q。停止互动不是关闭页面动作。
 * 编译受影响两插件0警告0错误；109项聚焦检查涵盖新默认、保留明确自定义、虚拟拖动默认及共享关闭Q。只替换两个DLL，不修改个人配置，不自动启动游戏。
+
+## 29. 通用关闭键接入活动菜单映射（2026-11-30）
+
+* ModMenu1.5.2，其他插件不变。用户实机报告设置显示Q但工作台/制作/交互无响应，前版仅按原元素改键/隐藏Esc，未保证可编辑的关闭键进入菜单实际启用的Default/UI类别；Backspace模板在停用类别、或当前模板只有固定Esc时均可能漏掉Q。旧测试只覆盖已启用UI内有Backspace的布局，不能证明实机关闭有效。
+* BindingCatalog新增稳定CloseBindingId=游戏/native/UI_Close、CloseAction/CloseSource/ImportClose。选择当前已启用Keyboard UI（否则Default）承载一份可编辑关闭映射；不启用PCPause或其他非菜单类别。原Esc别名保留，旧非Esc关闭元素从临时映射删除，避免残留Backspace/重复来源。默认Q、用户改键/解绑与恢复默认均读此一个ID；地图继续固定Esc。
+* 编辑器跳过旧原生UI_Close元素/旧虚拟元素，游戏页显示唯一关闭行，随身/交互页作为共享冲突目标继承，不增加页面独有默认键。首次导入旧非Esc关闭元素的显式改键/解绑（优先UI来源）；无显式值则native。保留原旧cfg，不调用页面关闭函数，不硬编码轮询Q；游戏原生ProcessCloseContainer继续消费UI_Close动作及其RPC。
+* 116项聚焦检查通过，新增禁用PCPause内Backspace、菜单仅Esc源、Self/Desk实际活动UI类别注入Q、改为R、解绑保留Esc、默认恢复Q场景。编译基础插件0警告0错误；确认退出后仅替换该DLL，未自动启动实机测试。

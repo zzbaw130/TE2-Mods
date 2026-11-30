@@ -67,6 +67,7 @@ namespace TE2_ModMenu
             Restore(state);state.Context=context;state.Revision=revision;
             if(!BindingPolicy.Play(context))return;
             var maps=new List<ControllerMap>(input.controllers.maps.GetAllMaps());
+            if(BindingCatalog.CommonCloseContext(context))BindingCatalog.ImportClose(maps);
             var assignments=new List<Assignment>();
             var desktopActions=new HashSet<int>();foreach(var map in maps)if(map.controllerType==ControllerType.Keyboard||map.controllerType==ControllerType.Mouse)foreach(var element in map.GetElementMaps())desktopActions.Add(element.actionId);
             try
@@ -89,6 +90,9 @@ namespace TE2_ModMenu
                         if(!original.enabled&&!inheritedAction)
                         {copy.DeleteElementMap(copyElement.id);continue;}
                         string group=action.id+"/"+element.axisContribution;int index;slots.TryGetValue(group,out index);slots[group]=index+1;
+                        // Editable close is injected once into an enabled UI map.
+                        // Keep immutable Escape aliases, remove stale Backspace copies.
+                        if(action.name=="UI_Close"&&BindingCatalog.CommonCloseContext(context)&&!BindingGroups.Locked(action.name,From(element,original.controllerType))){copy.DeleteElementMap(copyElement.id);continue;}
                         string bindingContext=BindingPolicy.Scope(inheritedAction?inheritedSource:context,category.name,action.name);
                         string id=BindingStore.Id(bindingContext,original,action.id,element.axisContribution,index);
                         if(element.elementType==ControllerElementType.Axis&&original.controllerType==ControllerType.Mouse&&!BindingGroups.Locked(action.name,From(element,original.controllerType))&&(BindingStore.Raw(id)=="inherit"||BindingStore.Raw(id)=="native"))continue;
@@ -114,6 +118,10 @@ namespace TE2_ModMenu
                         assignments.Add(new Assignment{Source=source,Action=action,Pole=Pole.Positive,Key=key});
                     }
                 }
+                if(BindingCatalog.CommonCloseContext(context)){
+                    var action=BindingCatalog.CloseAction();var source=BindingCatalog.CloseSource(maps);
+                    if(action!=null&&source!=null){var key=BindingStore.Get(BindingCatalog.CloseBindingId,new KeyBinding(KeyCode.Q),"游戏","UI_Close");assignments.Add(new Assignment{Source=source,Action=action,Pole=Pole.Positive,Key=key});}
+                }
                 // Resolve after ALL original entries have been removed. A keyboard
                 // binding may target a mouse action, and vice versa, without a later
                 // row deleting a freshly added element with the same numeric id.
@@ -133,7 +141,7 @@ namespace TE2_ModMenu
                     Add(destination.Copy,assignment.Action,assignment.Pole,assignment.Key);
                 }
                 foreach(var map in state.Maps)input.controllers.maps.AddMap(map.Copy.controllerType,map.ControllerId,map.Copy,true);
-                state.FailedContext=null;state.FailedRevision=-1;
+                state.Revision=Revision(state,context);state.FailedContext=null;state.FailedRevision=-1;
                 RefreshPrompts();
             }
             catch(Exception e){Restore(state);state.Context=context;state.Revision=revision;state.FailedContext=context;state.FailedRevision=revision;KeyboardRuntime.Log.LogError("[context bindings; original maps restored; retry after settings/context change] "+e);}

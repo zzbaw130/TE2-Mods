@@ -22,7 +22,7 @@ namespace TE2_ModMenu
         internal static bool MapCommon(string action)
         {return action=="UI_Close"||action=="UI_Cancel"||action=="OpenMainMap"||action=="Pause";}
         internal static bool OfferUnbound(string context,string category,string action)
-        {return Include(context,category,action)&&(Navigation(action)||MiniAction(action)||Normalize(context)=="游戏"&&category=="Default"&&BindingGroups.Collapsed(action));}
+        {return action!="UI_Close"&&Include(context,category,action)&&(Navigation(action)||MiniAction(action)||Normalize(context)=="游戏"&&category=="Default"&&BindingGroups.Collapsed(action));}
         internal static bool DefaultUnbound(string context,string action){return false;}
         internal static bool Conflicts(string aContext,string bContext,string aKey,string bKey)
         {return Normalize(aContext)==Normalize(bContext)&&!string.IsNullOrEmpty(aKey)&&aKey!="None"&&aKey==bKey;}
