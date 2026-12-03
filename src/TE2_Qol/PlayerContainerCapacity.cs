@@ -9,6 +9,16 @@ namespace TE2_Qol
         private static readonly HashSet<ItemContainer> Restoring=new HashSet<ItemContainer>();
         private static readonly Dictionary<ItemContainer,int[]> PendingOwnership=new Dictionary<ItemContainer,int[]>();
         private static int _restoreDepth;
+        internal static bool RestoringItems {get{return _restoreDepth>0;}}
+        internal static void RestoreNative()
+        {
+            foreach(var pair in NativeSizes)
+            {
+                var c=pair.Key;if(c==null||(!IsPlayerBackpack(c)&&!IsPlayerDesk(c)))continue;
+                if(IsPlayerDesk(c)){c.m_MaxSize=12;c.m_MaxHiddenSize=6;}
+                else{c.m_MaxSize=6;c.m_MaxHiddenSize=NativeHiddenSizes[c];}
+            }
+        }
         internal static void Remember(ItemContainer c)
         {if(c!=null&&!NativeSizes.ContainsKey(c)){NativeSizes[c]=c.m_MaxSize;NativeHiddenSizes[c]=c.m_MaxHiddenSize;}}
         internal static void Forget(ItemContainer c){NativeSizes.Remove(c);NativeHiddenSizes.Remove(c);Restoring.Remove(c);PendingOwnership.Remove(c);}

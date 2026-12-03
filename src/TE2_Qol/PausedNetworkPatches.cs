@@ -9,7 +9,9 @@ namespace TE2_Qol
     // Network deadlines and snapshot transport must advance while world time is frozen.
     internal static class PausedNetwork
     {
-        internal static float Clock(){return Time.unscaledTime;}
+        private static float _clockOffset;
+        internal static void SetClockOffset(float offset){_clockOffset=offset;}
+        internal static float Clock(){return Time.unscaledTime+_clockOffset;}
         internal static void Tick()
         {
             if(!GamePause.Active||PhotonNetwork.offlineMode||PhotonNetwork.room==null)return;

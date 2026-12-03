@@ -29,7 +29,7 @@ namespace TE2_ModMenu
             if(owner==null||enabled==null)throw new ArgumentNullException("owner/enabled");
             return InputInheritance.Register(owner.Info.Metadata.GUID+"/"+ExternalBindings.Identifier(id),
                 ExternalBindings.Context(target),ExternalBindings.Context(source),actions,
-                delegate{return owner!=null&&owner.isActiveAndEnabled&&enabled();},available);
+                delegate{return owner!=null&&owner.isActiveAndEnabled&&LifecycleControl.Enabled(owner.Info.Metadata.GUID)&&enabled();},available);
         }
         public static MappedActionInput GetActionInput(Rewired.Player player,string action,ControllerType device)
         {return ActionInputReader.Read(player,action,device);}
@@ -37,7 +37,7 @@ namespace TE2_ModMenu
         {return ActionInputReader.HeldExcept(player,action,excluded);}
         private static readonly KeyBinding Unbound=new KeyBinding(KeyCode.None);
         public static KeyBinding GetBinding(string pluginId,string id)
-        {foreach(var action in ExternalBindings.All)if(action.Id==pluginId+"/"+id)return action.Binding;return Unbound;}
+        {if(!LifecycleControl.Enabled(pluginId))return Unbound;foreach(var action in ExternalBindings.All)if(action.Id==pluginId+"/"+id)return action.Binding;return Unbound;}
         public static bool IsContext(Rewired.Player player,KeyboardPage page)
         {return player!=null&&BindingRuntime.Context(player)==ExternalBindings.Context(page);}
         public static IDisposable RegisterPointerFilter(BaseUnityPlugin owner,string id,int priority,Func<T17Button,UnityEngine.EventSystems.PointerEventData,bool> filter)
@@ -49,9 +49,25 @@ namespace TE2_ModMenu
     }
     internal sealed class ExternalBinding
     {
-        internal string Id,Name,Page,OwnerName;
+        internal string Id,Name,Page,OwnerName,NameKey,OwnerNameKey;
+        internal LocalizationTable Localization=LocalizationTable.Empty;
+        private string _ownerId;
+        internal string OwnerId {get{return _ownerId??(_ownerId=Id.Substring(0,Id.IndexOf('/')));}}
         internal bool Visible=true;
-        internal string DisplayName {get{return ActionLabels.Qualify(OwnerName??Id.Split('/')[0],Name);}}
+        internal string DisplayName
+        {
+            get
+            {
+                string owner=OwnerName??Id.Split('/')[0],name=Name;
+                if(NameKey!=null||OwnerNameKey!=null)
+                {
+                    string language=LocalizationApi.CurrentLanguage;
+                    if(OwnerNameKey!=null)owner=Localization.GetText(OwnerNameKey,language,owner);
+                    if(NameKey!=null)name=Localization.GetText(NameKey,language,name);
+                }
+                return ActionLabels.Qualify(owner,name);
+            }
+        }
         internal string[] Contexts,LegacyBindingIds,SharedInputWith;
         internal bool PollOnly;
         internal KeyBinding Default;
@@ -59,7 +75,7 @@ namespace TE2_ModMenu
         internal string LegacyFile,LegacySection,LegacyKey;
         internal string StoreId {get{return Page+"/mods/"+Id;}}
         internal KeyBinding Binding {get{return BindingStore.Get(StoreId,Default,Page,Id);}}
-        internal bool Active(string context){return Array.IndexOf(Contexts,context)>=0;}
+        internal bool Active(string context){return LifecycleControl.Enabled(OwnerId)&&Array.IndexOf(Contexts,context)>=0;}
     }
     internal static class ExternalBindings
     {
@@ -74,10 +90,11 @@ namespace TE2_ModMenu
         {if(string.IsNullOrEmpty(id))throw new FormatException("Action id required.");foreach(char c in id)if(!char.IsLetterOrDigit(c)&&c!='_'&&c!='-'&&c!='.')throw new FormatException("Invalid action id.");return id;}
         internal static KeyBinding From(KeyboardShortcut shortcut)
         {ModifierKeyFlags mods=ModifierKeyFlags.None;foreach(var key in shortcut.Modifiers){if(!Rewired.Keyboard.IsModifierKey(key))throw new FormatException("Shortcut modifiers must be modifier keys.");mods|=Rewired.Keyboard.KeyCodeToModifierKeyFlags(key);}return new KeyBinding(shortcut.MainKey,mods);}
-        internal static List<ExternalBinding> Parse(string json,string expectedId,Assembly assembly)
+        internal static List<ExternalBinding> Parse(string json,string expectedId,Assembly assembly,LocalizationTable localization=null)
         {
             var root=JObject.Parse(json);if((string)root["pluginId"]!=expectedId||(root["schemaVersion"]==null||root["schemaVersion"].ToString()!="1"))throw new FormatException("Invalid keybind manifest owner/version.");
             var items=root["actions"] as JArray;if(items==null)throw new FormatException("actions must be an array.");
+            var texts=localization??LocalizationTable.Parse(root["localization"]);string ownerNameKey=texts.Reference(root["nameKey"]);
             var result=new List<ExternalBinding>();var ids=new HashSet<string>();
             foreach(var item in items)
             {
@@ -86,6 +103,7 @@ namespace TE2_ModMenu
                 string raw=(string)item["default"];if(raw==null)throw new FormatException("Default shortcut required.");var shortcut=KeyboardShortcut.Deserialize(raw);
                 if(shortcut.MainKey==KeyCode.None&&raw!="None"&&raw!="")throw new FormatException("Invalid shortcut.");
                 var entry=new ExternalBinding{Id=expectedId+"/"+id,Name=(string)item["name"]??id,OwnerName=(string)root["name"]??expectedId,Visible=(bool?)item["visible"]??true,Page=Context(page),Contexts=Contexts(page,pages.ToArray()),Default=From(shortcut),PollOnly=(bool?)item["pollOnly"]??false,Pressed=((bool?)item["pollOnly"]??false)?null:Handler((string)item["handler"],assembly)};
+                entry.Localization=texts;entry.NameKey=texts.Reference(item["nameKey"]);entry.OwnerNameKey=ownerNameKey;
                 var legacyIds=item["legacyBindingIds"] as JArray;if(legacyIds!=null){var values=new List<string>();foreach(var value in legacyIds){string text=(string)value;if(string.IsNullOrEmpty(text))throw new FormatException("Legacy binding id required.");values.Add(text);}entry.LegacyBindingIds=values.ToArray();}
                 var shared=item["sharedInputWith"] as JArray;if(shared!=null){var values=new List<string>();foreach(var value in shared)values.Add((string)value);entry.SharedInputWith=values.ToArray();}
                 if(item["onRegistered"]!=null)entry.Registered=Handler((string)item["onRegistered"],assembly);
@@ -126,7 +144,7 @@ namespace TE2_ModMenu
                         {
                             string legacy=Path.Combine(Paths.ConfigPath,action.LegacyFile);
                             if(File.Exists(legacy))
-                            {var cfg=new ConfigFile(legacy,false);cfg.SaveOnConfigSet=false;var raw=cfg.Bind(action.LegacySection,action.LegacyKey,"F9").Value;var key=From(KeyboardShortcut.Deserialize(raw));if(key.Serialize()!=action.Default.Serialize())BindingStore.Set(action.StoreId,key.Serialize());}
+                            {var raw=LegacyValue(legacy,action.LegacySection,action.LegacyKey);if(raw!=null){var key=From(KeyboardShortcut.Deserialize(raw));if(key.Serialize()!=action.Default.Serialize())BindingStore.Set(action.StoreId,key.Serialize());}}
                         }
                         Add(action);
                     }
@@ -135,6 +153,14 @@ namespace TE2_ModMenu
                 catch(Exception e){KeyboardRuntime.Log.LogError("[modmenu actions] "+owner.Id+": "+e);}
             }
             BindingStore.Save();
+        }
+        internal static string LegacyValue(string file,string section,string key)
+        {
+            // Missing old entries must inherit the action's current default.
+            const string missing="<no-legacy-binding>";
+            var cfg=new ConfigFile(file,false);cfg.SaveOnConfigSet=false;
+            string value=cfg.Bind(section,key,missing).Value;
+            return value==missing?null:value;
         }
         internal static void ImportLegacy(ExternalBinding action)
         {

@@ -1,0 +1,10 @@
+<Project>
+  <PropertyGroup>
+    <RepoRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\'))</RepoRoot>
+    <GameDir Condition="'$(GameDir)' == '' And '$(TE2_GAME_DIR)' != ''">$(TE2_GAME_DIR)</GameDir>
+    <GameDir Condition="'$(GameDir)' == ''">D:\SteamLibrary\steamapps\common\The Escapists 2</GameDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)Shared\TestPaths.cs" Link="TestPaths.cs" />
+  </ItemGroup>
+</Project>

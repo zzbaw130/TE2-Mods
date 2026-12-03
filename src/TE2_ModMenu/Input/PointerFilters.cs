@@ -25,7 +25,7 @@ namespace TE2_ModMenu
         internal static bool Process(T17Button button,PointerEventData data)
         {
             foreach(var entry in Entries)
-                if(entry.Owner!=null&&entry.Owner.isActiveAndEnabled&&!entry.Filter(button,data))return false;
+                if(entry.Owner!=null&&entry.Owner.isActiveAndEnabled&&LifecycleControl.Enabled(entry.Owner.Info.Metadata.GUID)&&!entry.Filter(button,data))return false;
             return true;
         }
     }

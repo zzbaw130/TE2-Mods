@@ -32,6 +32,13 @@ namespace TE2_ModMenu
         internal readonly Registration Registration;
         internal MenuConfig(Registration registration){Registration=registration;}
         public ConfigFile File {get{return Registration.File;}}
+        public bool IsEnabled {get{return LifecycleControl.Enabled(Registration.Id);}}
+        public void SetLifecycle(IModLifecycle lifecycle,ConfigEntry<bool> enabledSetting=null){LifecycleControl.Attach(Registration,lifecycle,enabledSetting);}
+        public StopResult SetEnabled(bool enabled){return LifecycleControl.Change(Registration,enabled);}
+        /// <summary>Resolve a text key using the game's current language and the manifest fallback.</summary>
+        public string GetText(string key){return Registration.Localization.GetText(key,LocalizationApi.CurrentLanguage);}
+        /// <summary>Format numbered placeholders using the game's current language.</summary>
+        public string FormatText(string key,params object[] args){return Registration.Localization.FormatText(key,LocalizationApi.CurrentLanguage,args);}
         public ConfigEntry<T> Get<T>(string section,string key)
         {
             ConfigEntry<T> entry;
@@ -44,6 +51,8 @@ namespace TE2_ModMenu
     public static class MenuApi
     {
         public const string PluginId="TE2_ModMenu";
+        public static bool IsEnabled(string pluginId){return LifecycleControl.Enabled(pluginId);}
+        public static StopResult SetEnabled(string pluginId,bool enabled){return LifecycleControl.Change(Catalog.Find(pluginId),enabled);}
         /// <summary>Ship manifest beside the calling plugin DLL. Existing cfg values are preserved.</summary>
         public static MenuConfig Load(BaseUnityPlugin owner,string manifestName,ConfigFile existingFile=null)
         {
@@ -61,16 +70,20 @@ namespace TE2_ModMenu
     internal sealed class Registration
     {
         internal static readonly SettingsProvider DefaultProvider=new DefaultSettingsProvider();
-        internal string Id,Name,Manifest;
+        internal string Id,Name,NameKey,Manifest;
+        internal LocalizationTable Localization=LocalizationTable.Empty;
+        internal string DisplayName {get{return Localize(NameKey,Name);}}
+        internal string Localize(string key,string fallback){return key==null?fallback:Localization.GetText(key,LocalizationApi.CurrentLanguage,fallback);}
         internal readonly List<ExternalBinding> Actions=new List<ExternalBinding>();
         internal string SyncStatus=string.Empty;
         internal ConfigFile File;
         internal SettingsProvider Provider=DefaultProvider;
+        internal LifecycleState Lifecycle;
         internal readonly Dictionary<ConfigDefinition,SettingMetadata> Metadata=new Dictionary<ConfigDefinition,SettingMetadata>();
     }
     internal sealed class SettingMetadata
     {
-        internal string Label,Scope="local",Hint;
+        internal string Label,LabelKey,DescriptionKey,Scope="local",Hint;
         internal double? Step;
         internal int Order;
         internal bool Visible=true,ReadOnly;

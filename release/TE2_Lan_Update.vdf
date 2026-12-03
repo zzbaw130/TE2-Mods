@@ -1,0 +1,7 @@
+"workshopitem"
+{
+  "appid" "641990"
+  "publishedfileid" "3850262314"
+  "contentfolder" "D:/Escapists2Mod/release/steam/TE2_Lan"
+  "changenote" "随包附带独立服务端及 Docker 开服文件，统一使用 compose.yaml 配置。"
+}

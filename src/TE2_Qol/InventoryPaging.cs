@@ -21,7 +21,7 @@ namespace TE2_Qol
             internal Rect Area;
             internal int LastCapacity;
             internal int TitleFont;
-            internal string PlayerName;
+            internal string PlayerName,Language;
         }
         private static readonly Dictionary<PlayerInventoryMenu,Panel> Panels=new Dictionary<PlayerInventoryMenu,Panel>();
         private static readonly Dictionary<PlayerInventoryMenu,float> RetryAfter=new Dictionary<PlayerInventoryMenu,float>();
@@ -114,8 +114,8 @@ namespace TE2_Qol
         private static void Reflow(Panel p,bool force)
         {
             var root=p.Menu.transform as RectTransform;Rect area=p.Shell.BackpackArea(root);
-            string name=p.Player!=null && p.Player.m_CharacterCustomisation!=null?p.Player.m_CharacterCustomisation.m_DisplayName:"玩家";
-            if(!force && NativeInventoryPanels.Same(area,p.Area) && p.LastCapacity==p.Items.Length&&p.PlayerName==name)return;
+            string name=p.Player!=null && p.Player.m_CharacterCustomisation!=null?p.Player.m_CharacterCustomisation.m_DisplayName:QolText.N("Text.Map.Key.Players");
+            if(!force && NativeInventoryPanels.Same(area,p.Area) && p.LastCapacity==p.Items.Length&&p.PlayerName==name&&p.Language==QolText.Language)return;
             var l=BackpackLayout.Calculate(area,p.Shell.HorizontalInset,p.Shell.CaptionTopInset,p.Shell.CaptionHeight,
                 p.Items.Length,p.Shell.NativeCell,p.Shell.NativeGap);
             NativeInventoryPanels.Place(p.Frame,root,l.Frame);NativeInventoryPanels.Place(p.Background,root,l.Frame);
@@ -123,11 +123,11 @@ namespace TE2_Qol
             NativeInventoryPanels.Place(p.HandHost,root,l.Hand);
             var hand=p.Hand.transform as RectTransform;hand.anchorMin=Vector2.zero;hand.anchorMax=Vector2.one;
             hand.offsetMin=Vector2.zero;hand.offsetMax=Vector2.zero;
-            p.Title.SetNonLocalizedText(name+"的背包");
+            p.Title.SetNonLocalizedText(QolText.Owned("HUD.Tutorial.UseInventoryHeader",name));
             NativeTypography.Fit(p.Title,p.TitleFont,false);
             p.Grid.cellSize=new Vector2(l.Cell,l.Cell);p.Grid.spacing=new Vector2(p.Shell.NativeGap,p.Shell.NativeGap);
             p.Grid.ForceRefresh();LayoutRebuilder.ForceRebuildLayoutImmediate(p.Content);
-            p.Area=area;p.LastCapacity=p.Items.Length;p.PlayerName=name;
+            p.Area=area;p.LastCapacity=p.Items.Length;p.PlayerName=name;p.Language=QolText.Language;
             DeskLayout.BackpackChanged(p.Menu);
             Plugin.Log.LogInfo("[inventory] fixed grid rows="+l.Rows+" capacity="+p.Items.Length+" cell="+l.Cell+" frame="+area);
         }

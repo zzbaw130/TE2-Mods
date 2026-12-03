@@ -86,7 +86,11 @@ namespace TE2_ModMenu
         private static int _host;
         private static bool _guest,_context;
         private static float _next;
-        private static string _last,_payload;
+        private static string _last,_payload,_incoming;
+        private static int _incomingGeneration=-1,_generation=-1;
+        private static readonly Dictionary<int,string> Sent=new Dictionary<int,string>();
+        internal static void Receive(int actor,int message,object value)
+        {var peer=PhotonPlayer.Find(actor);if(message==0&&peer!=null&&peer.IsMasterClient){_incoming=value as string;_incomingGeneration=NetworkApi.Generation;}}
         private sealed class Remote {internal Registration Owner;internal List<ConfigEntryBase> Entries;internal string Hash;}
         private static readonly List<Remote> RemoteSettings=new List<Remote>();
         private static readonly HashSet<ConfigFile> ObservedFiles=new HashSet<ConfigFile>();
@@ -116,7 +120,7 @@ namespace TE2_ModMenu
         internal static string Key(ConfigEntryBase entry){return entry.Definition.Section+"\n"+entry.Definition.Key;}
         private static List<ConfigEntryBase> Entries(Registration registration)
         {
-            var result=new List<ConfigEntryBase>();if(registration.Provider.HandlesNetwork)return result;
+            var result=new List<ConfigEntryBase>();if(!LifecycleControl.Enabled(registration.Id)||registration.Provider.HandlesNetwork)return result;
             foreach(var pair in registration.File)
             {
                 SettingMetadata metadata;
@@ -153,9 +157,9 @@ namespace TE2_ModMenu
             if(Time.realtimeSinceStartup<_next)return;_next=Time.realtimeSinceStartup+.25f;
             var room=PhotonNetwork.room;int host=room!=null&&!PhotonNetwork.offlineMode&&PhotonNetwork.masterClient!=null?PhotonNetwork.masterClient.ID:0;
             bool guest=host!=0&&!PhotonNetwork.isMasterClient;
-            if(!_context||!object.ReferenceEquals(room,_room)||host!=_host||guest!=_guest)
+            if(!_context||!object.ReferenceEquals(room,_room)||host!=_host||guest!=_guest||_generation!=NetworkApi.Generation)
             {
-                ApplyRestored(Mirror.Restore());_context=true;_room=room;_host=host;_guest=guest;_last=null;_dirty=true;
+                ApplyRestored(Mirror.Restore());_context=true;_room=room;_host=host;_guest=guest;_last=null;if(_incomingGeneration!=NetworkApi.Generation)_incoming=null;_generation=NetworkApi.Generation;Sent.Clear();_dirty=true;
                 foreach(var registration in Catalog.Registered)registration.SyncStatus=guest&&!registration.Provider.HandlesNetwork?" 等待房主同步。":string.Empty;
                 ModMenuPage.RefreshProvider(null);
             }
@@ -173,10 +177,18 @@ namespace TE2_ModMenu
                 }
                 _payload=new JObject(new JProperty("host",host),new JProperty("mods",mods)).ToString(Formatting.None);
                 }
-                if(!object.Equals(room.CustomProperties[Property],_payload))room.SetCustomProperties(new PhotonHash{{Property,_payload}},null,false);
+                foreach(var peer in PhotonNetwork.otherPlayers)
+                {
+                    if(NetworkApi.GetSupport(peer.ID,MenuApi.PluginId,"settings-v1")!=PeerSupport.Supported){Sent.Remove(peer.ID);continue;}
+                    var allowed=new HashSet<string>();foreach(var mod in NetworkApi.GetMods(peer.ID))allowed.Add(mod.Id);
+                    var source=JObject.Parse(_payload);var filtered=new JObject();foreach(var mod in (JObject)source["mods"])if(allowed.Contains(mod.Key))filtered[mod.Key]=mod.Value.DeepClone();
+                    source["mods"]=filtered;string frame=source.ToString(Formatting.None),key=NetworkApi.GetSessionToken(peer.ID)+frame,previous;
+                    if(Sent.TryGetValue(peer.ID,out previous)&&previous==key)continue;
+                    if(NetworkApi.Send(peer.ID,MenuApi.PluginId,0,frame))Sent[peer.ID]=key;
+                }
                 return;
             }
-            string raw=room.CustomProperties[Property] as string;if(raw==_last||raw==null)return;_last=raw;
+            string raw=_incoming;if(raw==_last||raw==null)return;_last=raw;
             try
             {
                 var root=JObject.Parse(raw);if(root["host"]==null||root["host"].ToString()!=host.ToString(CultureInfo.InvariantCulture))return;

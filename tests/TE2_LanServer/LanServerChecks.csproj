@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <PhotonAssemblyPath Condition="'$(PhotonAssemblyPath)' == ''">$(GameDir)/TheEscapists2_Data/Managed/Photon3Unity3D.dll</PhotonAssemblyPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(RepoRoot)src/TE2_LanServer/TE2_LanServer.csproj" />
+    <Reference Include="Photon3Unity3D"><HintPath>$(PhotonAssemblyPath)</HintPath></Reference>
+  </ItemGroup>
+</Project>

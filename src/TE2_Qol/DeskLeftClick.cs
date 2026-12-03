@@ -35,7 +35,8 @@ namespace TE2_Qol
                 // membership, never the selected tab, to identify the source.
                 bool fromHidden=!fromBackpack&&container.GetHiddenItemByViewID(item.m_NetView.viewID)!=null;
                 if(!fromBackpack&&!fromHidden&&!container.HasSpecificItem(item.m_NetView.viewID))return false;
-                var route=DeskClickRoute.Calculate(fromBackpack,fromHidden,item.m_ItemData.IsContraband());
+                var route=DeskClickRoute.Calculate(fromBackpack,fromHidden,item.m_ItemData.IsContraband(),
+                    container.IsVisibleFull(),container.IsHiddenFull());
                 if(fromBackpack&&item==player.GetEquippedItem())
                 {
                     player.m_NetView.RPC("RPC_MASTER_PutEquipedItemIntoContainer",NetTargets.MasterClient,

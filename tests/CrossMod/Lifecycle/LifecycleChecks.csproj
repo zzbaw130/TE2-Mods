@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+ <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>disable</Nullable></PropertyGroup>
+ <ItemGroup>
+  <Compile Include="$(RepoRoot)src/TE2_ModMenu/ModLifecycle.cs" Link="ModLifecycle.cs" />
+  <Compile Include="$(RepoRoot)src/TE2_Qol/QolStopCapacity.cs" Link="QolStopCapacity.cs" />
+  <Compile Include="$(RepoRoot)src/TE2_Qol/StopBarrier.cs" Link="StopBarrier.cs" />
+  <Compile Include="$(RepoRoot)src/TE2_Qol/NetworkClockLifetime.cs" Link="NetworkClockLifetime.cs" />
+  <Compile Include="$(RepoRoot)src/TE2_Qol/SessionSettings.cs" Link="SessionSettings.cs" />
+  <Compile Include="$(RepoRoot)src/TE2_Qol/HostProfilePolicy.cs" Link="HostProfilePolicy.cs" />
+  <Reference Include="Mono.Cecil"><HintPath>$(GameDir)/BepInEx/core/Mono.Cecil.dll</HintPath></Reference>
+ </ItemGroup>
+</Project>

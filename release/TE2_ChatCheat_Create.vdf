@@ -1,0 +1,49 @@
+"workshopitem"
+{
+	"appid"		"641990"
+	"publishedfileid"		"3850262674"
+	"contentfolder"		"D:/Escapists2Mod/release/steam/TE2_ChatCheat"
+	"previewfile"		"D:/Escapists2Mod/release/steam/TE2_ChatCheat/preview.jpg"
+	"visibility"		"2"
+	"title"		"TE2 - ChatCheat"
+	"description"		"[h1]Description[/h1]
+Add items or money through the normal chat box for convenient testing and relaxed sandbox play. Commands work in single-player or for the multiplayer host.
+
+[h1]Features[/h1]
+[list]
+[*]Give items or money to yourself or a named player.
+[*]Find items by English or Chinese names, with item suggestions and Tab completion; Chinese names also support pinyin initials.
+[*]Choose target players from suggestions and recall recent commands with the arrow keys.
+[*]Only the host needs this mod to give items to teammates; normal chat remains available.
+[/list]
+Examples:
+[code]add 500
+add 5 Soap to Bob[/code]
+Items still require free inventory space, and money follows the game's normal limit.
+
+[h1]Installation and Uninstallation[/h1]
+Install TE2 - AutoLoad, then subscribe to TE2 - ModMenu and this mod. Launch the game after downloading and enter commands in the chat box.
+To uninstall, unsubscribe and launch the game once. Removal does not undo items or money you have already received.
+
+
+
+[h1]说明[/h1]
+在原生聊天框中添加物品或金钱，方便测试物品、尝试不同玩法。单人游戏和联机房主均可使用指令。
+
+[h1]特性[/h1]
+[list]
+[*]为自己或指定玩家添加物品、发放金钱。
+[*]支持中英文物品名、候选提示与 Tab 补全，中文还可使用拼音首字母查找。
+[*]从候选中选择目标玩家，使用方向键调用最近输入的指令。
+[*]房主安装后即可给队友发放物品，队友无需安装，普通聊天照常使用。
+[/list]
+指令示例：
+[code]add 500
+add 5 Soap to Bob[/code]
+添加物品仍需背包有空位，金钱遵循游戏原有上限。
+
+[h1]安装与卸载[/h1]
+先安装 TE2 - AutoLoad，再订阅 TE2 - ModMenu 和本模组，下载完成后启动游戏，在聊天框中输入指令即可。
+卸载时取消订阅并启动一次游戏；已经获得的物品和金钱不会因卸载而撤销。"
+	"changenote"		""
+}

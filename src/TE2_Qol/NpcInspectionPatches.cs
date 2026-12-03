@@ -9,7 +9,7 @@ namespace TE2_Qol
         private static readonly HashSet<Character> Starting=new HashSet<Character>();
         private static readonly FieldInfo TooMany=AccessTools.Field(typeof(TalkInteraction),"m_bTooManyQuests");
         private static readonly FieldInfo Delivered=AccessTools.Field(typeof(TalkInteraction),"m_bDeliveredSomething");
-        private static readonly FieldInfo Actor=AccessTools.Field(typeof(BaseInventoryBehaviour),"m_InteractingPlayer");
+        private static readonly Dictionary<TalkInteraction,Vendor> VendorLocks=new Dictionary<TalkInteraction,Vendor>();
         [HarmonyPostfix,HarmonyPatch(typeof(TalkInteraction),"AllowedToInteract")]
         private static void AllowInspection(TalkInteraction __instance,Character localCharacter,ref bool __result)
         {
@@ -35,16 +35,33 @@ namespace TE2_Qol
         [HarmonyPostfix,HarmonyPatch(typeof(TalkInteraction),"OnStartInteraction")]
         private static void StartedTalk(TalkInteraction __instance,Character localCharacter,bool __state)
         {
-            if(!__state||(bool)Delivered.GetValue(__instance)||!(bool)TooMany.GetValue(__instance))return;
-            var player=localCharacter as Player;var npc=__instance.m_ThisCharacter;
-            var kind=VendorManager.GetInstance()!=null&&VendorManager.GetInstance().IsVendor(npc)?InGameRootMenu.InGameMenuTypeToOpen.ShopInmate
-                :npc!=null&&npc.m_CharacterRole==CharacterRole.Guard?InGameRootMenu.InGameMenuTypeToOpen.Guard:InGameRootMenu.InGameMenuTypeToOpen.Inmate;
-            if(player!=null&&npc!=null&&player.ViewContainer(npc.m_ItemContainer,kind,0))
+            if(!__state||(bool)Delivered.GetValue(__instance))return;
+            if((bool)TooMany.GetValue(__instance))
+            {
+                var player=localCharacter as Player;var npc=__instance.m_ThisCharacter;
+                var kind=VendorManager.GetInstance()!=null&&VendorManager.GetInstance().IsVendor(npc)?InGameRootMenu.InGameMenuTypeToOpen.ShopInmate
+                    :npc!=null&&npc.m_CharacterRole==CharacterRole.Guard?InGameRootMenu.InGameMenuTypeToOpen.Guard:InGameRootMenu.InGameMenuTypeToOpen.Inmate;
+                if(player==null||npc==null||!player.ViewContainer(npc.m_ItemContainer,kind,0))return;
                 TooMany.SetValue(__instance,false);
+            }
+            // A quest conversation can now include the native shop tab. Protect its stock
+            // for the same interaction lifetime as CharacterInventoryInteraction does.
+            var manager=VendorManager.GetInstance();if(manager==null)return;
+            bool found;var vendor=manager.GetVendorForCharacter(__instance.m_ThisCharacter,out found);
+            if(found&&vendor!=null&&!VendorLocks.ContainsKey(__instance))
+            {VendorLocks[__instance]=vendor;vendor.SetBlockExternalChangesRPC(true);}
         }
+        private static void ReleaseVendor(TalkInteraction talk)
+        {
+            Vendor vendor;if(!VendorLocks.TryGetValue(talk,out vendor))return;
+            VendorLocks.Remove(talk);if(vendor!=null)vendor.SetBlockExternalChangesRPC(false);
+        }
+        [HarmonyPostfix,HarmonyPatch(typeof(InteractiveObject),"OnExitInteraction")]
+        private static void TalkClosed(InteractiveObject __instance)
+        {var talk=__instance as TalkInteraction;if(talk!=null)ReleaseVendor(talk);}
         [HarmonyFinalizer,HarmonyPatch(typeof(TalkInteraction),"OnStartInteraction")]
         private static Exception TalkFinished(TalkInteraction __instance,Exception __exception)
-        {Starting.Remove(__instance.m_ThisCharacter);return __exception;}
+        {Starting.Remove(__instance.m_ThisCharacter);if(__exception!=null)ReleaseVendor(__instance);return __exception;}
         [HarmonyPrefix,HarmonyPatch(typeof(SpeechManager),"SaySomething",new[]{typeof(Character),typeof(string),typeof(SpeechTone),typeof(float),typeof(int),typeof(int),typeof(bool),typeof(bool)})]
         private static bool SuppressNoQuestMessage(Character speaker,string textID)
         {return textID!="Text.Player.YouSeemTooBusy"||!Starting.Contains(speaker);}
@@ -66,7 +83,7 @@ namespace TE2_Qol
         {return __instance.GetComponent<NativePocketPreview>()==null;}
         private static bool Block(BaseInventoryBehaviour inventory,ref bool result)
         {
-            if(inventory.GetComponentInParent<NativePocketPreview>()==null&&!NativePocketPreview.IsOpen(Actor.GetValue(inventory) as Player))return true;
+            if(!NativePocketPreview.Blocks(inventory))return true;
             result=true;return false;
         }
         [HarmonyPrefix,HarmonyPatch(typeof(BaseInventoryBehaviour),"OnItemClicked")]

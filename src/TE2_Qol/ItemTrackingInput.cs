@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using HarmonyLib;
+using TE2_ModMenu;
+using UnityEngine.UI;
 using UnityEngine;
 using UnityEngine.EventSystems;
 namespace TE2_Qol
@@ -11,6 +13,8 @@ namespace TE2_Qol
         private static ItemData _pressedItem;
         private static Vector2 _pressPosition;
         private static bool _dragged;
+        private static KeyCode _pressedKey;
+        private static Rewired.ModifierKeyFlags _pressedModifiers;
         private static float _tolerance;
         private static readonly List<RaycastResult> Hits=new List<RaycastResult>();
         internal static Camera CameraFor(RectTransform rect)
@@ -20,15 +24,22 @@ namespace TE2_Qol
         }
         private static bool CanUse(Gamer gamer)
         {
+            if(!Plugin.Focused)return false;
+            var events=gamer!=null&&T17EventSystemsManager.Instance!=null?T17EventSystemsManager.Instance.GetEventSystemForGamer(gamer):null;
+            var selected=events!=null?events.currentSelectedGameObject:null;
+            var field=selected!=null?selected.GetComponent<InputField>():null;if(field!=null&&field.isFocused)return false;
             return gamer!=null&&gamer.m_PlayerObject!=null&&!gamer.m_PlayerObject.IsBrowsingMainMap
-                &&gamer.m_RewiredPlayer!=null&&gamer.m_RewiredPlayer.controllers!=null
+                &&gamer.m_RewiredPlayer!=null
+                &&(KeyboardApi.IsContext(gamer.m_RewiredPlayer,KeyboardPage.Game)||KeyboardApi.IsContext(gamer.m_RewiredPlayer,KeyboardPage.Self)||KeyboardApi.IsContext(gamer.m_RewiredPlayer,KeyboardPage.Interaction))
+                &&gamer.m_RewiredPlayer.controllers!=null
                 &&gamer.m_RewiredPlayer.controllers.Mouse!=null&&!T17DialogBoxManager.HasDialogsForGamer(gamer);
         }
         internal static void Tick()
         {
             try
             {
-                if(Input.GetMouseButtonDown(2))
+                var binding=KeyboardApi.GetBinding(QolPeers.Id,"TrackItem");
+                if(binding.Down)
                 {
                     _pressedGamer=null;_pressedItem=null;_dragged=false;
                     var systems=T17EventSystemsManager.Instance;if(systems==null)return;
@@ -40,14 +51,15 @@ namespace TE2_Qol
                         ItemData item;
                         if(!TryResolve(gamer,events,pointer,out item)||item==null)continue;
                         _pressedGamer=gamer;_pressedItem=item;_pressPosition=pointer;
+                        _pressedKey=binding.Key;_pressedModifiers=binding.Modifiers;
                         _tolerance=events.pixelDragThreshold;break;
                     }
                 }
                 if(_pressedItem==null)return;
-                if(!CanUse(_pressedGamer)){_pressedItem=null;_pressedGamer=null;return;}
+                if(!CanUse(_pressedGamer)||binding.Key!=_pressedKey||binding.Modifiers!=_pressedModifiers||(!binding.Held&&!binding.Up)){_pressedItem=null;_pressedGamer=null;return;}
                 Vector2 current=_pressedGamer.m_RewiredPlayer.controllers.Mouse.screenPosition;
                 if((current-_pressPosition).sqrMagnitude>_tolerance*_tolerance)_dragged=true;
-                if(Input.GetMouseButtonUp(2))
+                if(binding.Up)
                 {
                     var gamer=_pressedGamer;var item=_pressedItem;
                     _pressedItem=null;_pressedGamer=null;
@@ -55,6 +67,14 @@ namespace TE2_Qol
                 }
             }
             catch(Exception e){_pressedItem=null;_pressedGamer=null;Plugin.Log.LogError("[item tracking input] "+e);}
+        }
+        internal static bool BlocksPointer(PointerEventData data)
+        {
+            if(data==null)return false;
+            if(data.button==PointerEventData.InputButton.Middle)return true;
+            var binding=KeyboardApi.GetBinding(QolPeers.Id,"TrackItem");
+            KeyCode key=data.button==PointerEventData.InputButton.Left?KeyCode.Mouse0:KeyCode.Mouse1;
+            return Plugin.Focused&&binding.Key==key&&binding.ModifiersHeld();
         }
         private static bool TryResolve(Gamer gamer,T17EventSystem events,Vector2 pointer,out ItemData item)
         {
@@ -83,8 +103,7 @@ namespace TE2_Qol
         private static bool InventoryMiddleClick(T17Button __instance,PointerEventData eventData)
         {
             // 原生 T17Button 对中键也调用 OnPress；阻止移动、购买或自动填入制作材料。
-            return eventData==null||eventData.button!=PointerEventData.InputButton.Middle
-                ||__instance.GetComponentInParent<InventoryItem>()==null;
+            return !ItemTrackingInput.BlocksPointer(eventData)||__instance.GetComponentInParent<InventoryItem>()==null;
         }
     }
 }

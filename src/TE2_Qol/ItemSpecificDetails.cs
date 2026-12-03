@@ -28,7 +28,7 @@ namespace TE2_Qol
             return null;
         }
         private static string BaseDamage(float[] values)
-        {return values==null||values.Length==0?"未知":Number(values[0]);}
+        {return values==null||values.Length==0?QolText.N("Text.OnlineState.Unknown"):Number(values[0]);}
         private static Tool Supported(int durability,int stamina,int damage)
         {return new Tool{Supported=true,Durability=durability,Energy=stamina,Damage=damage<0?100:damage};}
 
@@ -39,8 +39,8 @@ namespace TE2_Qol
             if(item.IsWeapon()&&combat!=null)
             {
                 var config=combat.m_CombatConfig;
-                data.Weapon=new Weapon{Damage=(config!=null?BaseDamage(config.NormalAttackDamage):"未知")+"/"+
-                    (config!=null?BaseDamage(config.HeavyAttackDamage):"未知"),Recovery=combat.m_fRecoveryTime,Range=combat.m_fAttackRange};
+                data.Weapon=new Weapon{Damage=(config!=null?BaseDamage(config.NormalAttackDamage):QolText.N("Text.OnlineState.Unknown"))+"/"+
+                    (config!=null?BaseDamage(config.HeavyAttackDamage):QolText.N("Text.OnlineState.Unknown")),Recovery=combat.m_fRecoveryTime,Range=combat.m_fAttackRange};
             }
             if(item.IsTool())
             {
@@ -70,16 +70,16 @@ namespace TE2_Qol
             if(outfit!=null)
             {
                 if(outfit.m_ArmourConfig!=null&&outfit.m_ArmourConfig.DamageReduction!=0f)
-                    effects.Add("减伤"+Number(outfit.m_ArmourConfig.DamageReduction*100f)+"%");
+                    effects.Add(QolText.N("Text.Stats.OutfitDefense")+QolText.Colon+Number(outfit.m_ArmourConfig.DamageReduction*100f)+"%");
                 var type=outfit.m_Type;
                 if(type==Item_Outfit.OutFitType.Guard||type==Item_Outfit.OutFitType.Medic||type==Item_Outfit.OutFitType.Civilian)
-                    effects.Add("改变守卫对待方式（高警戒时失效）");
-                if(type==Item_Outfit.OutFitType.Medic)effects.Add("可通过医务室门禁");
+                    effects.Add(QolText.F("Outfit.GuardEffect",QolText.N("Text.Map.Key.Guards")));
+                if(type==Item_Outfit.OutFitType.Medic)effects.Add(QolText.F("Outfit.MedicEffect",QolText.N("Text.Map.Infirmary")));
             }
             if(uses!=null)foreach(string effect in uses)if(!string.IsNullOrEmpty(effect)&&!effects.Contains(effect))effects.Add(effect);
-            return effects.Count>0?string.Join("，",effects.ToArray()):"无特殊效果";
+            return effects.Count>0?QolText.List(effects.ToArray()):QolText.N("Text.EquipmentStat.OutfitType.None");
         }
         internal static string CraftHeading(bool component,int products)
-        {return (component?"部件，可制作":"可制作")+(products>0?"：":"：无");}
+        {return (component?QolText.Parts(QolText.N("Text.ItemTooltip.Component"),QolText.N("Text.UI.Craft")):QolText.N("Text.UI.Craft"))+QolText.Colon+(products>0?string.Empty:QolText.N("Text.EquipmentStat.OutfitType.None"));}
     }
 }

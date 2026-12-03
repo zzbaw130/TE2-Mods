@@ -1,0 +1,56 @@
+<Project>
+  <PropertyGroup>
+    <TE2SteamRoot>$(MSBuildThisFileDirectory)..\release\steam\</TE2SteamRoot>
+    <TE2BepInExArchive>$(MSBuildThisFileDirectory)..\cache\BepInEx_x86_5.4.21.0.zip</TE2BepInExArchive>
+    <TE2StageGameMod Condition="'$(MSBuildProjectName)' == 'TE2_ModMenu' Or '$(MSBuildProjectName)' == 'TE2_Qol' Or '$(MSBuildProjectName)' == 'TE2_ChatCheat' Or '$(MSBuildProjectName)' == 'TE2_Lan' Or '$(MSBuildProjectName)' == 'TE2_AutoLoad'">true</TE2StageGameMod>
+    <TE2PackageRoot>$(TE2SteamRoot)$(MSBuildProjectName)\</TE2PackageRoot>
+    <TE2PackageRoot Condition="'$(MSBuildProjectName)' == 'TE2_LanServer'">$(TE2SteamRoot)TE2_Lan\TE2_LanServer\</TE2PackageRoot>
+    <TE2PluginRoot>$(TE2PackageRoot)BepInEx\plugins\$(MSBuildProjectName)\</TE2PluginRoot>
+    <TE2PluginRoot Condition="'$(MSBuildProjectName)' == 'TE2_AutoLoad'">$(TE2PackageRoot)BepInEx\patchers\</TE2PluginRoot>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'TE2_ModMenu'">
+    <Compile Remove="SDK\**\*.cs" />
+  </ItemGroup>
+  <Target Name="StageSteamMod" AfterTargets="Build" Condition="'$(Configuration)' == 'Release' And '$(TE2StageGameMod)' == 'true'">
+    <ItemGroup>
+      <_TE2Files Include="$(TargetPath);$(MSBuildProjectDirectory)\*.modmenu.json" />
+      <_TE2Files Include="$(MSBuildProjectDirectory)\UPSTREAM-NOTICE.txt" Condition="'$(MSBuildProjectName)' == 'TE2_Lan'" />
+      <_TE2Readme Include="$(MSBuildThisFileDirectory)..\docs\README-QoL.txt" Condition="'$(MSBuildProjectName)' == 'TE2_Qol'" />
+      <_TE2Readme Include="$(MSBuildThisFileDirectory)..\docs\README-ChatCheat.txt" Condition="'$(MSBuildProjectName)' == 'TE2_ChatCheat'" />
+      <_TE2Readme Include="$(MSBuildThisFileDirectory)..\docs\README-Lan.txt" Condition="'$(MSBuildProjectName)' == 'TE2_Lan'" />
+      <_TE2Readme Include="$(MSBuildThisFileDirectory)..\docs\README-AutoLoad.txt" Condition="'$(MSBuildProjectName)' == 'TE2_AutoLoad'" />
+      <_TE2Sdk Include="$(MSBuildProjectDirectory)\SDK\**\*" Exclude="$(MSBuildProjectDirectory)\SDK\**\bin\**;$(MSBuildProjectDirectory)\SDK\**\obj\**" Condition="'$(MSBuildProjectName)' == 'TE2_ModMenu'" />
+    </ItemGroup>
+    <MakeDir Directories="$(MSBuildThisFileDirectory)..\cache" Condition="'$(MSBuildProjectName)' == 'TE2_AutoLoad'" />
+    <DownloadFile SourceUrl="https://github.com/BepInEx/BepInEx/releases/download/v5.4.21/BepInEx_x86_5.4.21.0.zip"
+                  DestinationFolder="$(MSBuildThisFileDirectory)..\cache" DestinationFileName="BepInEx_x86_5.4.21.0.zip"
+                  Condition="'$(MSBuildProjectName)' == 'TE2_AutoLoad' And !Exists('$(TE2BepInExArchive)')" />
+    <RemoveDir Directories="$(TE2PackageRoot)" />
+    <Unzip SourceFiles="$(TE2BepInExArchive)" DestinationFolder="$(TE2PackageRoot)" Condition="'$(MSBuildProjectName)' == 'TE2_AutoLoad'" />
+    <MakeDir Directories="$(TE2PluginRoot)" />
+    <Copy SourceFiles="@(_TE2Files);@(_TE2Readme)" DestinationFolder="$(TE2PluginRoot)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_TE2Sdk)" DestinationFiles="@(_TE2Sdk->'$(TE2PluginRoot)SDK\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\Data\pinyin-data.LICENSE.txt" DestinationFolder="$(TE2PluginRoot)Data" Condition="'$(MSBuildProjectName)' == 'TE2_ChatCheat'" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\preview.jpg" DestinationFolder="$(TE2PackageRoot)" Condition="Exists('$(MSBuildProjectDirectory)\preview.jpg')" SkipUnchangedFiles="true" />
+    <CallTarget Targets="UpdateMockRelease" />
+  </Target>
+  <Target Name="StageBundledLanServer" AfterTargets="StageSteamMod" Condition="'$(Configuration)' == 'Release' And '$(MSBuildProjectName)' == 'TE2_Lan'">
+    <MSBuild Projects="$(MSBuildThisFileDirectory)TE2_LanServer\TE2_LanServer.csproj" Targets="Restore;Build"
+             Properties="Configuration=Release" RemoveProperties="TargetFramework;RuntimeIdentifier;PlatformTarget;SelfContained" />
+  </Target>
+  <Target Name="StageSteamServer" AfterTargets="Build" Condition="'$(Configuration)' == 'Release' And '$(MSBuildProjectName)' == 'TE2_LanServer'">
+    <ItemGroup>
+      <_TE2ServerFiles Include="$(TargetDir)TE2_LanServer.dll;$(TargetDir)TE2_LanServer.deps.json;$(TargetDir)TE2_LanServer.runtimeconfig.json;$(TargetDir)Photon3Unity3D.dll" />
+      <_TE2Deployment Include="$(MSBuildProjectDirectory)\Deployment\*" Exclude="$(MSBuildProjectDirectory)\Deployment\.env*" />
+    </ItemGroup>
+    <RemoveDir Directories="$(TE2PackageRoot)" />
+    <MakeDir Directories="$(TE2PackageRoot)app" />
+    <Copy SourceFiles="@(_TE2ServerFiles)" DestinationFolder="$(TE2PackageRoot)app" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_TE2Deployment)" DestinationFolder="$(TE2PackageRoot)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(MSBuildThisFileDirectory)..\docs\README-LanServer.md" DestinationFiles="$(TE2PackageRoot)README.md" SkipUnchangedFiles="true" />
+    <XmlPoke XmlInputPath="$(TE2SteamRoot)workshop.mock.xml" Query="/workshop/item[@folder='TE2_Lan']/@updated" Value="$([System.DateTime]::UtcNow.Ticks)" Condition="Exists('$(TE2SteamRoot)workshop.mock.xml')" />
+  </Target>
+  <Target Name="UpdateMockRelease" Condition="Exists('$(TE2SteamRoot)workshop.mock.xml') And '$(MSBuildProjectName)' != 'TE2_AutoLoad'">
+    <XmlPoke XmlInputPath="$(TE2SteamRoot)workshop.mock.xml" Query="/workshop/item[@folder='$(MSBuildProjectName)']/@updated" Value="$([System.DateTime]::UtcNow.Ticks)" />
+  </Target>
+</Project>

@@ -13,6 +13,7 @@ namespace TE2_ModMenu
         internal static int Revision;
         internal static void Touch(){Revision++;}
         internal static IEnumerable<Registration> Registered {get{return Registrations.Values;}}
+        internal static Registration Find(string id){Registration owner;return Registrations.TryGetValue(id,out owner)?owner:null;}
         private static void CheckFileOwner(string id,ConfigFile file)
         {
             string path=Path.GetFullPath(file.ConfigFilePath);foreach(var owner in Registrations.Values)
@@ -39,6 +40,7 @@ namespace TE2_ModMenu
             var registration=existing??new Registration{Id=manifest.Id,File=file};
             if(!object.ReferenceEquals(registration.File,file))throw new InvalidOperationException("Multiple configuration files for "+manifest.Id);
             manifest.Bind(registration);registration.Actions.Clear();registration.Actions.AddRange(manifest.Actions);registration.Manifest=Path.GetFullPath(path);registration.Name=manifest.Name;
+            registration.NameKey=manifest.NameKey;registration.Localization=manifest.Localization;
             Registrations[manifest.Id]=registration;Touch();return registration;
         }
         internal static List<Registration> Read()
@@ -60,8 +62,8 @@ namespace TE2_ModMenu
                     }
                     catch(Exception e){Plugin.Log.LogError("[manifest] "+info.Metadata.GUID+": "+e);registration=Register(info.Instance,info.Instance.Config);}
                 }
-                registration.Provider.Refresh();
-                if(registration.File.Count>0)result.Add(registration);
+                if(LifecycleControl.Enabled(registration.Id))registration.Provider.Refresh();
+                result.Add(registration);
             }
             result.Sort(delegate(Registration a,Registration b){return string.Compare(a.Name,b.Name,StringComparison.OrdinalIgnoreCase);});
             return result;

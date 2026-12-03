@@ -8,25 +8,29 @@ namespace TE2_Qol
 {
     internal static class MultiplayerSession
     {
-        internal const int RpcKey=240;
         private static readonly SessionReplica Replica=new SessionReplica();
+        private static bool _stopping,_resumeHold;
+        internal static bool Transferring {get{return _receive!=null||Sends.Count>0;}}
+        internal static string CurrentPayload {get{return _payload;}}
         private static SessionSettings _local,_active;
         private static Room _room;
+        private static bool _supportedHost;
         private static bool _context,_online,_guest,_ensuring,_localDirty,_refreshUi,_refreshInventory,_disconnectRequested;
         private static int _host;
-        private static string _payload,_observedRoom,_failure;
+        private static string _payload,_failure;
         private static float _waitingSince;
-        private sealed class PendingSend {internal ItemManager Manager;internal PhotonPlayer Player;internal float Since;}
+        private sealed class PendingSend {internal ItemManager Manager;internal PhotonPlayer Player;internal float Since,NextCheck;}
         private sealed class PendingReceive {internal ItemManager Manager;internal long[] Items;internal int[] Tracked;internal PhotonMessageInfo Info;}
         private static readonly List<PendingSend> Sends=new List<PendingSend>();
         private static PendingReceive _receive;
 
         internal static SessionSettings Settings {get {return _active??(_local??(_local=ReadLocal()));}}
         internal static bool IsGuest {get {return _guest;}}
-        internal static bool Ready {get {return !_guest||Replica.Frame!=null;}}
-        internal static string Status {get {return _failure??(!Ready?"正在等待房主同步联机配置。":"联机参数由房主统一设置，其他项目可自行修改。");}}
-        internal static void Initialize()
+        internal static bool Ready {get {return !_guest||!QolPeers.HostSupported||Replica.Frame!=null;}}
+        internal static string Status {get {return _failure!=null?QolText.T(_failure):(_guest&&!QolPeers.HostSupported?QolText.T("Network.NativeHost"):(!Ready?QolText.T("Network.Waiting"):QolText.T("Network.HostControls")));}}
+        internal static void Initialize(bool holdNative=false)
         {
+            _resumeHold=holdNative;_stopping=false;_context=false;_active=holdNative?HostProfilePolicy.Native:null;Replica.Reset();_payload=null;_failure=null;_localDirty=false;
             _local=ReadLocal();
             Plugin.BackpackSlots.SettingChanged+=LocalChanged;
             Plugin.DeskDrawerSlots.SettingChanged+=LocalChanged;
@@ -63,8 +67,30 @@ namespace TE2_Qol
                 InteractionTimingPolicy.NormalizeDeskRate(Plugin.DeskSearchRate.Value),
                 InteractionTimingPolicy.NormalizeMovementRate(Plugin.MovementRate.Value),Plugin.SharePlayerDesks.Value);
         }
+        private static SessionSettings ProjectHost(SessionSettings desired)
+        {return !QolPeers.Online?desired:HostProfilePolicy.Effective(desired,QolPeers.AllSupported,QolPeers.HasUnsupported,_resumeHold);}
+        internal static bool CanResumeHostProfile(out string reason)
+        {
+            reason=null;
+            var desired=HostProfilePolicy.Effective(ReadLocal(),QolPeers.AllSupported,QolPeers.HasUnsupported,false);
+            foreach(var c in LiveCapacity.SceneObjects<ItemContainer>())
+            {
+                bool pack=ContainerCapacity.IsPlayerBackpack(c),desk=ContainerCapacity.IsPlayerDesk(c);
+                if(!pack&&!desk)continue;
+                if(!HostProfilePolicy.Fits(desired,pack?c.GetItemCount():0,desk?c.GetItemCount():0,desk?c.GetHiddenItemCount():0))
+                {reason="Lifecycle.ResumeCapacityConflict";return false;}
+            }
+            return true;
+        }
+        internal static void ResumeHostProfile()
+        {
+            _resumeHold=false;_local=ReadLocal();_localDirty=false;
+            Ensure();if(_guest)return;
+            _active=ProjectHost(_local);SetHostFrame(true);SendSettings();
+        }
         internal static void Ensure()
         {
+            if(_stopping)return;
             if(_ensuring)return;_ensuring=true;
             try
             {
@@ -79,33 +105,30 @@ namespace TE2_Qol
                 {
                     bool leaving=_online&&(!online||!object.ReferenceEquals(room,_room));
                     _context=true;_room=room;_online=online;_host=host;_guest=guest;
-                    Replica.Reset();_observedRoom=null;_payload=null;_failure=null;_disconnectRequested=false;_waitingSince=Time.realtimeSinceStartup;
+                    Replica.Reset();_payload=null;_failure=null;_disconnectRequested=false;_waitingSince=Time.realtimeSinceStartup;
                     Sends.Clear();_receive=null;
                     if(leaving)_active=_local;
                     if(guest)_active=null;
                     else
                     {
-                        _active=_active??_local;
+                        _active=_active??ProjectHost(_local);
                         SetHostFrame(true);
                     }
                     _refreshUi=true;_refreshInventory=true;
                 }
                 if(localChanged&&!wasGuest)
                 {
-                    if(!_guest){_active=_local;SetHostFrame(false);}
+                    if(!_guest){_active=ProjectHost(_local);SetHostFrame(false);}
                 }
                 if(_online)
                 {
                     if(!_guest)Publish();
                     else
                     {
-                        string text=_room.CustomProperties[SessionFrame.Property] as string;
-                        if(text!=_observedRoom)
-                        {
-                            _observedRoom=text;SessionFrame frame;
-                            if(SessionFrame.TryDecode(text,out frame))Accept(frame,text,true);
-                            else if(!string.IsNullOrEmpty(text))Fail("TE2_Qol 联机配置不兼容，请所有玩家使用相同版本。");
-                        }
+                        bool supported=QolPeers.HostSupported;
+                        if(supported!=_supportedHost)
+                        { _supportedHost=supported;_waitingSince=Time.realtimeSinceStartup;Replica.Reset();_payload=null;_active=supported?null:HostProfilePolicy.Native;ApplyContainers();_refreshInventory=true; }
+                        if(!supported)_active=HostProfilePolicy.Native;
                     }
                 }
             }
@@ -123,11 +146,23 @@ namespace TE2_Qol
             {ApplyContainers();_refreshInventory=true;}
             _refreshUi=true;
         }
-        private static void Publish()
+        private static void Publish(){}
+        internal static void SendSettings()
         {
-            if(!_online||_guest||_room==null||_payload==null)return;
-            if(!object.Equals(_room.CustomProperties[SessionFrame.Property],_payload))
-                _room.SetCustomProperties(new PhotonHash{{SessionFrame.Property,_payload}},null,false);
+            if(!_online||_guest||_payload==null)return;
+            foreach(var peer in PhotonNetwork.otherPlayers)
+            {
+                string ack;
+                if(QolPeers.Acknowledged.TryGetValue(peer.ID,out ack)&&ack==_payload)continue;
+                QolPeers.Send(peer,2,_payload);
+            }
+        }
+        internal static void ReceiveSettings(string payload)
+        {
+            Ensure();SessionFrame frame;
+            if(!_guest||!SessionFrame.TryDecode(payload,out frame))return;
+            if(payload==_payload){Acknowledge();return;}
+            Accept(frame,payload,true);
         }
         private static void Accept(SessionFrame frame,string payload,bool fromRoom)
         {
@@ -140,41 +175,55 @@ namespace TE2_Qol
             Plugin.Log.LogInfo("[net] Applied host settings revision "+frame.Revision+": "+frame.Settings.Backpack+"/"+frame.Settings.Drawer+"/"+frame.Settings.Hidden);
         }
         private static void Acknowledge()
-        {
-            var player=PhotonNetwork.player;
-            if(!_online||player==null||_payload==null)return;
-            if(!object.Equals(player.CustomProperties[SessionFrame.Acknowledgement],_payload))
-                player.SetCustomProperties(new PhotonHash{{SessionFrame.Acknowledgement,_payload}},null,false);
-        }
+        {if(_online&&_guest&&_payload!=null)QolPeers.Send(PhotonNetwork.masterClient,5,_payload);}
         internal static void HostCommitted()
         {
+            if(!HostProfileResume.Active)_resumeHold=false;
             Ensure();if(_guest)return;
-            _active=_local;
+            _active=ProjectHost(_local);
             SetHostFrame(false);Publish();
         }
         internal static void ApplyContainers()
         {foreach(var c in LiveCapacity.SceneObjects<ItemContainer>())ContainerCapacity.Apply(c);}
-        internal static void AttachRpc(byte code,object content)
+        internal static void PrepareStop()
         {
-            if(code!=200)return;
-            Ensure();var data=content as PhotonHash;
-            if(_online&&!_guest&&data!=null&&_payload!=null)data[RpcKey]=_payload;
+            _resumeHold=false;_stopping=true;_active=HostProfilePolicy.Native;
+            // A fresh epoch prevents an old acknowledgement of already-native
+            // settings from satisfying the stop barrier before pause/tags arrive.
+            if(!_guest){SetHostFrame(true);SendSettings();}
+            ApplyContainers();
         }
-        internal static bool ReceiveRpc(PhotonHash data,PhotonPlayer sender)
+        internal static void CancelStop()
+        {_stopping=false;_context=false;_localDirty=false;_local=ReadLocal();}
+        internal static void Shutdown()
         {
-            Ensure();
-            if(!_guest||sender==null||sender.ID!=_host||data==null)return true;
-            var text=data[RpcKey] as string;if(text==null)return true;
-            if(text==_payload)return _failure==null;
-            SessionFrame frame;
-            if(!SessionFrame.TryDecode(text,out frame))
-            {Fail("TE2_Qol 联机版本不一致，已停止恢复物品。请与房主安装相同版本。");return false;}
-            Accept(frame,text,false);return _failure==null;
+            if(Plugin.BackpackSlots==null)return;
+            Plugin.BackpackSlots.SettingChanged-=LocalChanged;Plugin.DeskDrawerSlots.SettingChanged-=LocalChanged;
+            Plugin.DeskHiddenSlots.SettingChanged-=LocalChanged;Plugin.PotatoReductionSeconds.SettingChanged-=LocalChanged;
+            Plugin.DeskSearchRate.SettingChanged-=LocalChanged;Plugin.MovementRate.SettingChanged-=LocalChanged;
+            Plugin.SharePlayerDesks.SettingChanged-=LocalChanged;
+            Sends.Clear();_receive=null;Replica.Reset();_context=false;_online=false;_guest=false;_localDirty=false;
+            _active=new SessionSettings(6,12,6,10,1f,1f,false);_local=null;_payload=null;_room=null;_failure=null;
+            _refreshUi=false;_refreshInventory=false;_stopping=true;_resumeHold=false;
+        }
+        internal static bool MixedCapacityAllowed(int backpack,int drawer,int hidden)
+        {return !QolPeers.Online||(QolPeers.HasUnsupported?(backpack==6&&drawer==12&&hidden==6):(QolPeers.AllSupported||(backpack<=6&&drawer<=12&&hidden<=6)));}
+        internal static void ForceNativeCapacity()
+        {
+            Ensure();if(_guest)return;
+            var before=Settings;
+            if(before.Backpack==6&&before.Drawer==12&&before.Hidden==6)return;
+            _active=new SessionSettings(6,12,6,before.Potato,before.Search,before.Movement,before.SharedDesks);
+            SetHostFrame(false);
+            GamePause.Notify(QolText.T("Network.NativeCapacityApplied"));
+            Plugin.Log.LogInfo("[capacity] A peer does not support QoL. Host capacity reset to native 6/12/6.");
         }
         internal static bool CanSendItems(ItemManager manager,PhotonPlayer player)
         {
             Ensure();if(!_online||_guest||player==null||player.IsLocal)return true;
-            if(object.Equals(player.CustomProperties[SessionFrame.Acknowledgement],_payload))return true;
+            string ack;
+            if(QolPeers.Supports(player)&&QolPeers.Acknowledged.TryGetValue(player.ID,out ack)&&ack==_payload)return true;
+            if(QolPeers.Status(player)==TE2_ModMenu.PeerSupport.Unsupported&&NativeCapacityCompatible())return true;
             foreach(var pending in Sends)if(pending.Manager==manager&&pending.Player.ID==player.ID)return false;
             Sends.Add(new PendingSend{Manager=manager,Player=player,Since=Time.realtimeSinceStartup});return false;
         }
@@ -182,6 +231,17 @@ namespace TE2_Qol
         {
             Ensure();if(Ready)return true;
             _receive=new PendingReceive{Manager=manager,Items=items,Tracked=tracked,Info=info};return false;
+        }
+        private static bool NativeCapacityCompatible()
+        {
+            var settings=Settings;
+            if(settings.Backpack>6||settings.Drawer>12||settings.Hidden>6)return false;
+            foreach(var c in LiveCapacity.SceneObjects<ItemContainer>())
+            {
+                if(ContainerCapacity.IsPlayerBackpack(c)&&(c.GetItemCount()>6))return false;
+                if(ContainerCapacity.IsPlayerDesk(c)&&(c.GetItemCount()>12||c.GetHiddenItemCount()>6))return false;
+            }
+            return true;
         }
         internal static string SavePayload()
         {
@@ -192,7 +252,7 @@ namespace TE2_Qol
         {
             Ensure();if(_guest||string.IsNullOrEmpty(payload))return;
             SessionFrame saved;
-            if(!SessionFrame.TryDecode(payload,out saved,true))throw new InvalidOperationException("无法读取此存档的 TE2_Qol 容量配置。");
+            if(!SessionFrame.TryDecode(payload,out saved,true))throw new InvalidOperationException(QolText.T("Network.InvalidSave"));
             _active=saved.Settings;_localDirty=false;
             SetHostFrame(false);Publish();
             Plugin.Log.LogInfo("[net] Restored saved gameplay settings before inventory deserialization.");
@@ -203,12 +263,12 @@ namespace TE2_Qol
             _active=_local;SetHostFrame(false);Publish();
         }
         private static void Fail(string message)
-        {if(_failure!=null)return;_failure=message;Plugin.Log.LogError("[net] "+message);_refreshUi=true;}
+        {if(_failure!=null)return;_failure=message;Plugin.Log.LogError("[net] "+QolText.T(message));_refreshUi=true;}
         internal static void Tick()
         {
             Ensure();
-            if(_guest&&_failure==null&&!Ready&&Time.realtimeSinceStartup-_waitingSince>20f)
-                Fail("房主未提供兼容的 TE2_Qol 联机配置，请确认房主安装了相同版本。");
+            if(_guest&&QolPeers.HostSupported&&_failure==null&&!Ready&&Time.realtimeSinceStartup-_waitingSince>20f)
+                Fail("Network.MissingHost");
             if(_failure!=null&&_online)
             {
                 // Use the game's normal disconnect flow rather than letting an incompatible inventory load.
@@ -224,11 +284,14 @@ namespace TE2_Qol
             {
                 var pending=Sends[i];
                 if(pending.Manager==null||PhotonPlayer.Find(pending.Player.ID)==null){Sends.RemoveAt(i);continue;}
-                if(object.Equals(pending.Player.CustomProperties[SessionFrame.Acknowledgement],_payload))
+                if(Time.realtimeSinceStartup<pending.NextCheck)continue;
+                pending.NextCheck=Time.realtimeSinceStartup+.5f;
+                string ack;
+                if((QolPeers.Supports(pending.Player)&&QolPeers.Acknowledged.TryGetValue(pending.Player.ID,out ack)&&ack==_payload)||(QolPeers.Status(pending.Player)==TE2_ModMenu.PeerSupport.Unsupported&&NativeCapacityCompatible()))
                 {Sends.RemoveAt(i);pending.Manager.SendLoadDataToClientRPC(pending.Player);}
-                else if(Time.realtimeSinceStartup-pending.Since>20f)
+                else if(QolPeers.Supports(pending.Player)&&Time.realtimeSinceStartup-pending.Since>20f)
                 {
-                    Sends.RemoveAt(i);Plugin.Log.LogWarning("[net] Refused inventory snapshot for incompatible/unready peer "+pending.Player.ID);
+                    Sends.RemoveAt(i);Plugin.Log.LogWarning("[net] Inventory sync refused: peer has not confirmed capacity support and this room requires expanded capacity. Peer "+pending.Player.ID);
                     PhotonNetwork.CloseConnection(pending.Player);
                 }
             }

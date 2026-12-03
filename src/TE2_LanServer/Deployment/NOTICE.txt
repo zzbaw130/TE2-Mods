@@ -1,0 +1,22 @@
+TE2_LanServer 1.0.4
+
+Uses the shared TE2_Lan Photon16/ENet core, adapted from:
+TES2-LanMod by fenzirong
+https://github.com/fenzirong/TES2-LanMod
+Revision: 687e96cd284e9ef72da182aeb172f88cba70a5c1 (v2.0.1).
+
+The upstream revision provides no explicit redistribution license. This
+wrapper does not invent a license or establish public redistribution rights.
+Photon3Unity3D.dll 4.1.1.9 is bundled from the user's installed game copy for
+the explicitly requested deployment. No public redistribution rights for
+this third-party dependency or upstream code are asserted by this package.
+
+The standalone wrapper and packaging use existing Photon operations, actor
+properties, routing, cache and ENet transport. No new gameplay protocol or
+ModMenu/QoL handshake is introduced. The backend does not run the game world.
+The standalone host preserves the game's eight existing Photon custom type
+codes and payload bytes without loading Unity or game assemblies.
+This release scopes rooms by application/version, rejects duplicate active
+identities and invalid operation states, disconnects invalid/unknown payloads,
+rejects excess peers without evicting players, and gates packet logs on Verbose.
+PhotonProtocol.cs enforces registered custom types using the existing SDK codec.

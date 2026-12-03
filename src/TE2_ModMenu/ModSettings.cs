@@ -12,7 +12,7 @@ namespace TE2_ModMenu
     {
         internal readonly Registration Owner;
         internal readonly ConfigEntryBase Entry;
-        internal readonly string Label;
+        internal string Label {get{return Owner.Localize(Metadata.LabelKey,Metadata.Label??Entry.Definition.Key);}}
         internal readonly SettingMetadata Metadata;
         private readonly Func<bool> _guest;
         internal object Pending;
@@ -21,15 +21,14 @@ namespace TE2_ModMenu
         internal object[] Choices;
         internal bool Numeric;
         internal bool HostControlled {get{return Metadata.Scope=="host";}}
-        internal bool Locked {get{return Metadata.ReadOnly||(HostControlled&&_guest())||Owner.Provider.ReadOnly(Entry);}}
-        internal string Hint {get{return (Metadata.Hint??Entry.Description.Description)+(Locked?" 当前只读。":"")+(HostControlled?" 联机时由房主统一设置。":"")+Owner.Provider.Hint(Entry)+(HostControlled?Owner.SyncStatus:string.Empty);}}
-        internal bool TextEditor {get{return !Numeric&&Choices==null;}}
+        internal bool Locked {get{return !LifecycleControl.Enabled(Owner.Id)||Metadata.ReadOnly||(HostControlled&&_guest())||Owner.Provider.ReadOnly(Entry);}}
+        internal string Hint {get{return Owner.Localize(Metadata.DescriptionKey,Metadata.Hint??Entry.Description.Description)+(Locked?" 当前只读。":"")+(HostControlled?" 联机时由房主统一设置。":"")+Owner.Provider.Hint(Entry)+(HostControlled?Owner.SyncStatus:string.Empty);}}
+        internal bool TextEditor {get{return Choices==null;}}
         internal bool IsDirty {get{return !Locked&&(TextEditor?Text!=Serialize(Owner.Provider.EffectiveValue(Entry)):!object.Equals(Pending,Owner.Provider.EffectiveValue(Entry)));}}
         internal ModSetting(Registration owner,ConfigEntryBase entry,Func<bool> guest=null)
         {
             Owner=owner;Entry=entry;_guest=guest??delegate{return Authority.Guest;};
             SettingMetadata metadata;if(!owner.Metadata.TryGetValue(entry.Definition,out metadata))metadata=ReadMetadata(entry);Metadata=metadata;
-            Label=Metadata.Label??entry.Definition.Key;
             Type type=entry.SettingType;
             Numeric=type==typeof(int)||type==typeof(float)||type==typeof(double)||type==typeof(long)||type==typeof(short)||type==typeof(byte)||type==typeof(decimal);
             Step=Metadata.Step??(type==typeof(float)||type==typeof(double)||type==typeof(decimal)?.1:1);
@@ -85,7 +84,15 @@ namespace TE2_ModMenu
         {
             if(Locked)return;if(!Manifest.Finite(value))throw new ArgumentException("数值必须有限。");
             value=Min+Math.Round((value-Min)/Step,MidpointRounding.AwayFromZero)*Step;
-            value=Math.Max(Min,Math.Min(Max,value));Pending=Convert.ChangeType(value,Entry.SettingType,CultureInfo.InvariantCulture);
+            value=Math.Max(Min,Math.Min(Max,value));Pending=Convert.ChangeType(value,Entry.SettingType,CultureInfo.InvariantCulture);Text=Serialize(Pending);
+        }
+        internal void SetDraft(string value)
+        {
+            if(Locked)return;
+            Text=value;
+            // Keep incomplete/invalid input visible. Only a valid draft updates the slider;
+            // applying the page validates again before any configuration is changed.
+            if(Numeric){try{Pending=ValueToApply();}catch(ArgumentException){}catch(FormatException){}catch(OverflowException){}}
         }
         internal float Fraction {get{return Choices!=null?Choices.Length<2?0:Math.Max(0,Array.IndexOf(Choices,Pending))/(float)(Choices.Length-1):!Numeric||Max<=Min?0:(float)Math.Max(0,Math.Min(1,(Convert.ToDouble(Pending,CultureInfo.InvariantCulture)-Min)/(Max-Min)));}}
         internal string Display {get{return Pending is bool?(bool)Pending?"开":"关":Numeric?Convert.ToDouble(Pending,CultureInfo.InvariantCulture).ToString("0.###",CultureInfo.InvariantCulture):Convert.ToString(Pending,CultureInfo.InvariantCulture);}}
@@ -94,14 +101,26 @@ namespace TE2_ModMenu
             if(Locked)return Owner.Provider.EffectiveValue(Entry);
             object value=TextEditor?TomlTypeConverter.ConvertToValue(Text,Entry.SettingType):Pending;
             var acceptable=Entry.Description.AcceptableValues;
-            if(Numeric&&!Manifest.Finite(Convert.ToDouble(value,CultureInfo.InvariantCulture)))throw new ArgumentException(Label+"必须为有限数值。");
+            if(Numeric)
+            {
+                double number=Convert.ToDouble(value,CultureInfo.InvariantCulture);
+                if(!Manifest.Finite(number))throw new ArgumentException(Label+"必须为有限数值。");
+                double? cap=Owner.Provider.Maximum(Entry);
+                if(cap.HasValue&&number>cap.Value)throw new ArgumentException(Label+"超出允许范围。");
+                if(Metadata.Step.HasValue)
+                {
+                    double origin=acceptable!=null&&acceptable.GetType().GetProperty("MinValue")!=null?Min:0;
+                    double steps=(number-origin)/Step;
+                    if(Math.Abs(steps-Math.Round(steps))>0.0001)throw new ArgumentException(Label+"不符合数值步长。");
+                }
+            }
             if(value==null||(acceptable!=null&&!acceptable.IsValid(value)))throw new ArgumentException(Label+"超出允许范围。");
             if(Entry.SettingType==typeof(KeyboardShortcut)&&((KeyboardShortcut)value).MainKey==UnityEngine.KeyCode.None&&Text!="None"&&Text!="")throw new ArgumentException("无效快捷键："+Text);
             return value;
         }
     }
     internal sealed class ModSettingsGroup
-    {internal string Id,Name;internal readonly List<ModSetting> Settings=new List<ModSetting>();}
+    {internal string Id,Name;internal Registration Owner;internal readonly List<ModSetting> Settings=new List<ModSetting>();}
     internal static class ModSettingsCatalog
     {
         internal static List<ModSettingsGroup> Read()
@@ -109,7 +128,8 @@ namespace TE2_ModMenu
             var groups=new List<ModSettingsGroup>();
             foreach(var owner in Catalog.Read())
             {
-                var group=new ModSettingsGroup{Id=owner.Id,Name=owner.Name};
+                if(owner.Id==MenuApi.PluginId)continue;
+                var group=new ModSettingsGroup{Id=owner.Id,Name=owner.DisplayName,Owner=owner};
                 foreach(var pair in owner.File)
                 {
                     // A manifest lists the menu's public surface explicitly; legacy
@@ -118,7 +138,7 @@ namespace TE2_ModMenu
                     var setting=new ModSetting(owner,pair.Value);if(setting.Metadata.Visible)group.Settings.Add(setting);
                 }
                 group.Settings.Sort(delegate(ModSetting a,ModSetting b){int n=b.Metadata.Order.CompareTo(a.Metadata.Order);return n!=0?n:string.Compare(a.Entry.Definition.ToString(),b.Entry.Definition.ToString(),StringComparison.Ordinal);});
-                if(group.Settings.Count>0)groups.Add(group);
+                groups.Add(group);
             }
             return groups;
         }

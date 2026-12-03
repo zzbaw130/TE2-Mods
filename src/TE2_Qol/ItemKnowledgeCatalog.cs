@@ -24,17 +24,21 @@ namespace TE2_Qol
         private static InteractiveObjectManager _interactions;
         private static ItemManager _items;
         private static ItemKnowledgeIndex _index;
-        private static bool _dirty=true,_listening;
+        private static bool _dirty=true,_listening,_roomReady;
+        private static RoomManager _rooms;
+        private static string _language;
+        private static readonly Dictionary<int,bool> Available=new Dictionary<int,bool>();
         private static readonly Dictionary<int,ItemData> Data=new Dictionary<int,ItemData>();
         private static readonly Dictionary<int,ItemKnowledgeDetails> Details=new Dictionary<int,ItemKnowledgeDetails>();
         private static readonly Dictionary<int,List<ItemData>> OutfitItems=new Dictionary<int,List<ItemData>>();
         internal static void Invalidate(){_dirty=true;}
         internal static void ClearText(){Details.Clear();}
+        internal static void Stop(){if(_listening){Localization.OnLanguageChanged-=(Localization.LocalizationEvent)ClearText;_listening=false;}Invalidate();ClearText();}
         internal static string[] OutfitUses(int id)
         {
             Ensure();List<ItemData> items;if(!OutfitItems.TryGetValue(id,out items))return new string[0];
             var names=new List<string>();foreach(var item in items)if(item!=null){string name=Name(item);if(!names.Contains(name))names.Add(name);}
-            return new[]{names.Count>0?"可配合"+string.Join("、",names.ToArray())+"使用（当前地图）":"可用于伪装逃脱（当前地图）"};
+            return new[]{names.Count>0?QolText.F("Outfit.Combine",QolText.List(names.ToArray())):QolText.T("Outfit.Disguise")};
         }
         internal static ItemKnowledgeDetails Get(int id)
         {
@@ -59,22 +63,25 @@ namespace TE2_Qol
             var otherSources=entry.Sources&~ItemSource.Craft;
             result=new ItemKnowledgeDetails{Products=products.ToArray(),Names=names.ToArray(),
                 Recipes=recipes.ToArray(),IngredientNames=ingredientNames.ToArray(),
-                Sources=otherSources==ItemSource.None&&recipes.Count>0?"无其他已知来源":ItemKnowledgeIndex.Describe(otherSources)};
+                Sources=otherSources==ItemSource.None&&recipes.Count>0?QolText.T("Sources.NoOtherKnown"):_index.Describe(id,otherSources)};
             Details[id]=result;return result;
         }
         internal static string Name(ItemData item)
         {
-            string name;Localization.Get(item.m_ItemLocalizationTag,out name,Localization.GameSupportedLanguages.Unset);
-            return string.IsNullOrEmpty(name)||name==item.m_ItemLocalizationTag?item.name:name;
+            string name;if(Localization.Get(item.m_ItemLocalizationTag,out name,Localization.GameSupportedLanguages.Unset)&&!string.IsNullOrEmpty(name))return name;
+            if(Localization.Get(item.m_ItemLocalizationTag,out name,Localization.GameSupportedLanguages.English)&&!string.IsNullOrEmpty(name))return name;
+            return item.name;
         }
         private static void Ensure()
         {
+            string language=QolText.Language;if(_language!=language){ClearText();_language=language;}
+            var rooms=RoomManager.GetInstance();bool roomReady=rooms!=null&&rooms.IsInited();
             var containers=ItemContainerManager.GetInstance();var craft=CraftManager.GetInstance();var vendors=VendorManager.GetInstance();
             var interactions=InteractiveObjectManager.GetInstance();var items=ItemManager.GetInstance();
             if(!_dirty&&_index!=null&&containers==_containers&&craft==_craft&&vendors==_vendors
-                &&interactions==_interactions&&items==_items)return;
+                &&interactions==_interactions&&items==_items&&rooms==_rooms&&roomReady==_roomReady)return;
             _containers=containers;_craft=craft;_vendors=vendors;
-            _interactions=interactions;_items=items;
+            _interactions=interactions;_items=items;_rooms=rooms;_roomReady=roomReady;Available.Clear();
             _index=new ItemKnowledgeIndex();Data.Clear();Details.Clear();OutfitItems.Clear();
             if(!_listening){Localization.OnLanguageChanged+=(Localization.LocalizationEvent)ClearText;_listening=true;}
             var recipes=craft!=null?craft.GetCurrentRecipes():null;
@@ -86,33 +93,40 @@ namespace TE2_Qol
                     if(item!=null){Remember(item);ingredients.Add(item.m_ItemDataID);}
                 _index.AddRecipe(recipe.m_Product.m_ItemDataID,ingredients);
             }
+            var guaranteed=new List<int>();var blocked=new HashSet<int>();
+            var limits=containers!=null?containers.m_SpawnItemLimits:null;
+            if(limits!=null&&limits.m_ItemLimits!=null)foreach(var limit in limits.m_ItemLimits)
+            {
+                if(limit==null||limit.m_Item==null)continue;Remember(limit.m_Item);
+                if(limit.m_Min>0)guaranteed.Add(limit.m_Item.m_ItemDataID);
+                else if(limit.m_Max<=0)blocked.Add(limit.m_Item.m_ItemDataID);
+            }
             var registry=containers!=null?Containers.GetValue(containers) as Dictionary<ItemContainer.ItemContainerType,List<ItemContainer>>:null;
+            var seen=new HashSet<ItemContainer>();
             if(registry!=null)foreach(var pair in registry)foreach(var container in pair.Value)
             {
-                if(container==null)continue;
-                // 玩家自己的口袋不是其他囚犯的战利品生成点。
-                if(container.GetCharacterOwner() is Player&&(pair.Key==ItemContainer.ItemContainerType.Inmate||pair.Key==ItemContainer.ItemContainerType.Guard))continue;
-                ItemSource source=Source(pair.Key);
-                AddItems(container.m_StartingItems,source);AddItems(container.m_TrackedItems,source);
+                if(container==null||!seen.Add(container)||!container.gameObject.activeInHierarchy)continue;
+                if(container.GetCharacterOwner() is Player)continue;
+                var type=container.m_ContainerType;
+                bool isDesk=type==ItemContainer.ItemContainerType.Desk||type==ItemContainer.ItemContainerType.DeskInmate||type==ItemContainer.ItemContainerType.DeskGuard;
+                var desk=isDesk?container.GetComponent<DeskInteraction>():null;
+                if(isDesk&&(desk==null||desk.GetOwner() is Player))continue;
+                ItemSource source=isDesk?DeskSourceClassifier.Resolve(container,desk):Source(type);
+                bool refresh=container.m_bShouldConsiderItemRefresh&&type!=ItemContainer.ItemContainerType.Level;
+                if(isDesk)refresh&=desk.AllowRefresh();
+                var possible=SpawnSourcePolicy.Possible(Ids(container.m_StartingItems),Ids(container.m_TrackedItems),
+                    Groups(container.m_RandomGroups,container.m_RandomPercentages),container.m_MaxSize,
+                    container.m_NumberFromGroups,refresh,CanSpawn,isDesk?blocked:null,isDesk?guaranteed:null);
+                if(isDesk)_index.AddDesk(source,possible);
+                else foreach(int id in possible)_index.AddSource(id,source);
                 AddProcessingSources(container);
-                if(container.m_NumberFromGroups<=0||container.m_RandomGroups==null||container.m_RandomPercentages==null)continue;
-                int cumulative=0;
-                for(int i=0;i<container.m_RandomGroups.Count&&i<container.m_RandomPercentages.Length;i++)
-                {
-                    int chance=container.m_RandomPercentages[i];
-                    bool reachable=chance>0&&cumulative<100&&cumulative+chance>0;cumulative+=chance;
-                    var group=container.m_RandomGroups[i];if(reachable&&group!=null)AddItems(group.m_Items,source);
-                }
             }
             if(vendors!=null&&vendors.m_MaxItems>0&&vendors.m_PossibleItemSets!=null)
             {
-                int cumulative=0;
+                var groups=new List<LootGroupDefinition>();
                 foreach(var weighted in vendors.m_PossibleItemSets)
-                {
-                    if(weighted==null)continue;
-                    bool reachable=weighted.chance>0&&cumulative<100;cumulative+=weighted.chance;
-                    if(reachable&&weighted.itemGroup!=null)AddItems(weighted.itemGroup.m_Items,ItemSource.Vendor);
-                }
+                    if(weighted!=null)groups.Add(new LootGroupDefinition{Weight=weighted.chance,Items=Ids(weighted.itemGroup!=null?weighted.itemGroup.m_Items:null)});
+                foreach(int id in SpawnSourcePolicy.Possible(null,null,groups,vendors.m_MaxItems,vendors.m_MaxItems,true,CanSpawn,null,null))_index.AddSource(id,ItemSource.Vendor);
             }
             // 钓鱼交互没有加工器容器，直接读取原生交互注册表中的固定奖励类型。
             var interactiveObjects=interactions!=null?Interactions.GetValue(interactions) as List<InteractiveObject>:null;
@@ -158,9 +172,22 @@ namespace TE2_Qol
                 AddItems(converter.GetPossibleOutputItemTypes(),converter is PlantPatch?ItemSource.Planting:ItemSource.Conversion);
             }
         }
+        private static bool CanSpawn(int id)
+        {
+            bool result;if(Available.TryGetValue(id,out result))return result;
+            result=_items!=null&&_items.GetItemDataWithID(id)!=null;Available[id]=result;return result;
+        }
+        private static int[] Ids(IEnumerable<ItemData> items)
+        {var ids=new List<int>();if(items!=null)foreach(var item in items)if(item!=null){Remember(item);ids.Add(item.m_ItemDataID);}return ids.ToArray();}
+        private static List<LootGroupDefinition> Groups(IList<RandomItemGroup> groups,int[] weights)
+        {
+            var result=new List<LootGroupDefinition>();if(groups==null||weights==null)return result;
+            for(int i=0;i<groups.Count&&i<weights.Length;i++)result.Add(new LootGroupDefinition{Weight=weights[i],Items=Ids(groups[i]!=null?groups[i].m_Items:null)});
+            return result;
+        }
         private static void Remember(ItemData item){if(item!=null)Data[item.m_ItemDataID]=item;}
         private static void AddItem(ItemData item,ItemSource source)
-        {if(item!=null){Remember(item);_index.AddSource(item.m_ItemDataID,source);}}
+        {if(item!=null&&CanSpawn(item.m_ItemDataID)){Remember(item);_index.AddSource(item.m_ItemDataID,source);}}
         private static void AddItems(IEnumerable<ItemData> items,ItemSource source)
         {if(items!=null)foreach(var item in items)AddItem(item,source);}
         private static ItemSource Source(ItemContainer.ItemContainerType type)

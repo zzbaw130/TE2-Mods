@@ -37,7 +37,6 @@ namespace TE2_Qol
         {
             if(string.IsNullOrEmpty(serializedData))return;
             MultiplayerSession.Ensure();
-            if(!MultiplayerSession.IsGuest)InventorySnapshotBackup.Capture(serializedData);
             var saved=JsonUtility.FromJson<SnapshotExtension>(serializedData);
             if(saved!=null)MultiplayerSession.RestorePayload(saved.TE2_Qol);
         }
@@ -52,26 +51,6 @@ namespace TE2_Qol
         {ContainerCapacity.BeforeAdd(__instance,bHidden);}
         [HarmonyPostfix,HarmonyPatch(typeof(PrisonSnapshotIO),"ResetIOData")]
         private static void ResetPrison(){MultiplayerSession.ResetSaveProfile();}
-    }
-
-    // NetworkingPeer is internal. Harmony's string attribute uses Type.GetType on this
-    // runtime, which does not search Assembly-CSharp and used to abort every save hook.
-    // Resolve it from Photon's known assembly; keep packet hooks separate from saving.
-    [HarmonyPatch]
-    internal static class SendingRpcPatches
-    {
-        [HarmonyTargetMethod] private static System.Reflection.MethodBase TargetMethod()
-        {return typeof(PhotonNetwork).Assembly.GetType("NetworkingPeer",true).GetMethod("OpRaiseEvent",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.Public|System.Reflection.BindingFlags.NonPublic);}
-        [HarmonyPrefix] private static void Sending(byte eventCode,object customEventContent)
-        {MultiplayerSession.AttachRpc(eventCode,customEventContent);}
-    }
-    [HarmonyPatch]
-    internal static class ReceivingRpcPatches
-    {
-        [HarmonyTargetMethod] private static System.Reflection.MethodBase TargetMethod()
-        {return typeof(PhotonNetwork).Assembly.GetType("NetworkingPeer",true).GetMethod("ExecuteRpc",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.Public|System.Reflection.BindingFlags.NonPublic);}
-        [HarmonyPrefix] private static bool Receiving(PhotonHash rpcData,PhotonPlayer sender)
-        {return MultiplayerSession.ReceiveRpc(rpcData,sender);}
     }
 
     internal static class ReplicatedInventoryPatches

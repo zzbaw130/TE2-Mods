@@ -10,6 +10,7 @@ namespace TE2_Qol
     {
         private T17Image _overlay;
         private bool _eligible,_hovered,_selected;
+        private void OnDestroy(){if(_overlay!=null)UnityEngine.Object.DestroyImmediate(_overlay.gameObject);}
         internal void Initialize(InventoryItem slot)
         {
             if(_overlay!=null||slot.m_ContentObject==null)return;
@@ -35,6 +36,8 @@ namespace TE2_Qol
     internal sealed class CraftRecipeAppearance:MonoBehaviour
     {
         private CraftingMenu _menu;
+        private readonly System.Collections.Generic.Dictionary<T17Image,Color> _nativeColors=new System.Collections.Generic.Dictionary<T17Image,Color>();
+        internal void Stop(){Unbind();foreach(var pair in _nativeColors)if(pair.Key!=null)pair.Key.color=pair.Value;_nativeColors.Clear();}
         private InventoryItem[] _slots;
         private int[] _recipeIndices;
         private CraftRecipeTint[] _tints;
@@ -73,6 +76,7 @@ namespace TE2_Qol
             for(int i=0;i<_slots.Length;i++)
             {
                 var slot=_slots[i];_recipeIndices[i]=-1;if(slot==null)continue;
+                if(slot.m_ContentObject!=null&&!_nativeColors.ContainsKey(slot.m_ContentObject))_nativeColors[slot.m_ContentObject]=slot.m_ContentObject.color;
                 var button=slot.InteractableElement;if(button==null)continue;
                 var tint=button.GetComponent<CraftRecipeTint>();
                 if(tint==null)tint=button.gameObject.AddComponent<CraftRecipeTint>();

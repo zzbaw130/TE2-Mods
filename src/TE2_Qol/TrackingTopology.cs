@@ -20,7 +20,7 @@ namespace TE2_Qol
         [HarmonyPostfix,HarmonyPatch(typeof(DeskInteraction),"OnDestroy")]
         private static void DeskRemoved(){TrackingTopology.DesksChanged();}
         [HarmonyPostfix,HarmonyPatch(typeof(DeskInteraction),"SetOwner")]
-        private static void DeskOwner(){TrackingTopology.PeopleChanged();}
+        private static void DeskOwner(){TrackingTopology.PeopleChanged();ItemKnowledgeCatalog.Invalidate();}
         [HarmonyPostfix,HarmonyPatch(typeof(VendorManager),"OnVendorUpdated")]
         private static void VendorChanged(){TrackingTopology.PeopleChanged();}
         [HarmonyPostfix,HarmonyPatch(typeof(NPCManager),"Init")]

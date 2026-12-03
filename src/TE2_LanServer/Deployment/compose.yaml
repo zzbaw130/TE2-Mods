@@ -1,0 +1,11 @@
+name: te2-lan-server
+services:
+  lan-server:
+    build: .
+    environment:
+      TE2_ADVERTISE_ADDRESS: "127.0.0.1"
+      TE2_ADVERTISE_PORT: "5055"
+      TE2_VERBOSE: "false"
+    ports:
+      - "5055:5055/udp"
+    restart: unless-stopped

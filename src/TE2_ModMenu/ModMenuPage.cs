@@ -8,6 +8,30 @@ using UnityEngine.UI;
 
 namespace TE2_ModMenu
 {
+    public sealed class SettingInputLifetime : MonoBehaviour
+    {
+        internal T17InputField Input;
+        private static readonly System.Reflection.FieldInfo State=HarmonyLib.AccessTools.Field(typeof(T17InputField),"m_State");
+        private static readonly object Idle=Enum.Parse(State.FieldType,"Idle");
+        private static readonly System.Reflection.MethodInfo RestoreMaps=HarmonyLib.AccessTools.Method(typeof(T17InputField),"SetGameplayMapsForInputActive");
+        private void OnDisable()
+        {
+            if(Input==null||object.Equals(State.GetValue(Input),Idle))return;
+            // Native Update normally restores its snapshot after deselection. A hidden
+            // row cannot run that Update, so finish it before another input session.
+            var events=Input.GetDomain();var gamer=events!=null?events.AssignedGamer:null;
+            try
+            {
+                if(gamer!=null&&gamer.m_RewiredPlayer!=null&&T17EventSystem.GetStateForRewiredPlayer(gamer.m_RewiredPlayer)==T17EventSystem.InputCateogryStates.InputField)
+                    RestoreMaps.Invoke(Input,new object[]{false});
+            }
+            finally
+            {
+                Input.StopAllCoroutines();Input.m_bSelectOnEventSystemReady=false;State.SetValue(Input,Idle);
+            }
+        }
+    }
+
     public sealed class SettingHintTarget : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
     {
         internal ModMenuPage Page;
@@ -37,7 +61,7 @@ namespace TE2_ModMenu
         private static readonly HashSet<string> ExpandedGroups = new HashSet<string>();
         private sealed class EditorGroup
         {
-            internal string Id;internal RectTransform Rect;internal T17Button Button;internal T17Text Arrow;
+            internal string Id;internal RectTransform Rect;internal T17Button Button,Toggle;internal T17Text Arrow,ToggleText;internal Registration Owner;
             internal RectTransform Empty;internal readonly List<EditorRow> Rows=new List<EditorRow>();
         }
         internal string Heading { get; private set; }
@@ -193,6 +217,8 @@ namespace TE2_ModMenu
                 for (int i = 0; i < buttons.Length; i++) buttons[i].SetGamerForEventSystem(gamer, CachedEventSystem);
                 var sliders = GetComponentsInChildren<T17Slider>(true);
                 for (int i = 0; i < sliders.Length; i++) sliders[i].SetGamerForEventSystem(gamer, CachedEventSystem);
+                var inputs = GetComponentsInChildren<T17InputField>(true);
+                for (int i = 0; i < inputs.Length; i++) inputs[i].SetGamerForEventSystem(gamer, CachedEventSystem);
             }
             catch (Exception e)
             {
@@ -268,7 +294,11 @@ namespace TE2_ModMenu
             {
                 if(page==null||!page.gameObject.activeInHierarchy)continue;
                 foreach(var row in page._rows)if(id==null||row.Setting.Owner.Id==id){if(row.Setting.HostControlled||row.Setting.Locked)row.Setting.Reload();row.Refresh();}
-                page.WireNavigation();page.Edited();
+                foreach(var group in page._groups)if(id==null||group.Id==id)RefreshToggle(group);
+                page.WireNavigation();
+                var owner=id!=null?Catalog.Find(id):null;
+                if(owner!=null&&owner.Lifecycle!=null&&!string.IsNullOrEmpty(owner.Lifecycle.Reason))page.SetStatus(owner.Lifecycle.Reason);
+                else page.Edited();
             }
         }
 
@@ -303,7 +333,7 @@ namespace TE2_ModMenu
 
         private EditorGroup CreateGroup(ModSettingsGroup settings,int index)
         {
-            var group=new EditorGroup{Id=string.IsNullOrEmpty(settings.Id)?settings.Name:settings.Id};
+            var group=new EditorGroup{Id=string.IsNullOrEmpty(settings.Id)?settings.Name:settings.Id,Owner=settings.Owner};
             var go=UiFactory.Node("Mod_"+index,_content);group.Rect=go.transform as RectTransform;
             float height=_rowHeight*.75f,gap=_rowHeight/8f;
             SetRowRect(group.Rect,0f,height);
@@ -311,13 +341,41 @@ namespace TE2_ModMenu
             group.Button=UiFactory.Button(go,image,null);
             var title=UiFactory.Node("Title",go.transform);
             var text=UiFactory.Text(title,_font,settings.Name,28,_textColor,TextAnchor.MiddleLeft);
-            var rect=title.transform as RectTransform;rect.anchorMin=Vector2.zero;rect.anchorMax=Vector2.one;rect.offsetMin=new Vector2(gap,0);rect.offsetMax=new Vector2(-height,0);
+            var rect=title.transform as RectTransform;rect.anchorMin=Vector2.zero;rect.anchorMax=Vector2.one;rect.offsetMin=new Vector2(gap,0);rect.offsetMax=new Vector2(-height*4,0);
             text.horizontalOverflow=HorizontalWrapMode.Wrap;text.resizeTextForBestFit=true;text.resizeTextMinSize=text.fontSize/2;text.resizeTextMaxSize=text.fontSize;
             var arrow=UiFactory.Node("Expand",go.transform);group.Arrow=UiFactory.Text(arrow,_font,string.Empty,text.fontSize,_textColor);
             rect=arrow.transform as RectTransform;rect.anchorMin=new Vector2(1,0);rect.anchorMax=Vector2.one;rect.pivot=new Vector2(1,.5f);rect.sizeDelta=new Vector2(height,0);rect.anchoredPosition=Vector2.zero;
+            var toggle=UiFactory.Node("EnableMod",go.transform);
+            rect=toggle.transform as RectTransform;rect.anchorMin=new Vector2(1,0);rect.anchorMax=Vector2.one;rect.pivot=new Vector2(1,.5f);rect.sizeDelta=new Vector2(height*3,0);rect.anchoredPosition=new Vector2(-height,0);
+            var background=UiFactory.Image(toggle,null,new Color(_textColor.r,_textColor.g,_textColor.b,.12f),true);
+            group.Toggle=UiFactory.Button(toggle,background,null);
+            group.ToggleText=UiFactory.Text(UiFactory.Node("Label",toggle.transform),_font,string.Empty,text.fontSize,_textColor);
+            group.ToggleText.resizeTextForBestFit=true;group.ToggleText.resizeTextMinSize=text.fontSize/2;group.ToggleText.resizeTextMaxSize=text.fontSize;
+            group.Toggle.onClick.AddListener(delegate{ToggleMod(group);});
+            RefreshToggle(group);
             group.Button.onClick.AddListener(delegate{if(!ExpandedGroups.Add(group.Id))ExpandedGroups.Remove(group.Id);LayoutGroups(group);});
             group.Button.OnButtonSelect+=delegate(T17Button button){Reveal(group.Rect);};
             return group;
+        }
+
+        private static void RefreshToggle(EditorGroup group)
+        {
+            var state=group.Owner!=null?group.Owner.Lifecycle:null;
+            bool chinese=LocalizationApi.CurrentLanguage=="zh-CN";
+            group.Toggle.interactable=state!=null&&!state.Busy;
+            group.ToggleText.text=group.Owner!=null&&group.Owner.Id==MenuApi.PluginId?(chinese?"核心组件":"Core"):
+                state==null?(chinese?"不支持启停":"Unmanaged"):
+                state.Faulted?(chinese?"重试停用":"Retry stop"):
+                state.Running?(chinese?"已启用 · 停用":"Enabled · Disable"):(chinese?"已停用 · 启用":"Disabled · Enable");
+        }
+        private void ToggleMod(EditorGroup group)
+        {
+            var state=group.Owner.Lifecycle;if(state==null)return;
+            foreach(var row in group.Rows)if(row.Setting.IsDirty)
+            {SetStatus(LocalizationApi.CurrentLanguage=="zh-CN"?"请先应用或放弃该模组的配置修改。":"Apply or discard this mod's pending settings first.");return;}
+            var result=LifecycleControl.Change(group.Owner,!state.Running&&!state.Faulted);
+            RefreshToggle(group);foreach(var row in group.Rows){if(result.Success)row.Setting.Reload();row.Refresh();}WireNavigation();
+            SetStatus(string.IsNullOrEmpty(result.Reason)?(result.Success?(LocalizationApi.CurrentLanguage=="zh-CN"?"模组状态已更新。":"Mod state updated."):"Failed"):result.Reason);
         }
 
         private void LayoutGroups(EditorGroup anchor)
@@ -350,7 +408,7 @@ namespace TE2_ModMenu
         {
             var available=new List<Selectable>();var editors=new Dictionary<Selectable,EditorRow>();
             foreach(var group in _groups)
-            {available.Add(group.Button);foreach(var row in group.Rows)if(row.RowRect.gameObject.activeSelf&&!row.Setting.Locked){available.Add(row.First);editors[row.First]=row;}}
+            {available.Add(group.Button);if(group.Toggle!=null&&group.Toggle.interactable)available.Add(group.Toggle);foreach(var row in group.Rows)if(row.RowRect.gameObject.activeSelf&&!row.Setting.Locked){available.Add(row.First);editors[row.First]=row;}}
             for (int i = 0; i < available.Count; i++)
             {
                 var selectable=available[i];EditorRow row;
@@ -437,7 +495,7 @@ namespace TE2_ModMenu
             private readonly RectTransform _rect;
             private readonly T17StatsSlider _stats;
             private readonly T17Button _minus, _plus;
-            private InputField _input;
+            private T17InputField _input;
             private bool _refreshing;
             internal Selectable First { get { return _input != null ? (Selectable)_input : _minus; } }
 
@@ -466,16 +524,51 @@ namespace TE2_ModMenu
                 });
                 if (setting.TextEditor)
                 {
-                    _minus.gameObject.SetActive(false); _plus.gameObject.SetActive(false);
-                    if (_stats.m_FillImage != null) _stats.m_FillImage.enabled = false;
-                    _input = _stats.gameObject.AddComponent<InputField>();
-                    _input.textComponent = _stats.m_ValueText;
+                    var valueText=_stats.m_ValueText;
+                    Rect area=ModTab.BoundsIn(_rect,_stats.transform as RectTransform);
+                    float gap=valueText.fontSize*.3f;
+                    if(setting.Numeric)
+                    {
+                        float width=Mathf.Min(area.width*.6f,valueText.fontSize*5f);
+                        var sliderRect=_stats.m_VisibleSlider.transform as RectTransform;
+                        Rect track=ModTab.BoundsIn(sliderRect.parent as RectTransform,sliderRect);
+                        track.width=Mathf.Max(0,track.width-width-gap);Place(sliderRect,track);
+                        area.xMin=area.xMax-width;
+                    }
+                    else
+                    {
+                        area.xMin=Mathf.Min(area.xMin,ModTab.BoundsIn(_rect,_minus.transform as RectTransform).xMin);
+                        area.xMax=Mathf.Max(area.xMax,ModTab.BoundsIn(_rect,_plus.transform as RectTransform).xMax);
+                        _minus.gameObject.SetActive(false); _plus.gameObject.SetActive(false);
+                        _stats.m_VisibleSlider.gameObject.SetActive(false);
+                        if (_stats.m_FillImage != null) _stats.m_FillImage.enabled = false;
+                    }
+                    valueText.gameObject.SetActive(false);
+                    var inputGo=UiFactory.Node("TE2_SettingInput",go.transform);
+                    Place(inputGo.transform as RectTransform,area);
+                    var background=UiFactory.Image(inputGo,null,new Color(page._textColor.r,page._textColor.g,page._textColor.b,.12f),true);
+                    var textGo=UiFactory.Node("Text",inputGo.transform);
+                    var textRect=textGo.transform as RectTransform;
+                    textRect.anchorMin=Vector2.zero;textRect.anchorMax=Vector2.one;
+                    textRect.offsetMin=new Vector2(gap,0);textRect.offsetMax=new Vector2(-gap,0);
+                    var text=UiFactory.Text(textGo,valueText.font,string.Empty,valueText.fontSize,page._textColor,TextAnchor.MiddleLeft);
+                    text.supportRichText=false;text.horizontalOverflow=HorizontalWrapMode.Wrap;
+                    _input = inputGo.AddComponent<T17InputField>();
+                    _input.targetGraphic=background;
+                    _input.textComponent = text;
                     _input.lineType = InputField.LineType.SingleLine;
+                    _input.m_bClearOnSubmit=false;
+                    inputGo.AddComponent<SettingInputLifetime>().Input=_input;
                     _input.onValueChanged.AddListener(delegate(string value)
                     {
                         if (_refreshing || setting.Locked) return;
-                        setting.Text = value; page.Edited();
+                        setting.SetDraft(value);
+                        _refreshing=true;
+                        try{_stats.SetValue(Mathf.RoundToInt(setting.Fraction*100f));}
+                        finally{_refreshing=false;}
+                        page.Edited();
                     });
+                    _input.OnInputFieldSelect+=delegate{page.Reveal(_rect);};
                 }
                 // 独立的透明命中区覆盖标签与行内留白，右侧数值控件不在其中。
                 Rect rowBounds=_rect.rect;
@@ -517,6 +610,12 @@ namespace TE2_ModMenu
                 {
                     var inputNav = _input.navigation; inputNav.mode = Navigation.Mode.Explicit;
                     inputNav.selectOnUp = above; inputNav.selectOnDown = below; _input.navigation = inputNav;
+                    if(Setting.Numeric)
+                    {
+                        inputNav.selectOnLeft=_minus;inputNav.selectOnRight=_plus;_input.navigation=inputNav;
+                        var minusNav=inputNav;minusNav.selectOnLeft=null;minusNav.selectOnRight=_input;_minus.navigation=minusNav;
+                        var plusNav=inputNav;plusNav.selectOnLeft=_input;plusNav.selectOnRight=null;_plus.navigation=plusNav;
+                    }
                     return;
                 }
                 var nav = _minus.navigation; nav.mode = Navigation.Mode.Explicit;

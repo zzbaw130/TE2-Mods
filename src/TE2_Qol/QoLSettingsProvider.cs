@@ -11,7 +11,7 @@ namespace TE2_Qol
         public override bool HandlesNetwork {get{return true;}}
         public override void Refresh(){MultiplayerSession.Ensure();}
         public override object EffectiveValue(ConfigEntryBase entry){return MultiplayerSession.SettingValue(entry);}
-        public override bool ReadOnly(ConfigEntryBase entry){return MultiplayerSession.IsGuest&&MultiplayerSession.IsHostControlled(entry);}
+        public override bool ReadOnly(ConfigEntryBase entry){return CoordinatedStop.Active||HostProfileResume.Active||(MultiplayerSession.IsGuest&&MultiplayerSession.IsHostControlled(entry));}
         public override string Status {get{return MultiplayerSession.Status;}}
         public override double? Maximum(ConfigEntryBase entry)
         {
@@ -23,15 +23,20 @@ namespace TE2_Qol
         {object value;return changes.TryGetValue(entry,out value)?(int)value:current;}
         public override void Validate(IDictionary<ConfigEntryBase,object> changes)
         {
+            if(CoordinatedStop.Active)throw new InvalidOperationException(QolText.T("Lifecycle.WaitingPeers"));
+            if(HostProfileResume.Active)throw new InvalidOperationException(QolText.T("Lifecycle.Resuming"));
             MultiplayerSession.Ensure();
+            if(!MultiplayerSession.MixedCapacityAllowed(Target(changes,Plugin.BackpackSlots,Plugin.BackpackCapacity()),
+                Target(changes,Plugin.DeskDrawerSlots,Plugin.DrawerCapacity()),Target(changes,Plugin.DeskHiddenSlots,Plugin.HiddenCapacity())))
+                throw new InvalidOperationException(QolText.T("Network.NativeCapacityLimit"));
             foreach(var pair in changes)
             {
-                if(MultiplayerSession.IsGuest&&MultiplayerSession.IsHostControlled(pair.Key))throw new InvalidOperationException("联机参数仅房主可修改。");
+                if(MultiplayerSession.IsGuest&&MultiplayerSession.IsHostControlled(pair.Key))throw new InvalidOperationException(QolText.T("Settings.HostOnly"));
                 int minimum=object.ReferenceEquals(pair.Key,Plugin.BackpackSlots)?6:0;
                 if(object.ReferenceEquals(pair.Key,Plugin.BackpackSlots)||object.ReferenceEquals(pair.Key,Plugin.DeskDrawerSlots)||object.ReferenceEquals(pair.Key,Plugin.DeskHiddenSlots))
                 {
                     int n=(int)pair.Value,max=(int)Maximum(pair.Key).Value;
-                    if(n!=CapacityPolicy.Normalize(n,minimum,max))throw new ArgumentException("容量必须为当前布局支持的6的倍数。");
+                    if(n!=CapacityPolicy.Normalize(n,minimum,max))throw new ArgumentException(QolText.T("Settings.InvalidCapacity"));
                 }
             }
         }
@@ -41,9 +46,9 @@ namespace TE2_Qol
             foreach(var entry in new[]{Plugin.BackpackSlots,Plugin.DeskDrawerSlots,Plugin.DeskHiddenSlots})
             {
                 int current=(int)MultiplayerSession.SettingValue(entry),target=Target(changes,entry,current);
-                if(target<current)message+=entry.Definition.Key+" "+current+"→"+target+"  ";
+                if(target<current)message+=QolText.SettingLabel(entry.Definition.Key)+" "+current+"→"+target+"  ";
             }
-            return message.Length==0?null:new Confirmation("确认缩小容量",message.TrimEnd()+"\n超出容量的物品可能丢失。\n请先整理物品，是否继续？");
+            return message.Length==0?null:new Confirmation(QolText.T("Settings.ShrinkTitle"),QolText.F("Settings.ShrinkWarning",message.TrimEnd()));
         }
         public override void Applied(IDictionary<ConfigEntryBase,object> changes)
         {

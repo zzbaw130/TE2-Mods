@@ -20,7 +20,7 @@ namespace TE2_ModMenu
         {
             KeyCode key;
             switch(Canonical(action)){
-                case "Open Ingame Menu":key=KeyCode.H;break;case "Hotkey_CraftingMenu":key=KeyCode.C;break;case "Hotkey_Journal":key=KeyCode.J;break;
+                case "Open Ingame Menu":key=KeyCode.X;break;case "Hotkey_CraftingMenu":key=KeyCode.C;break;case "Hotkey_Journal":key=KeyCode.V;break;
                 case "StopInteraction":key=KeyCode.Z;break;case "PrimaryInteraction":key=KeyCode.E;break;case "Use":key=KeyCode.Space;break;
                 case "Attack":key=KeyCode.Mouse0;break;case "UI_Drop":case "Block":case "UI_PutIntoHidden":key=KeyCode.Mouse1;break;case "CombatTargetting":key=KeyCode.Mouse2;break;
                 case "TertiaryInteraction":return new KeyBinding(KeyCode.None);default:return original;
@@ -36,6 +36,6 @@ namespace TE2_ModMenu
         }
         internal static KeyBinding CloseDefault(){return new KeyBinding(KeyCode.E);}
         internal static KeyBinding MissingDefault(string action)
-        {switch(Canonical(action)){case "Open Ingame Menu":return new KeyBinding(KeyCode.H);case "Hotkey_CraftingMenu":return new KeyBinding(KeyCode.C);case "Hotkey_Journal":return new KeyBinding(KeyCode.J);case "UI_Close":return CloseDefault();default:return new KeyBinding(KeyCode.None);}}
+        {switch(Canonical(action)){case "Open Ingame Menu":return new KeyBinding(KeyCode.X);case "Hotkey_CraftingMenu":return new KeyBinding(KeyCode.C);case "Hotkey_Journal":return new KeyBinding(KeyCode.V);case "UI_Close":return CloseDefault();default:return new KeyBinding(KeyCode.None);}}
     }
 }

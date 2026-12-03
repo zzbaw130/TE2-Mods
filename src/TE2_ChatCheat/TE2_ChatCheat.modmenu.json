@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "TE2_ChatCheat",
+  "name": "TE2_ChatCheat",
+  "configFile": "TE2_ChatCheat.cfg",
+  "localization": {
+    "defaultLanguage": "en",
+    "strings": {
+      "Candidates.Items": {"en": "Item suggestions", "zh-CN": "物品候选"},
+      "Candidates.Players": {"en": "Player suggestions", "zh-CN": "玩家候选"},
+      "Candidates.ItemHelp": {"en": "↑↓ Select / Tab Choose player / Enter Send now", "zh-CN": "↑↓选择 / Tab选择玩家 / 回车直接发送"},
+      "Candidates.PlayerHelp": {"en": "↑↓ Select / Tab Complete / Enter Send", "zh-CN": "↑↓选择 / Tab补全 / 回车发送"},
+      "Command.Usage": {"en": "Usage: add <amount> [to player]; add [quantity] <item name> [to player]. Amount and quantity must be positive integers; quantity defaults to 1.", "zh-CN": "用法：add <金额> [to 玩家名]；add [数量] <物品名> [to 玩家名]。金额和数量为正整数，数量默认1。"},
+      "Error.HostOnly": {"en": "Only the host can use this command.", "zh-CN": "只有房主可以使用此指令。"},
+      "Error.LocalPlayer": {"en": "Enter a game and use this command as the current local character.", "zh-CN": "请进入游戏后，对当前本地角色使用指令。"},
+      "Error.TargetNotReady": {"en": "The target character is not ready. Please try again shortly.", "zh-CN": "目标角色尚未初始化，请稍后再试。"},
+      "Result.Money": {"en": "{0}: money +{1:0.##}, current balance {2:0.##} (base game limit: 999).", "zh-CN": "{0}：金钱 +{1:0.##}，当前 {2:0.##}（原版上限999）。"},
+      "Error.CommandFailed": {"en": "Command failed. See BepInEx/LogOutput.log.", "zh-CN": "指令执行出错，请查看 BepInEx/LogOutput.log。"},
+      "Error.AmbiguousPlayer": {"en": "Multiple players match '{0}'. Use a unique full chat name or character name.", "zh-CN": "玩家名不唯一：{0}。请使用可区分的完整聊天名或角色名。"},
+      "Error.PlayerNotFound": {"en": "Player not found in the current map: {0}. Current players: {1}", "zh-CN": "找不到已进入地图的玩家：{0}。当前玩家：{1}"},
+      "Error.ItemsNotReady": {"en": "The item system is not ready. Wait for the map to finish loading.", "zh-CN": "物品系统尚未准备好，请等待地图加载完成。"},
+      "Error.BatchPending": {"en": "The previous batch is still being created. Please try again shortly.", "zh-CN": "上一批物品仍在生成，请稍后再试。"},
+      "Error.InventoryFull": {"en": "{0}: inventory full. Free a regular inventory slot first.", "zh-CN": "{0}：背包已满，请先空出一个普通栏位。"},
+      "Error.CatalogNotReady": {"en": "The item catalog is not ready. Please try again shortly.", "zh-CN": "物品目录尚未就绪，请稍后再试。"},
+      "Error.ItemNotFound": {"en": "Item not found: {0}. Use the chat item suggestions to select a valid name.", "zh-CN": "找不到物品：{0}。请使用聊天物品候选选择有效名称。"},
+      "Error.AmbiguousItem": {"en": "Multiple items match. Use a full or internal name: {0}", "zh-CN": "名称不唯一，请用完整名称或内部名：{0}"},
+      "Error.MoreItems": {"en": "Narrow the name or use the item suggestions for more", "zh-CN": "更多物品请缩小名称范围或使用候选列表"},
+      "Error.HiddenKey": {"en": "This is a hidden base game key and cannot go into regular inventory. Choose a visible key or a copy instead.", "zh-CN": "该物品属于原版隐藏钥匙，不能放入普通背包。请选可见的钥匙或复制品。"},
+      "Result.Items": {"en": "Item {0}: added {1}/{2}{3}. {4}", "zh-CN": "物品 {0}：已添加 {1}/{2} 件{3}。{4}"},
+      "Result.Target": {"en": ", target {0}", "zh-CN": "，目标 {0}"},
+      "Stop.InvalidSession": {"en": "The target, session, or host permission is no longer valid. Stopped.", "zh-CN": "目标、会话或房主权限已失效，已停止。"},
+      "Stop.SpaceLimited": {"en": "Not enough inventory space. Added only as many as the available slots allow.", "zh-CN": "背包空间不足，已按可用空位添加。"},
+      "Stop.InventoryFull": {"en": "Inventory full. Stopped.", "zh-CN": "背包已满，已停止。"},
+      "Stop.SpawnFailed": {"en": "Failed to create items. See BepInEx/LogOutput.log.", "zh-CN": "生成失败，请查看 BepInEx/LogOutput.log。"},
+      "Stop.InvalidItem": {"en": "Failed to create an item: the base game item pool did not return a valid item.", "zh-CN": "生成失败：原版物品池没有返回有效物品。"},
+      "Stop.InsertRejected": {"en": "Could not add the item to inventory. Stopped.", "zh-CN": "无法添加到背包，已停止。"},
+      "Stop.InsertFailed": {"en": "Failed to add items. See BepInEx/LogOutput.log.", "zh-CN": "添加物品失败，请查看 BepInEx/LogOutput.log。"},
+      "Settings.Enabled": {"en": "Enable chat commands", "zh-CN": "启用聊天指令"},
+      "Settings.EnabledDescription": {"en": "Host only: add <amount> [to player]; add [quantity] <item name> [to player]. Items default to 1; money is capped at 999. Keeps the last 5 valid add commands. With empty input or no suggestions, press ↑ to recall history, then ↑↓ to browse; ↓ past the newest restores your draft. Enter sends a recalled command unchanged; editing or Tab resumes completion. With suggestions visible, ↑↓ selects. For items, Tab completes and appends to for player selection; Enter sends to yourself unless a target is specified. Player suggestions use character names only. Supports Chinese, English and pinyin initials, ignoring case.", "zh-CN": "仅房主可用：add <金额> [to 玩家名]；add [数量] <物品名> [to 玩家名]。物品默认1件，金钱上限999。缓存最近5条有效add指令，空输入或无候选时↑调出历史，↑↓前后浏览，向下越过最新记录恢复草稿；浏览时回车原样发送，编辑或Tab返回补全。上下键选择候选，物品Tab补全并追加to、立即选择玩家，物品回车直接给自己；玩家候选仅游戏内角色名，支持中英文/拼音首字母且不区分大小写。"},
+      "Lifecycle.Pending": {"en": "Wait for the current item request to finish, or leave the level before disabling ChatCheat.", "zh-CN": "当前仍有物品请求未完成，请等待完成，或退出关卡后再停用聊天模组。"},
+      "List.Separator": {"en": "; ", "zh-CN": "；"},
+      "List.Alias": {"en": "{0} ({1})", "zh-CN": "{0}（{1}）"}
+    }
+  },
+  "settings": [
+    {
+      "section": "General",
+      "key": "Enabled",
+      "label": "启用聊天指令",
+      "labelKey": "Settings.Enabled",
+      "descriptionKey": "Settings.EnabledDescription",
+      "type": "bool",
+      "default": true,
+      "recommended": true,
+      "original": false,
+      "scope": "local",
+      "visible": false,
+      "description": "仅房主可用：add <金额> [to 玩家名]；add [数量] <物品名> [to 玩家名]。物品默认1件，金钱上限999。缓存最近5条有效add指令，空输入或无候选时↑调出历史，↑↓前后浏览，向下越过最新记录恢复草稿；浏览时回车原样发送，编辑或Tab返回补全。上下键选择候选，物品Tab补全并追加to、立即选择玩家，物品回车直接给自己；玩家候选仅游戏内角色名，支持中英文/拼音首字母且不区分大小写。"
+    }
+  ],
+  "actions": []
+}

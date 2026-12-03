@@ -1,0 +1,8 @@
+*
+!app
+app/*
+!app/TE2_LanServer.dll
+!app/TE2_LanServer.deps.json
+!app/TE2_LanServer.runtimeconfig.json
+!app/Photon3Unity3D.dll
+!NOTICE.txt

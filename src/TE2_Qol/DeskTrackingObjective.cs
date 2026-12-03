@@ -11,6 +11,7 @@ namespace TE2_Qol
         private string[] _shown;
         private bool[] _bound;
         private int _required=-1,_collected=-1;
+        private string _language;
         internal DeskTrackingObjective(ItemCollectionProgress progress)
         {
             _progress=progress;Reward=(RewardType)0;MoneyReward=0;
@@ -22,14 +23,14 @@ namespace TE2_Qol
         internal string Summary {get{return m_LocalizedDescription;}}
         internal bool Refresh(IList<string> lines,IList<string> details)
         {
-            if(_required==_progress.TotalRequired&&_collected==_progress.TotalCollected
+            if(_language==QolText.Language&&_required==_progress.TotalRequired&&_collected==_progress.TotalCollected
                 &&TrackingPresentation.Same(_lines,lines)&&TrackingPresentation.Same(_details,details))return false;
-            _required=_progress.TotalRequired;_collected=_progress.TotalCollected;
+            _language=QolText.Language;_required=_progress.TotalRequired;_collected=_progress.TotalCollected;
             _lines.Clear();for(int i=0;i<lines.Count;i++)_lines.Add(lines[i]);
             _details.Clear();for(int i=0;i<details.Count;i++)_details.Add(details[i]);
-            m_QLocalizedObjectiveName="物品收集（"+_progress.TotalCollected+"/"+_progress.TotalRequired+"）";
+            m_QLocalizedObjectiveName=QolText.F("Tracking.Title",QolText.N("Text.Gifting.Item"),_progress.TotalCollected,_progress.TotalRequired);
             m_LocalizedObjectiveName=m_QLocalizedObjectiveName;
-            m_LocalizedDescription="已收集 "+_progress.TotalCollected+"/"+_progress.TotalRequired+" 件，剩余 "+lines.Count+" 种。";
+            m_LocalizedDescription=QolText.F("Tracking.Summary",_progress.TotalCollected,_progress.TotalRequired,lines.Count);
             var descriptions=new string[details.Count];for(int i=0;i<details.Count;i++)descriptions[i]=details[i];
             m_QLocalizedDescription=string.Join("\n",descriptions);DrawRows();return true;
         }
@@ -47,7 +48,7 @@ namespace TE2_Qol
                 {row.Show(PlayerOwner);row.SetObjective(this);_bound[i]=true;_shown[i]=null;}
                 if(row.m_Info!=null)
                 {
-                    string value=i==used-1&&_lines.Count>used?"另有 "+(_lines.Count-i)+" 种物品，详见任务日志":_lines[i];
+                    string value=i==used-1&&_lines.Count>used?QolText.F("Tracking.More",_lines.Count-i,QolText.N("Text.Menu.JournalTitle"),QolText.N("Text.Gifting.Item")):_lines[i];
                     if(_shown[i]!=value)
                     {row.m_Info.m_bNeedsLocalization=false;row.m_Info.text=value;_shown[i]=value;}
                 }

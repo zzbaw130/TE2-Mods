@@ -1,0 +1,51 @@
+"workshopitem"
+{
+	"appid"		"641990"
+	"publishedfileid"		"3850262117"
+	"contentfolder"		"D:/Escapists2Mod/release/steam/TE2_Qol"
+	"previewfile"		"D:/Escapists2Mod/release/steam/TE2_Qol/preview.jpg"
+	"visibility"		"2"
+	"title"		"TE2 - QoL"
+	"description"		"[h1]Description[/h1]
+Make everyday inventory management, crafting, item hunting and map controls more convenient in The Escapists 2.
+
+[h1]Features[/h1]
+[list]
+[*]Adjust inventory and desk storage capacity, with paging and smarter item transfers.
+[*]See detailed item information, crafting materials and craftable recipe highlights.
+[*]Track needed items and their sources, and inspect NPC pockets more easily.
+[*]Use mouse map zoom, NPC and landmark labels, and multiple named map markers.
+[*]Move while using the personal menu and use backpack consumables with convenient mouse controls.
+[*]Customize movement, desk searching and potato-peeling speeds, and share player desk storage.
+[*]Skip the intro and use a configurable pause key.
+[*]Recover missing traders so trading remains available during normal play.
+[/list]
+Multiplayer storage and shared gameplay settings are controlled by the host. Some features fall back to compatible behavior when playing with unmodded players.
+
+[h1]Installation and Uninstallation[/h1]
+Install TE2 - AutoLoad, then subscribe to TE2 - ModMenu and this mod. Launch the game once downloads finish and choose the features you want in the mod menu.
+If a save uses expanded storage, disable QoL from the mod menu in that save, wait for item reorganization to finish, then save and exit. Unsubscribe and launch the game once to complete removal.
+
+
+
+[h1]说明[/h1]
+改善物品整理、制作、寻找物资和地图操作，减少重复操作，让日常越狱准备更方便。
+
+[h1]特性[/h1]
+[list]
+[*]调整背包和工作台容量，配合分页与智能存放，方便整理物品。
+[*]查看物品详细信息、制作材料与可制作配方高亮。
+[*]追踪所需物品及其来源，更方便地查看 NPC 口袋。
+[*]支持地图鼠标缩放、NPC 名称与地标显隐，以及多个自定义名称标记。
+[*]打开随身菜单时仍可移动，使用鼠标快捷操作背包消耗品。
+[*]自定义移动、工作台搜索与削土豆速度，并可共享玩家工作台。
+[*]跳过开场动画，使用可自定义按键的游戏暂停功能。
+[*]恢复缺失商人，减少正常游玩中无法交易的情况。
+[/list]
+联机容量与共享玩法由房主设置；与原版玩家同玩时，部分功能会按兼容规则回落。
+
+[h1]安装与卸载[/h1]
+先安装 TE2 - AutoLoad，再订阅 TE2 - ModMenu 和本模组，等待下载完成后启动游戏，在模组菜单中选择需要的功能。
+使用扩容存档时，先在对应存档的模组菜单中停用 QoL，等待物品整理完成后保存并退出；再取消订阅并启动一次游戏完成卸载。"
+	"changenote"		""
+}

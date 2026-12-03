@@ -20,6 +20,16 @@ namespace TE2_Qol
         private RectTransform _viewport,_content;
         private T17Text _description;
         private ScrollRect _scroll;
+        internal void Stop()
+        {
+            if(_menu==null)return;
+            if(_native!=null)Traverse.Create(_menu).Field("m_FavourListItems").SetValue(_native);
+            if(_states!=null)foreach(var state in _states)state.Restore();
+            if(_extra!=null)UnityEngine.Object.DestroyImmediate(_extra.gameObject);
+            if(_viewport!=null)UnityEngine.Object.DestroyImmediate(_viewport.gameObject);
+            if(_menu.m_QuestDescriptionText!=null)_menu.m_QuestDescriptionText.gameObject.SetActive(true);
+            if(_menu.m_QuestGiverNameText!=null)_menu.m_QuestGiverNameText.gameObject.SetActive(true);
+        }
         internal static TrackingJournalView For(JournalFavoursMenu menu)
         {
             var view=menu.GetComponent<TrackingJournalView>();
@@ -90,7 +100,7 @@ namespace TE2_Qol
         {
             if(tracker==null||tracker.Objective==null)return;
             if(_menu.m_QuestCurrentGoalText!=null)_menu.m_QuestCurrentGoalText.SetNonLocalizedText(tracker.Objective.Summary,false);
-            if(_menu.m_QuestRewardText!=null)_menu.m_QuestRewardText.SetNonLocalizedText("无奖励",false);
+            if(_menu.m_QuestRewardText!=null)_menu.m_QuestRewardText.SetNonLocalizedText(QolText.N("Text.Journal.Reward")+QolText.Colon+QolText.N("Text.EquipmentStat.OutfitType.None"),false);
             if(_menu.m_QuestGiverNameText!=null)_menu.m_QuestGiverNameText.gameObject.SetActive(false);
             ShowDescription(true);
             if(_description==null)return;

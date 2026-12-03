@@ -12,8 +12,10 @@ namespace TE2_Qol
         private static int _host;
         private static bool _context,_online,_guest,_ownedScale,_focused=true,_leaving;
         private static float _previousScale=1f;
-        private static string _observed;
+        private static string _observed,_received;
         private static GUIStyle _label;
+        private static string _notice;private static float _noticeUntil;
+        internal static void Notify(string message){_notice=message;_noticeUntil=Time.realtimeSinceStartup+6f;}
         internal static bool Active {get;private set;}
         private static bool InLevel()
         {
@@ -29,6 +31,12 @@ namespace TE2_Qol
             return null;
         }
         internal static void Focus(bool focused){_focused=focused;}
+        private static bool HasIncompatiblePeer()
+        {
+            foreach(var peer in PhotonNetwork.otherPlayers)
+                if(QolPeers.TransitionSupport(peer.ID)==TE2_ModMenu.PeerSupport.Unsupported)return true;
+            return false;
+        }
         internal static void Tick()
         {
             var room=PhotonNetwork.room;bool online=room!=null&&!PhotonNetwork.offlineMode;
@@ -37,7 +45,7 @@ namespace TE2_Qol
             if(!_context||!object.ReferenceEquals(room,_room)||host!=_host||online!=_online||guest!=_guest)
             {
                 Release();_context=true;_room=room;_host=host;_online=online;_guest=guest;_observed=null;
-                State.Reset(host,guest);
+                _received=null;State.Reset(host,guest);
                 Publish();
             }
             if(_leaving)
@@ -47,12 +55,13 @@ namespace TE2_Qol
             }
             if(online&&guest)
             {
-                var value=room.CustomProperties[PauseState.Property] as string;
+                var value=_received;
                 if(value!=_observed){_observed=value;State.Accept(value);}
             }
             bool playing=InLevel();
+            if(online&&!guest&&HasIncompatiblePeer()&&State.Set(false))Publish();
             if(!playing&&!guest&&State.Set(false))Publish();
-            bool requested=playing&&State.Paused;
+            bool requested=playing&&State.Paused&&(!online||QolPeers.HostSupported);
             if(!requested)Release();
             else
             {
@@ -64,6 +73,7 @@ namespace TE2_Qol
 }
         internal static void RequestToggle()
         {
+            if(CoordinatedStop.Active)return;
             if(!_context)Tick();
             if(!InLevel()||_guest||!_focused||Typing()||T17DialogBoxManager.HasAnyOpenDialogs()||LocalPlayer()==null||CutsceneManagerBase.IsACutscenePlaying())return;
             Toggle();
@@ -79,18 +89,18 @@ namespace TE2_Qol
         }
         internal static void Toggle()
         {
+            if(CoordinatedStop.Active)return;
+            if(_online&&!State.Paused&&!QolPeers.AllSupported){Notify(QolText.T(HasIncompatiblePeer()?"Pause.NativePlayers":"Pause.WaitingForPeers"));return;}
             if(!State.Set(!State.Paused))return;
             Publish();
             if(State.Paused){if(LocalPlayer()!=null)Acquire();}
             else Release();
         }
+        internal static void ReceiveState(string value){_received=value;}
+        internal static void SendState(PhotonPlayer peer)
+        {if(_online&&!_guest)QolPeers.Send(peer,6,State.Encode());}
         private static void Publish()
-        {
-            if(!_online||_guest||_room==null)return;
-            string value=State.Encode();
-            if(!object.Equals(_room.CustomProperties[PauseState.Property],value))
-                _room.SetCustomProperties(new PhotonHash{{PauseState.Property,value}},null,false);
-        }
+        {if(_online&&!_guest)foreach(var peer in PhotonNetwork.otherPlayers)SendState(peer);}
         private static void Acquire()
         {
             if(!_ownedScale){_previousScale=Time.timeScale;_ownedScale=true;}
@@ -116,13 +126,15 @@ namespace TE2_Qol
             // Native exit handles its own menus/snapshots.
             Release();
         }
-        internal static void Shutdown(){if(!_guest&&State.Set(false))Publish();Release();}
+        internal static void Shutdown(){if(!_guest&&State.Set(false))Publish();Release();_context=false;_received=null;_observed=null;_leaving=false;_noticeUntil=0;}
         internal static void Draw()
         {
-            if(!Active)return;
+            if(!Active&&Time.realtimeSinceStartup>=_noticeUntil)return;
             if(_label==null)_label=new GUIStyle(GUI.skin.box){alignment=TextAnchor.MiddleCenter,wordWrap=true};
             _label.fontSize=Mathf.Max(14,Mathf.RoundToInt(Screen.height*.025f));
-            string text=_guest?"房主已暂停游戏 · 等待房主继续":"游戏已暂停 · 再按暂停键恢复 · Esc打开菜单";
+            if(Time.realtimeSinceStartup<_noticeUntil)GUI.Box(new Rect(Screen.width*.15f,Screen.height*.12f,Screen.width*.7f,Screen.height*.12f),_notice,_label);
+            if(!Active)return;
+            string text=_guest?QolText.T("Pause.Guest"):QolText.T("Pause.Local");
             GUI.Box(new Rect(Screen.width*.2f,Screen.height*.025f,Screen.width*.6f,Screen.height*.07f),text,_label);
         }
     }

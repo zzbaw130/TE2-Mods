@@ -1,0 +1,44 @@
+"workshopitem"
+{
+	"appid"		"641990"
+	"publishedfileid"		"3850215322"
+	"contentfolder"		"D:/Escapists2Mod/release/steam/TE2_AutoLoad"
+	"previewfile"		"D:/Escapists2Mod/release/steam/TE2_AutoLoad/preview.jpg"
+	"visibility"		"2"
+	"title"		"TE2 - AutoLoad"
+	"description"		"[h1]Description[/h1]
+Automatically loads supported Steam Workshop mods for The Escapists 2 on Windows.
+
+[h1]Features[/h1]
+[list]
+[*]Includes the required BepInEx environment.
+[*]Installs and updates your subscribed mods when the game starts.
+[*]Removes unsubscribed mods the next time you launch the game.
+[/list]
+
+[h1]Installation and Uninstallation[/h1]
+[list]
+[*]Subscribe, then copy winhttp.dll, doorstop_config.ini and the BepInEx folder from the mod folder into your game folder once. The mod folder is steamapps\workshop\content\641990\3850215322
+[*]Subscribe to the supported mods you want and launch the game once their downloads finish.
+[*]To remove a regular mod, unsubscribe and launch the game again. AutoLoad itself must be removed manually; unsubscribing alone does not uninstall it.
+[/list]
+
+
+[h1]说明[/h1]
+为 Windows 版 The Escapists 2 自动加载支持的 Steam 创意工坊模组。
+
+[h1]特性[/h1]
+[list]
+[*]启动游戏时自动安装和更新已订阅模组。
+[*]取消订阅后，下次启动自动移除对应模组。
+[*]自带所需的 BepInEx 运行环境。
+[/list]
+
+[h1]安装与卸载[/h1]
+[list]
+[*]订阅后，将模组目录中的 winhttp.dll、doorstop_config.ini 和 BepInEx 复制到游戏根目录，本模组的目录为 steamapps\workshop\content\641990\3850215322
+[*]订阅需要的受支持模组，等待下载完成再启动游戏即可。
+[*]卸载其他模组时，取消订阅后再启动一次游戏。AutoLoad 本身需要手动移除，仅取消订阅不会卸载。
+[/list]"
+	"changenote"		""
+}

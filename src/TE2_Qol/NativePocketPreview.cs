@@ -38,7 +38,7 @@ namespace TE2_Qol
             if(inventory!=null){inventory.SetItemClickToNothing();inventory.SetItemContainerLinks(_container,null,_player);}
             Paint(_container);
             var owner=_container!=null?_container.GetCharacterOwner():null;
-            menu.SetMenuName((owner!=null&&owner.m_CharacterCustomisation!=null?owner.m_CharacterCustomisation.m_DisplayName:"NPC")+"的口袋",false);
+            menu.SetMenuName(QolText.Owned("Text.Looting.Pockets",owner!=null&&owner.m_CharacterCustomisation!=null?owner.m_CharacterCustomisation.m_DisplayName:"NPC"),false);
             if(_player!=null&&owner!=null)NpcPocketKnowledge.Reveal(_player,owner);
         }
         internal void Paint(ItemContainer container)
@@ -72,6 +72,13 @@ namespace TE2_Qol
         }
         internal static bool IsOpen(Player player)
         {NativePocketPreview view;return player!=null&&Open.TryGetValue(player,out view)&&view!=null&&view.gameObject.activeInHierarchy;}
+        internal static bool Blocks(BaseInventoryBehaviour inventory)
+        {
+            if(inventory.GetComponentInParent<NativePocketPreview>()!=null)return true;
+            foreach(var view in Open.Values)
+                if(view!=null&&view.gameObject.activeInHierarchy&&view._pack==inventory)return true;
+            return false;
+        }
         private void OnDisable()
         {NativePocketPreview view;if(!object.ReferenceEquals(_player,null)&&Open.TryGetValue(_player,out view)&&view==this)Open.Remove(_player);}
         private void OnDestroy(){OnDisable();NpcTalkPages.Forget(this);}
@@ -82,6 +89,7 @@ namespace TE2_Qol
         private sealed class State
         {
             internal LootingMenu Preview;
+            internal int NativeTabCount;
             internal NativePocketPreview Marker;
             internal readonly Dictionary<int,Sprite> Splitters=new Dictionary<int,Sprite>();
             internal readonly Dictionary<InGameRootMenu.InGameMenuTypeToOpen,List<BaseMenuBehaviour>> Original=new Dictionary<InGameRootMenu.InGameMenuTypeToOpen,List<BaseMenuBehaviour>>();
@@ -130,7 +138,7 @@ namespace TE2_Qol
                 go.name="TE2_NpcPocketPreview";go.transform.SetParent(template.transform.parent,false);go.transform.SetSiblingIndex(template.transform.GetSiblingIndex()+1);
                 CopyNativeLayout(template.transform,go.transform);
                 UnityEngine.Object.DestroyImmediate(staging);var marker=go.AddComponent<NativePocketPreview>();
-                state=new State{Preview=go.GetComponent<LootingMenu>(),Marker=marker};
+                state=new State{Preview=go.GetComponent<LootingMenu>(),Marker=marker,NativeTabCount=root.m_MainTabPanel.m_Buttons.Length};
                 foreach(var group in root.m_InGameTabableMenuTypes.Values)RememberSplitters(state,group.m_Menus);
                 RootMenu.MenuList_Container self;
                 if(root.m_InGameTabableMenuTypes.TryGetValue(InGameRootMenu.InGameMenuTypeToOpen.MainSelf,out self))RememberSplitters(state,self.m_Menus);
@@ -149,6 +157,9 @@ namespace TE2_Qol
             int capacity=1;
             var profileKind=npc.m_CharacterRole==CharacterRole.Guard?InGameRootMenu.InGameMenuTypeToOpen.Guard:InGameRootMenu.InGameMenuTypeToOpen.Inmate;
             List<BaseMenuBehaviour> profile;state.Original.TryGetValue(profileKind,out profile);
+            List<BaseMenuBehaviour> shop;state.Original.TryGetValue(InGameRootMenu.InGameMenuTypeToOpen.ShopInmate,out shop);
+            bool vendor=VendorManager.GetInstance()!=null&&VendorManager.GetInstance().IsVendor(npc);
+            profile=NpcPagePolicy.Related(profile,shop,vendor);
             foreach(var kind in kinds)
             {
                 RootMenu.MenuList_Container group;if(!root.m_InGameTabableMenuTypes.TryGetValue(kind,out group))continue;
@@ -215,6 +226,31 @@ namespace TE2_Qol
         {
             InGameRootMenu remove=null;foreach(var pair in States)if(object.ReferenceEquals(pair.Value.Marker,marker)){remove=pair.Key;break;}
             if(!object.ReferenceEquals(remove,null))States.Remove(remove);
+        }
+        internal static void Stop()
+        {
+            foreach(var pair in new List<KeyValuePair<InGameRootMenu,State>>(States))
+            {
+                var root=pair.Key;var state=pair.Value;if(root==null)continue;
+                foreach(var original in state.Original)
+                {
+                    RootMenu.MenuList_Container group;
+                    if(root.m_InGameTabableMenuTypes.TryGetValue(original.Key,out group))
+                    {group.m_Menus=new List<BaseMenuBehaviour>(original.Value);group.m_DefaultTab=state.Defaults[original.Key];}
+                }
+                var panel=root.m_MainTabPanel;
+                if(panel!=null&&state.NativeTabCount>0&&panel.m_Buttons.Length>state.NativeTabCount)
+                {
+                    for(int i=state.NativeTabCount;i<panel.m_Buttons.Length;i++)if(panel.m_Buttons[i]!=null)UnityEngine.Object.DestroyImmediate(panel.m_Buttons[i].gameObject);
+                    Array.Resize(ref panel.m_Buttons,state.NativeTabCount);Array.Resize(ref panel.m_MenuBodies,state.NativeTabCount);
+                    if(panel.m_MenuDelegates!=null)Array.Resize(ref panel.m_MenuDelegates,state.NativeTabCount);
+                    if(panel.m_TabSplitterSprites!=null)Array.Resize(ref panel.m_TabSplitterSprites,state.NativeTabCount);
+                    var icons=Traverse.Create(panel).Field("m_ButtonChildImages").GetValue<T17Image[]>();
+                    if(icons!=null){Array.Resize(ref icons,state.NativeTabCount);Traverse.Create(panel).Field("m_ButtonChildImages").SetValue(icons);}
+                }
+                if(state.Preview!=null)UnityEngine.Object.DestroyImmediate(state.Preview.gameObject);
+            }
+            States.Clear();
         }
     }
 }

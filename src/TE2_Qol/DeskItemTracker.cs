@@ -156,8 +156,7 @@ namespace TE2_Qol
                 var target=entry.Target;
                 if(entry.Name==null)
                 {
-                    string localized;Localization.Get(entry.Data.m_ItemLocalizationTag,out localized,Localization.GameSupportedLanguages.Unset);
-                    entry.Name=string.IsNullOrEmpty(localized)||localized==entry.Data.m_ItemLocalizationTag?entry.Data.name:localized;
+                    entry.Name=ItemKnowledgeCatalog.Name(entry.Data);
                 }
                 string name=entry.Name;
                 string location=TrackingSourceLabels.Describe(target);
@@ -165,7 +164,7 @@ namespace TE2_Qol
                 _hudLines.Add(progress);
                 _lines.Add(progress+" — "+location);
                 GameObject anchor=target!=null?(target.Desk!=null?target.Desk.gameObject:target.Character!=null?target.Character.gameObject:null):null;
-                entry.Pin.Update(_player,anchor,"收集："+progress+"\n"+location);
+                entry.Pin.Update(_player,anchor,QolText.Collect(progress)+"\n"+location);
             }
             bool changed=_objective.Refresh(_hudLines,_lines);
             if(changed&&_hud!=null&&_hud.IsTreeCurrentlyTracked(_tree))

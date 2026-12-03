@@ -28,7 +28,7 @@ namespace TE2_Qol
 
     internal sealed class SessionFrame
     {
-        internal const string Version="1.24.2";
+        internal const string Version="1.33.4";
         internal const string Property="TE2_Qol.session.v1";
         internal const string Acknowledgement="TE2_Qol.ready.v1";
         internal readonly int Host, Revision;
@@ -49,7 +49,7 @@ namespace TE2_Qol
             string[] p=text.Split('|');int host,revision,pack,drawer,hidden,potato;float search,movement;Guid epoch;
             var c=CultureInfo.InvariantCulture;
             bool legacy=saved&&p.Length==11&&p[0]=="1";
-            if((!legacy&&(p.Length!=12||p[0]!="2"))||(!saved&&p[1]!=Version)||(!legacy&&p[11]!="0"&&p[11]!="1")||!GuidTryParse(p[3],out epoch)
+            if((!legacy&&(p.Length!=12||p[0]!="2"))||(!legacy&&p[11]!="0"&&p[11]!="1")||!GuidTryParse(p[3],out epoch)
                 ||!int.TryParse(p[2],NumberStyles.Integer,c,out host)||host<0
                 ||!int.TryParse(p[4],NumberStyles.Integer,c,out revision)||revision<1
                 ||!int.TryParse(p[5],NumberStyles.Integer,c,out pack)

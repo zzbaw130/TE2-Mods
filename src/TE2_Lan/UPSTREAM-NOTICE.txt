@@ -1,0 +1,60 @@
+TE2_Lan 1.3.3 — upstream attribution / 上游说明
+
+Project: TES2-LanMod
+Repository: https://github.com/fenzirong/TES2-LanMod
+Author/account: fenzirong
+Source revision: 687e96cd284e9ef72da182aeb172f88cba70a5c1 (v2.0.1)
+Vendored source: D:/Escapists2Mod/src/TE2_Lan/Upstream (temporary upstream checkout removed)
+
+Included source:
+  src/PhotonServer/PhotonLiteServer.cs -> src/TE2_Lan/Upstream/PhotonLiteServer.cs
+  src/Log.cs                         -> src/TE2_Lan/Upstream/Log.cs
+
+Changes:
+  Version 1.3.3 bundles TE2_LanServer 1.0.4 and its Docker deployment files
+  at the workshop package root. The shared backend includes the server's
+  application/version isolation, native identity/state checks, strict custom
+  type decoding, admission limit and Verbose logging fixes. No new wire protocol.
+  Version 1.3.2 fixes client-only offline/transient-room configuration locks,
+  refreshes open menus on session changes, renames the region to Custom and
+  exposes a single target address/port pair. The shared Photon backend and
+  existing ModMenu/QoL wire protocols are unchanged.
+  Version 1.3.1 adds PhotonFriends.cs for native FindFriends[222] responses,
+  authenticated UserId/application scope across token-only reconnects, and
+  bounded in-memory identity records. It honors CleanupCacheOnLeave[241] and
+  returns room property[249]; disabled cleanup retains departed actor cache
+  and properties, with fresh actor IDs on subsequent joins. Native explicit
+  cache removal remains supported, including global-only sender0 filtering.
+  No new protocol, runtime files, configuration entries or gameplay messages.
+  Version 1.3.0 adds native Leave[203] master migration without a duplicate
+  callback event; windowed reliable sending and bounded 8 MiB message assembly;
+  explicit oversize failures; 60-second send/idle/assembly timeouts; authenticated
+  PublishUserId snapshots including token-only GameServer authentication; and
+  destination/route-based endpoint advertisement with optional address/port.
+  Nonempty DebugMessage responses include the standard Protocol16 string tag
+  omitted by the bundled SDK serializer. No gameplay protocol or handshake changed.
+  PhotonLiteServer.Stop waits up to 500ms for the old receiver to exit.
+  Version 1.2.0 adapts the server in partial files PhotonProperties.cs,
+  PhotonEvents.cs, PhotonRooms.cs and PhotonTransport.cs: full actor property
+  state/snapshots/null deletion/CAS, room-isolated targeted routing, cache
+  filtering/lifetime, game lobby predicates, join errors, interest groups,
+  stable positive PeerIDs, reliable ACK/retry/order/deduplication and separate
+  unreliable/channel sequencing. Existing Photon16/ENet requests are used;
+  no custom gameplay wire protocol or QoL handshake has been introduced.
+  Log.cs is unchanged. These are local compatibility changes, not upstream code.
+
+Adaptation:
+  BepInEx owns startup/shutdown. ModMenu replaces the INI and floating panel.
+  Native game region and connection hooks replace the injector and redirect poller.
+  The self-host settings / embedded server / native ConnectToMaster / restore flow
+  follows upstream core/Entry.cs. Game AppId and version are read from the game.
+  No installer, loader, discovery, custom relay or game binaries are included.
+
+License status:
+  The checked-out upstream revision contains no LICENSE/COPYING/NOTICE granting
+  an explicit redistribution license. No MIT or other license is asserted here.
+  This local build and attribution do not establish permission for public release.
+  Obtain appropriate upstream authorization before public redistribution.
+
+许可状态：上游该版本未附明确再分发许可证。本说明保留来源，不冒充许可证；
+本地适配与测试包不代表已取得公开再分发授权。公开发布前需确认上游授权。

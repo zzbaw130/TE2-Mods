@@ -12,10 +12,12 @@
       "default": false,
       "recommended": true,
       "original": false,
-      "description": "工作台界面左键背包物品：普通物品存工作台，违禁品存隐藏隔间；背包右键无操作。左键工作台或隐藏物品取回背包，右键在两个区域间转移。目标区域已满或为0时不自动改存其他区域。",
+      "description": "在工作台界面左键点击物品栏中的物品：普通物品优先存工作台；工作台已满时，若隐藏隔间有空位则转存隐藏隔间。违禁品存隐藏隔间；隐藏隔间满时不转存工作台。物品栏右键无操作。左键点击工作台或隐藏物品可取回物品栏，右键在两个区域间转移。",
       "scope": "local",
       "visible": true,
-      "order": 94
+      "order": 94,
+      "labelKey": "Settings.SmartStorage.Label",
+      "descriptionKey": "Settings.SmartStorage.Description"
     },
     {
       "section": "联机",
@@ -28,23 +30,27 @@
       "description": "开启后玩家可以查看彼此的隐藏隔间，并立即打开彼此的工作台。由房主统一设置，不影响NPC工作台。",
       "scope": "host",
       "visible": true,
-      "order": 93
+      "order": 93,
+      "labelKey": "Settings.SharedDesks.Label",
+      "descriptionKey": "Settings.SharedDesks.Description"
     },
     {
       "section": "容量",
       "key": "背包格数",
-      "label": "背包容量",
+      "label": "物品栏容量",
       "type": "int",
       "default": 6,
       "recommended": 12,
       "original": 6,
-      "description": "6保持原生背包界面，大于6则将背包移动至右侧独立区域展示",
+      "description": "6保持原生物品栏界面，大于6则将物品栏移动至右侧独立区域展示",
       "scope": "host",
       "visible": true,
       "order": 100,
       "min": 6,
       "max": 18,
-      "step": 6
+      "step": 6,
+      "labelKey": "Settings.BackpackCapacity.Label",
+      "descriptionKey": "Settings.BackpackCapacity.Description"
     },
     {
       "section": "容量",
@@ -60,7 +66,9 @@
       "order": 97,
       "min": 0,
       "max": 24,
-      "step": 6
+      "step": 6,
+      "labelKey": "Settings.DeskCapacity.Label",
+      "descriptionKey": "Settings.DeskCapacity.Description"
     },
     {
       "section": "容量",
@@ -76,7 +84,9 @@
       "order": 96,
       "min": 0,
       "max": 24,
-      "step": 6
+      "step": 6,
+      "labelKey": "Settings.HiddenCapacity.Label",
+      "descriptionKey": "Settings.HiddenCapacity.Description"
     },
     {
       "section": "容量",
@@ -141,7 +151,9 @@
       "description": "跳过开场动画。",
       "scope": "local",
       "visible": true,
-      "order": 86
+      "order": 86,
+      "labelKey": "Settings.SkipIntro.Label",
+      "descriptionKey": "Settings.SkipIntro.Description"
     },
     {
       "section": "制作",
@@ -157,7 +169,9 @@
       "order": 92,
       "min": 0.25,
       "max": 1,
-      "step": 0.05
+      "step": 0.05,
+      "labelKey": "Settings.CraftOpacity.Label",
+      "descriptionKey": "Settings.CraftOpacity.Description"
     },
     {
       "section": "制作",
@@ -170,7 +184,9 @@
       "description": "为满足材料和智力要求的制作项添加绿色背景。不透明度设为1时强制开启。",
       "scope": "local",
       "visible": true,
-      "order": 91
+      "order": 91,
+      "labelKey": "Settings.CraftHighlight.Label",
+      "descriptionKey": "Settings.CraftHighlight.Description"
     },
     {
       "section": "交互",
@@ -180,13 +196,15 @@
       "default": 10,
       "recommended": 60,
       "original": 10,
-      "description": "每次成功削土豆后减少的禁闭时间，单位为秒，按10秒调整；10秒为原版效果。应用后下次成功时生效。",
+      "description": "每次成功削土豆后减少禁闭室剩余时间，单位为秒，按10秒调整；10秒为原版效果。应用后下次成功时生效。",
       "scope": "host",
       "visible": true,
       "order": 90,
       "min": 10,
       "max": 60,
-      "step": 10
+      "step": 10,
+      "labelKey": "Settings.PotatoReduction.Label",
+      "descriptionKey": "Settings.PotatoReduction.Description"
     },
     {
       "section": "工作台",
@@ -196,13 +214,15 @@
       "default": 1,
       "recommended": 0.1,
       "original": 1,
-      "description": "所有工作台的搜索等待时间＝原版时间×此值，包含无人、医生等工作台及复用该逻辑的餐具盘；1为原版，0表示立即打开。应用后实时生效。",
+      "description": "所有工作台的搜索等待时间＝原版时间×此值，包含无主工作台、医疗工作台及复用该逻辑的餐具托盘；1为原版，0表示立即打开。应用后实时生效。",
       "scope": "host",
       "visible": true,
       "order": 89,
       "min": 0,
       "max": 1,
-      "step": 0.1
+      "step": 0.1,
+      "labelKey": "Settings.DeskSearch.Label",
+      "descriptionKey": "Settings.DeskSearch.Description"
     },
     {
       "section": "角色",
@@ -218,7 +238,39 @@
       "order": 88,
       "min": 1,
       "max": 3,
-      "step": 0.25
+      "step": 0.25,
+      "labelKey": "Settings.Movement.Label",
+      "descriptionKey": "Settings.Movement.Description"
+    },
+    {
+      "section": "地图",
+      "key": "鼠标缩放量",
+      "type": "float",
+      "default": 0.4,
+      "recommended": 0.4,
+      "original": 0.4,
+      "min": 0.1,
+      "max": 2,
+      "step": 0.1,
+      "scope": "local",
+      "description": "地图放大/缩小的鼠标输入每次触发时改变的缩放量，跟随按键设置中的实际绑定，滚轮和改绑后的鼠标按键均生效；数值越大缩放越快，键盘和手柄保持原版速度。",
+      "order": 90,
+      "label": "地图鼠标缩放步长",
+      "labelKey": "Settings.Zoom.Label",
+      "descriptionKey": "Settings.Zoom.Description"
+    },
+    {
+      "section": "操作",
+      "key": "个人菜单移动",
+      "type": "bool",
+      "default": true,
+      "recommended": true,
+      "original": false,
+      "scope": "local",
+      "description": "仅档案、制作、日志；仍遵守暂停、对话、输入文字、失焦和角色状态限制。方向选格和切换页签由各界面的绑定决定。",
+      "order": 89,
+      "labelKey": "Settings.Walking.Label",
+      "descriptionKey": "Settings.Walking.Description"
     }
   ],
   "actions": [
@@ -234,13 +286,403 @@
         "interaction",
         "pause"
       ],
-      "default": "F9",
+      "default": "P",
       "handler": "TE2_Qol.KeyboardActions.TogglePause",
-      "legacy": {
-        "configFile": "te2qol.cfg",
-        "section": "游戏",
-        "key": "暂停快捷键"
+      "nameKey": "Actions.Pause"
+    },
+    {
+      "id": "TrackItem",
+      "name": "追踪鼠标指向的物品",
+      "nameKey": "Actions.TrackItem",
+      "page": "game",
+      "contexts": [
+        "game",
+        "self",
+        "interaction"
+      ],
+      "default": "Mouse2",
+      "pollOnly": true
+    },
+    {
+      "id": "ToggleNpcNames",
+      "name": "NPC名称显隐",
+      "page": "map",
+      "default": "R",
+      "pollOnly": true,
+      "contexts": [
+        "map"
+      ],
+      "nameKey": "Actions.ToggleNpcNames"
+    },
+    {
+      "id": "ToggleLandmarks",
+      "name": "地标显隐",
+      "page": "map",
+      "default": "G",
+      "pollOnly": true,
+      "contexts": [
+        "map"
+      ],
+      "nameKey": "Actions.ToggleLandmarks"
+    },
+    {
+      "id": "UseBackpackConsumable",
+      "name": "背包消耗品使用",
+      "page": "game",
+      "default": "Mouse1",
+      "pollOnly": true,
+      "contexts": [
+        "game"
+      ],
+      "sharedInputWith": [
+        "UI_Drop",
+        "UI_PutIntoHidden",
+        "Block"
+      ],
+      "nameKey": "Actions.UseBackpackConsumable"
+    }
+  ],
+  "localization": {
+    "defaultLanguage": "en",
+    "strings": {
+      "Lifecycle.ClientLocked": {"en":"Only the host may enable or disable QoL inside a room. Clients keep local QoL enabled and automatically use the host's shared parameters.","zh-CN":"联机房间内只有房主可启停 QoL；客机保留本地 QoL，联机参数自动跟随房主。"},
+      "Lifecycle.Resuming": {"en":"QoL is enabled locally. Confirming peer capabilities before restoring the host's saved room parameters; native parameters remain effective meanwhile.","zh-CN":"QoL 本地功能已启用，正在确认队友能力后恢复房主保存的联机参数；等待期间仍使用原版参数。"},
+      "Lifecycle.Resumed": {"en":"The host's saved room parameters have been restored and sent to supported clients. Client enable preferences are unchanged.","zh-CN":"已恢复房主保存的联机参数并同步给支持的队友；不改变客机的本地启用状态。"},
+      "Lifecycle.ResumedMixed": {"en":"Host parameters restored. Original clients are present, so room capacities remain 6/12/6; the host's saved capacity preferences are preserved.","zh-CN":"已恢复房主联机参数；有原版队友时房间容量保持 6/12/6，房主保存的容量配置保留。"},
+      "Lifecycle.ResumeTimeout": {"en":"Peer confirmation or inventory loading is still incomplete. Local QoL remains enabled with native room parameters; retry after synchronization.","zh-CN":"队友能力确认或物品加载尚未完成，本地 QoL 保持启用，房间暂用原版参数；请在同步完成后重试。"},
+      "Lifecycle.ResumeChanged": {"en":"The room or host changed during restoration. Local QoL remains enabled and shared parameters follow the current host.","zh-CN":"恢复期间房间或房主发生变化，本地 QoL 保持启用，联机参数改为跟随当前房主。"},
+      "Lifecycle.ResumeCapacityConflict": {"en":"Existing items exceed the saved target capacity. Local QoL is enabled but native room parameters are retained; clear enough inventory space or adjust and apply the profile.","zh-CN":"现有物品数超过保存的目标容量；本地 QoL 已启用，房间暂用原版参数，请先清理物品或调整后应用配置。"},
+      "Lifecycle.WaitingPeers": {"en":"Finishing QoL shutdown: waiting for peers to acknowledge native capacities. Shutdown completes automatically; do not click again.","zh-CN":"QoL 正在收尾，等待队友确认原版容量；收到确认后将自动停用，无需再次点击。"},
+      "Lifecycle.PeerTimeout": {"en":"A peer did not confirm shutdown within 20 seconds. QoL remains enabled with native capacities; items already dropped stay on the ground. Retry after synchronization.","zh-CN":"20 秒内未收到队友确认，QoL 仍启用，容量已回落原版，已落地物品保留。请等待同步后重试。"},
+      "Lifecycle.RoomChanged": {"en":"The room, host or peer roster changed during shutdown. QoL remains enabled; already dropped items stay on the ground. Retry after the session stabilizes.","zh-CN":"收尾期间房间、房主或队友发生变化，QoL 保持启用，已落地物品保留；请在会话稳定后重试。"},
+      "Lifecycle.Stopped": {"en":"QoL disabled. {0} overflow items were moved to nearby ground; personal settings are preserved.","zh-CN":"QoL 已停用，已将 {0} 件溢出物品移到附近地面；个人设置保留。"},
+      "Lifecycle.HostFirst": {"en":"Clients cannot toggle QoL inside a room. Keep local QoL enabled; its shared parameters automatically follow the host.","zh-CN":"客机不能在房间内启停 QoL；保留本地 QoL，联机参数会自动跟随房主。"},
+      "Lifecycle.Loading": {"en":"Inventory loading or synchronization is in progress. Try again after it finishes.","zh-CN":"物品正在加载或同步，请完成后再停用。"},
+      "Lifecycle.CloseInventory": {"en":"Close inventory, crafting, desk and NPC menus before disabling QoL.","zh-CN":"请先关闭背包、制作、工作台及 NPC 交互页面，再停用 QoL。"},
+      "Lifecycle.InvalidItem": {"en":"An overflow item is not ready for native transfer. QoL remains enabled.","zh-CN":"溢出物品尚未准备好原生转移，QoL 保持启用。"},
+      "Lifecycle.NoGround": {"en":"No nearby walkable drop position was found. QoL remains enabled.","zh-CN":"未找到附近可行走的掉落位置，QoL 保持启用。"},
+      "Lifecycle.GroundFull": {"en":"Disabling needs space for {0} overflow items, but the map floor has only {1} free places. Pick up ground items and retry; nothing was moved.","zh-CN":"停用需移出 {0} 件溢出物品，但全地图地面仅剩 {1} 个空位。请先拾取地面物品再重试；本次尚未搬动物品。"},
+      "Lifecycle.ItemsChanged": {"en":"An item transfer did not complete. QoL remains enabled and capacity was not reduced. Items already dropped remain on the ground; retry after synchronization.","zh-CN":"物品转移未完成，QoL 保持启用且未缩减容量；已掉落的物品保留在地面，请等待同步后重试。"},
+      "General.Unknown": {
+        "zh-CN": "未知",
+        "en": "Unknown"
+      },
+      "List.Separator": {
+        "zh-CN": "、",
+        "en": ", "
+      },
+      "Tracking.Title": {
+        "zh-CN": "{0}收集（{1}/{2}）",
+        "en": "{0} collection ({1}/{2})"
+      },
+      "Tracking.Summary": {
+        "zh-CN": "已收集 {0}/{1} 件，剩余 {2} 种。",
+        "en": "Collected {0}/{1} items; {2} types remaining."
+      },
+      "Tracking.More": {
+        "en": "{2}: {0} more types; see {1}",
+        "zh-CN": "另有 {0} 种{2}，详见{1}"
+      },
+      "Tracking.NotFound": {
+        "zh-CN": "暂未找到",
+        "en": "Not found yet"
+      },
+      "Pause.Guest": {
+        "zh-CN": "房主已暂停游戏 · 等待房主继续",
+        "en": "The host has paused the game · Waiting for the host to resume"
+      },
+      "Pause.Local": {
+        "zh-CN": "游戏已暂停 · 再按暂停键恢复 · Esc打开菜单",
+        "en": "Game paused · Press the pause key again to resume · Esc opens the menu"
+      },
+      "Outfit.Combine": {
+        "zh-CN": "可配合{0}使用（当前地图）",
+        "en": "Can be used with {0} on this map"
+      },
+      "Outfit.Disguise": {
+        "zh-CN": "可用于伪装逃脱（当前地图）",
+        "en": "Can be used for a disguise escape on this map"
+      },
+      "Outfit.GuardEffect": {
+        "zh-CN": "改变{0}对待方式（高警戒时失效）",
+        "en": "Changes how {0} treat you (ineffective at high alert)"
+      },
+      "Outfit.MedicEffect": {
+        "zh-CN": "可通过{0}门禁",
+        "en": "Allows entry through {0} access doors"
+      },
+      "Details.AttackSpeed": {
+        "zh-CN": "攻速",
+        "en": "Attack recovery"
+      },
+      "Details.Chipping": {
+        "zh-CN": "凿墙",
+        "en": "Chipping"
+      },
+      "Details.DurabilityShort": {
+        "zh-CN": "耐",
+        "en": "Dur."
+      },
+      "Details.SourceHeading": {
+        "zh-CN": "来源：",
+        "en": "Sources:"
+      },
+      "Details.Materials": {
+        "zh-CN": "{0}材料",
+        "en": "{0} materials"
+      },
+      "Details.Recipe": {
+        "zh-CN": "配方 {0}",
+        "en": "Recipe {0}"
+      },
+      "Sources.NoOtherKnown": {
+        "zh-CN": "无其他已知来源",
+        "en": "No other known sources"
+      },
+      "Sources.Unknown": {
+        "zh-CN": "暂无已知来源",
+        "en": "No known sources"
+      },
+      "Sources.Processing": {
+        "zh-CN": "交互加工",
+        "en": "Processing"
+      },
+      "Sources.Conversion": {
+        "zh-CN": "物品转换",
+        "en": "Item conversion"
+      },
+      "Sources.Cooking": {
+        "zh-CN": "烹饪",
+        "en": "Cooking"
+      },
+      "Sources.Sharpening": {
+        "zh-CN": "打磨",
+        "en": "Sharpening"
+      },
+      "Sources.SceneContainer": {
+        "zh-CN": "场景容器",
+        "en": "World containers"
+      },
+      "Sources.UnownedDesk": {
+        "zh-CN": "无主{0}",
+        "en": "Unowned {0}"
+      },
+      "Sources.AllDesks": {
+        "en": "Every {0}",
+        "zh-CN": "所有{0}"
+      },
+      "Network.Waiting": {
+        "zh-CN": "正在等待房主同步联机配置。",
+        "en": "Waiting for the host to synchronize multiplayer settings."
+      },
+      "Network.NativeCapacityLimit": {
+        "zh-CN": "混合原版或不兼容客户端时，容量固定为原版值：背包6、工作台12、隐藏隔间6。",
+        "en": "With native or incompatible clients, capacity is fixed to native values: backpack 6, desk 12, hidden 6."
+      },
+      "Network.NativeHost": {
+        "zh-CN": "房主尚未确认支持当前 QoL 协议，暂使用原版联机参数和标记。",
+        "en": "The host has not confirmed the current QoL protocol. Using native multiplayer settings and markers."
+      },
+      "Network.HostControls": {
+        "zh-CN": "联机参数由房主统一设置，其他项目可自行修改。",
+        "en": "The host controls multiplayer settings. Other options can be changed locally."
+      },
+      "Network.Incompatible": {
+        "zh-CN": "TE2_Qol 联机配置不兼容，请所有玩家使用相同版本。",
+        "en": "Incompatible TE2_Qol multiplayer settings. All players must use the same version."
+      },
+      "Network.VersionMismatch": {
+        "zh-CN": "TE2_Qol 联机版本不一致，已停止恢复物品。请与房主安装相同版本。",
+        "en": "TE2_Qol versions differ. Item restoration has stopped. Install the same version as the host."
+      },
+      "Network.MissingHost": {
+        "zh-CN": "房主未提供兼容的 TE2_Qol 联机配置，请确认房主安装了相同版本。",
+        "en": "The host did not provide compatible TE2_Qol settings. Check that the host has the same version installed."
+      },
+      "Network.InvalidSave": {
+        "zh-CN": "无法读取此存档的 TE2_Qol 容量配置。",
+        "en": "Cannot read the TE2_Qol capacity settings in this save."
+      },
+      "Settings.HostOnly": {
+        "zh-CN": "联机参数仅房主可修改。",
+        "en": "Only the host can change multiplayer settings."
+      },
+      "Settings.InvalidCapacity": {
+        "zh-CN": "容量必须为当前布局支持的6的倍数。",
+        "en": "Capacity must be a multiple of 6 supported by the current layout."
+      },
+      "Settings.ShrinkTitle": {
+        "zh-CN": "确认缩小容量",
+        "en": "Confirm capacity reduction"
+      },
+      "Settings.ShrinkWarning": {
+        "zh-CN": "{0}\n超出容量的物品可能丢失。\n请先整理物品，是否继续？",
+        "en": "{0}\nItems exceeding the new capacity may be lost.\nOrganize your items first. Continue?"
+      },
+      "Settings.SmartStorage.Label": {
+        "zh-CN": "智能存放",
+        "en": "Smart storage"
+      },
+      "Settings.SmartStorage.Description": {
+        "en": "At a desk, left-click inventory items to store ordinary items in the desk; if the desk section is full and the hidden compartment has space, ordinary items spill into the hidden compartment. Contraband goes into the hidden compartment and is never redirected to the desk when hidden storage is full. Right-clicking inventory items does nothing. Left-click stored items to retrieve them; right-click moves them between desk sections.",
+        "zh-CN": "在工作台界面左键点击物品栏中的物品：普通物品优先存工作台；工作台已满时，若隐藏隔间有空位则转存隐藏隔间。违禁品存隐藏隔间；隐藏隔间满时不转存工作台。物品栏右键无操作。左键点击工作台或隐藏物品可取回物品栏，右键在两个区域间转移。"
+      },
+      "Settings.SharedDesks.Label": {
+        "zh-CN": "玩家工作台共享",
+        "en": "Share player desks"
+      },
+      "Settings.SharedDesks.Description": {
+        "zh-CN": "开启后玩家可以查看彼此的隐藏隔间，并立即打开彼此的工作台。由房主统一设置，不影响NPC工作台。",
+        "en": "Lets players view each other's hidden compartments and open each other's desks immediately. Controlled by the host; NPC desks are unaffected."
+      },
+      "Settings.BackpackCapacity.Label": {
+        "zh-CN": "物品栏容量",
+        "en": "Inventory capacity"
+      },
+      "Settings.BackpackCapacity.Description": {
+        "zh-CN": "6保持原生物品栏界面，大于6则将物品栏移动至右侧独立区域展示",
+        "en": "6 keeps the native inventory layout. Larger capacities move the inventory to a separate panel on the right."
+      },
+      "Settings.DeskCapacity.Label": {
+        "zh-CN": "工作台容量",
+        "en": "Desk capacity"
+      },
+      "Settings.DeskCapacity.Description": {
+        "zh-CN": "0格区域不展示，两区域总计≤18原生界面展示，大于18分页展示",
+        "en": "A section with zero slots is hidden. The two sections use the native layout at 18 total slots or fewer, and pages above 18."
+      },
+      "Settings.HiddenCapacity.Label": {
+        "zh-CN": "隐藏隔间容量",
+        "en": "Hidden compartment capacity"
+      },
+      "Settings.HiddenCapacity.Description": {
+        "zh-CN": "0格区域不展示，两区域总计≤18原生界面展示，大于18分页展示",
+        "en": "A section with zero slots is hidden. The two sections use the native layout at 18 total slots or fewer, and pages above 18."
+      },
+      "Settings.SkipIntro.Label": {
+        "zh-CN": "跳过开场动画",
+        "en": "Skip intro"
+      },
+      "Settings.SkipIntro.Description": {
+        "zh-CN": "跳过开场动画。",
+        "en": "Skips the intro."
+      },
+      "Settings.CraftOpacity.Label": {
+        "zh-CN": "制作项不透明度",
+        "en": "Crafting icon opacity"
+      },
+      "Settings.CraftOpacity.Description": {
+        "zh-CN": "调整制作页淡化图标的不透明度，0.25为原版效果。设为1时，可制作项绿色高亮强制开启",
+        "en": "Adjusts faded crafting icon opacity; 0.25 matches the original game. Setting it to 1 forces green highlighting for craftable items."
+      },
+      "Settings.CraftHighlight.Label": {
+        "zh-CN": "可制作项绿色高亮",
+        "en": "Highlight craftable items in green"
+      },
+      "Settings.CraftHighlight.Description": {
+        "zh-CN": "为满足材料和智力要求的制作项添加绿色背景。不透明度设为1时强制开启。",
+        "en": "Adds a green background to recipes whose ingredient and intellect requirements are met. Forced on when opacity is 1."
+      },
+      "Settings.PotatoReduction.Label": {
+        "zh-CN": "削土豆时间减少",
+        "en": "Time reduced per peeled potato"
+      },
+      "Settings.PotatoReduction.Description": {
+        "zh-CN": "每次成功削土豆后减少禁闭室剩余时间，单位为秒，按10秒调整；10秒为原版效果。应用后下次成功时生效。",
+        "en": "Seconds removed from solitary time per successfully peeled potato, in steps of 10. The original game uses 10 seconds. Takes effect on the next successful peel after applying."
+      },
+      "Settings.DeskSearch.Label": {
+        "zh-CN": "工作台搜索速率",
+        "en": "Desk search time multiplier"
+      },
+      "Settings.DeskSearch.Description": {
+        "zh-CN": "所有工作台的搜索等待时间＝原版时间×此值，包含无主工作台、医疗工作台及复用该逻辑的餐具托盘；1为原版，0表示立即打开。应用后实时生效。",
+        "en": "Desk search wait time equals the original duration multiplied by this value, including unowned and medic desks and cutlery trays that share the same interaction. 1 is the original duration; 0 opens immediately. Takes effect when applied."
+      },
+      "Settings.Movement.Label": {
+        "zh-CN": "移动速率",
+        "en": "Movement speed multiplier"
+      },
+      "Settings.Movement.Description": {
+        "zh-CN": "玩家最终移动速度的倍率，在原版属性、行走和冲刺等速度计算完成后相乘；1为原版速度，按0.25调整。不影响NPC，应用后实时生效。",
+        "en": "Multiplies player movement speed after native stat, walk and sprint calculations. 1 is the original speed, adjustable in steps of 0.25. NPCs are unaffected. Takes effect when applied."
+      },
+      "Actions.Pause": {
+        "zh-CN": "游戏暂停",
+        "en": "Pause game"
+      },
+      "Sources.Join": {
+        "en": "{0} {1}",
+        "zh-CN": "{0}{1}"
+      },
+      "Network.NativeCapacityApplied": {
+        "zh-CN": "有原版或不兼容客户端加入，容量已恢复为原版 6 / 12 / 6，溢出物品将掉落到容器附近。",
+        "en": "A native or incompatible client joined. Capacity reset to 6 / 12 / 6; overflow items will drop near their containers."
+      },
+      "Network.OverflowDropped": {
+        "zh-CN": "已将 {0} 件超出原版容量的物品放到对应容器附近地面。",
+        "en": "Dropped {0} items exceeding native capacity onto the ground near their containers."
+      },
+      "Pause.NativePlayers": {
+        "zh-CN": "房间中有原版或不兼容客户端，无法使用模组暂停。",
+        "en": "Mod pause is unavailable while native or incompatible clients are present."
+      },
+      "Pause.WaitingForPeers": {
+        "zh-CN": "正在确认其他客户端的暂停支持，请稍后再试。",
+        "en": "Checking whether other clients support pause. Please try again shortly."
+      },
+      "Actions.TrackItem": {
+        "zh-CN": "追踪鼠标指向的物品",
+        "en": "Track item under cursor"
+      },
+      "Settings.Zoom.Label": {
+        "zh-CN": "地图鼠标缩放步长",
+        "en": "Map mouse zoom step"
+      },
+      "Settings.Zoom.Description": {
+        "zh-CN": "地图放大/缩小的鼠标输入每次触发时改变的缩放量，跟随按键设置中的实际绑定，滚轮和改绑后的鼠标按键均生效；数值越大缩放越快，键盘和手柄保持原版速度。",
+        "en": "Zoom amount per mouse input on the map. Uses the current binding, including the mouse wheel or a rebound mouse button. Higher values zoom faster. Keyboard and controller zoom speeds stay unchanged."
+      },
+      "Settings.Walking.Label": {
+        "zh-CN": "随身界面允许移动",
+        "en": "Allow movement in personal menus"
+      },
+      "Settings.Walking.Description": {
+        "zh-CN": "仅档案、制作、日志；仍遵守暂停、对话、输入文字、失焦和角色状态限制。方向选格和切换页签由各界面的绑定决定。",
+        "en": "Applies to the profile, crafting and journal menus only. Pause, dialogue, text input, focus and character restrictions still apply. Slot navigation and tab switching follow each menu's bindings."
+      },
+      "Actions.ToggleNpcNames": {
+        "zh-CN": "NPC名称显隐",
+        "en": "Toggle NPC names"
+      },
+      "Actions.ToggleLandmarks": {
+        "zh-CN": "地标显隐",
+        "en": "Toggle landmarks"
+      },
+      "Actions.UseBackpackConsumable": {
+        "zh-CN": "背包消耗品使用",
+        "en": "Use backpack consumables"
+      },
+      "Map.Legend": {
+        "zh-CN": "图例",
+        "en": "Legend"
+      },
+      "Map.CycleLegend": {
+        "zh-CN": "切换图例",
+        "en": "Cycle legend"
+      },
+      "Map.Zoom": {
+        "zh-CN": "缩放",
+        "en": "Zoom"
+      },
+      "Map.Floor": {
+        "zh-CN": "变更楼层",
+        "en": "Change floor"
+      },
+      "Map.Places": {
+        "zh-CN": "地标",
+        "en": "Landmarks"
       }
     }
-  ]
+  }
 }

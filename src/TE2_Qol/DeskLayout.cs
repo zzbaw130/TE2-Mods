@@ -142,7 +142,7 @@ namespace TE2_Qol
             Traverse.Create(desk).Field("m_HiddenItems").SetValue(Resize(desk.m_HiddenCompartementParent,CanViewHidden(desk)?Plugin.HiddenCapacity():0));
             Traverse.Create(desk).Field("m_HiddenPassThroughNavigations").SetValue(desk.m_HiddenCompartementParent.GetComponentsInChildren<T17_PassThroughNavigation>(true));
         }
-        private static void Restore(DeskMenu desk)
+        internal static void Restore(DeskMenu desk)
         {
             State s;if(!States.TryGetValue(desk,out s))return;
             if(s.Modified)
@@ -202,7 +202,7 @@ namespace TE2_Qol
             {
                 var info=Information(desk);var player=info.m_MenuRepresentativeContainer.GetCharacterOwner() as Player;
                 if(player==null)player=info.m_Player;
-                DeskTitleText.Apply(desk,player.m_CharacterCustomisation.m_DisplayName+"的隐藏隔间");
+                DeskTitleText.Apply(desk,QolText.Owned("Text.Desk.HiddenCompartment",player.m_CharacterCustomisation.m_DisplayName));
             }
             else if(desk.m_MenuBody!=null)DeskTitleText.Apply(desk,desk.MenuName);
         }

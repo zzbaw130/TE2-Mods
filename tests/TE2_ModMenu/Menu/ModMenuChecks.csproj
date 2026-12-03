@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+ <PropertyGroup><OutputType>Exe</OutputType><AssemblyName>ModMenuChecks</AssemblyName><TargetFramework>net10.0</TargetFramework><Nullable>disable</Nullable><ImplicitUsings>disable</ImplicitUsings></PropertyGroup>
+ <ItemGroup>
+  <Reference Include="TE2_ModMenu"><HintPath>$(RepoRoot)src/TE2_ModMenu/bin/Release/TE2_ModMenu.dll</HintPath></Reference>
+  <Reference Include="BepInEx"><HintPath>$(GameDir)\BepInEx\core\BepInEx.dll</HintPath></Reference>
+  <Reference Include="UnityEngine"><HintPath>$(GameDir)\TheEscapists2_Data\Managed\UnityEngine.dll</HintPath></Reference>
+  <Reference Include="Assembly-CSharp"><HintPath>$(GameDir)\TheEscapists2_Data\Managed\Assembly-CSharp.dll</HintPath></Reference>
+  <Reference Include="Mono.Cecil"><HintPath>$(GameDir)\BepInEx\core\Mono.Cecil.dll</HintPath></Reference>
+ </ItemGroup>
+<ItemGroup><Reference Include="Rewired_Core"><HintPath>$(GameDir)/TheEscapists2_Data/Managed/Rewired_Core.dll</HintPath></Reference></ItemGroup></Project>

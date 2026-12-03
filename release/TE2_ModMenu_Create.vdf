@@ -1,0 +1,41 @@
+"workshopitem"
+{
+	"appid"		"641990"
+	"publishedfileid"		"3850261406"
+	"contentfolder"		"D:/Escapists2Mod/release/steam/TE2_ModMenu"
+	"previewfile"		"D:/Escapists2Mod/release/steam/TE2_ModMenu/preview.jpg"
+	"visibility"		"2"
+	"title"		"TE2 - ModMenu"
+	"description"		"[h1]Description[/h1]
+Manage supported mods and customize your controls from one in-game menu.
+
+[h1]Features[/h1]
+[list]
+[*]View and change mod settings without editing configuration files.
+[*]Remap or unbind controls separately for gameplay, the map, inventory and interactions.
+[*]Enable or disable supported mods from the same menu.
+[*]Keep your personal settings and keybindings between sessions.
+[/list]
+
+[h1]Installation and Uninstallation[/h1]
+Install TE2 - AutoLoad first, then subscribe to this mod and launch the game after the download finishes.
+To uninstall, unsubscribe and launch the game once. Remove or disable mods that require ModMenu before removing it.
+
+
+
+[h1]说明[/h1]
+在游戏中统一管理模组设置与操作按键，让调整配置和自定义键位更方便。
+
+[h1]特性[/h1]
+[list]
+[*]直接在游戏菜单中调整模组设置，无需手动编辑配置文件。
+[*]分别设置游戏、地图、随身与交互界面的按键，支持改绑和解绑可编辑动作。
+[*]在同一菜单中启用或停用支持此功能的模组。
+[*]保留个人设置和键位，下次游戏继续使用。
+[/list]
+
+[h1]安装与卸载[/h1]
+先安装 TE2 - AutoLoad，再订阅本模组，等待下载完成后启动游戏。
+卸载时取消订阅并启动一次游戏；移除前请先卸载或停用依赖 ModMenu 的模组。"
+	"changenote"		""
+}

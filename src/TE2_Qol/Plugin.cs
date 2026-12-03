@@ -6,17 +6,24 @@ using HarmonyLib;
 using UnityEngine;
 namespace TE2_Qol
 {
-    [BepInDependency(TE2_ModMenu.MenuApi.PluginId,"1.3.0")]
-    [BepInPlugin("com.trisoil.esc2tweaks","TE2_Qol",SessionFrame.Version)]
-    public class Plugin:BaseUnityPlugin
+    [BepInDependency(TE2_ModMenu.MenuApi.PluginId,"1.8.1")]
+    [BepInPlugin(Id,"TE2_Qol",SessionFrame.Version)]
+    public class Plugin:BaseUnityPlugin,TE2_ModMenu.IModLifecycle
     {
-        private IDisposable PointerRegistration;
+        public const string Id="com.trisoil.esc2tweaks";
+        internal static ConfigEntry<float> MapZoomStep;
+        internal static ConfigEntry<bool> Walking;
+        private IDisposable PointerRegistration,MapTagRegistration;
+        internal static bool Focused=true;
         internal static ManualLogSource Log;
         internal static ConfigFile Cfg;
         internal static ConfigEntry<int> BackpackSlots,DeskHiddenSlots,DeskDrawerSlots,CraftRows,CellMax;
         internal static ConfigEntry<float> PanelSpace,CraftOpacity;
         internal static ConfigEntry<bool> Verbose,SkipIntro,CraftHighlight,SmartStorage;
         internal static ConfigEntry<bool> SharePlayerDesks;
+        private TE2_ModMenu.MenuConfig _menu;
+        private static Harmony _harmony;
+        private bool _running,_cleanupNeeded;
         internal static ConfigEntry<int> PotatoReductionSeconds;
         internal static ConfigEntry<float> DeskSearchRate,MovementRate;
         internal static int BackpackCapacity(){return MultiplayerSession.Settings.Backpack;}
@@ -25,12 +32,9 @@ namespace TE2_Qol
         private void Awake()
         {
             Log=Logger;
-            string configPath=ConfigMigration.Prepare(Paths.ConfigPath,base.Config.ConfigFilePath);
-            RetiredStorageSettings.Remove(configPath);
+            string configPath=System.IO.Path.Combine(Paths.ConfigPath,"te2qol.cfg");
             Cfg=new ConfigFile(configPath,true,Info.Metadata);
-            var menu=TE2_ModMenu.MenuApi.Load(this,"TE2_Qol.modmenu.json",Cfg);
-            PointerRegistration=TE2_ModMenu.KeyboardApi.RegisterPointerFilter(this,"SmartStorage",0,StorageUiAccess.Primary);
-            SaveModeDiagnostics.Install(new Harmony("com.trisoil.esc2tweaks.save-diagnostics"));
+            var menu=_menu=TE2_ModMenu.MenuApi.Load(this,"TE2_Qol.modmenu.json",Cfg);
             SmartStorage=menu.Get<bool>("工作台","智能存放");
             SharePlayerDesks=menu.Get<bool>("联机","玩家工作台共享");
             BackpackSlots=menu.Get<int>("容量","背包格数");
@@ -57,9 +61,26 @@ bool save=Cfg.SaveOnConfigSet;Cfg.SaveOnConfigSet=false;
             MovementRate.Value=InteractionTimingPolicy.NormalizeMovementRate(MovementRate.Value);
             Cfg.SaveOnConfigSet=save;Cfg.Save();
             if(old!=BackpackSlots.Value)Log.LogInfo("[migration] backpack setting "+old+" -> "+BackpackSlots.Value);
-            MultiplayerSession.Initialize();menu.SetProvider(new QoLSettingsProvider());
-            ApplyPatches(typeof(MultiplayerPatches));ApplyPatches(typeof(GamePausePatches));ApplyPatches(typeof(NetworkClockPatches));ApplyPatches(typeof(PausedNetworkPatches));ApplyPatches(typeof(PausedMapPatches));
-            ApplyPatches(typeof(SendingRpcPatches));ApplyPatches(typeof(ReceivingRpcPatches));
+            menu.SetProvider(new QoLSettingsProvider());
+            menu.SetLifecycle(this);
+        }
+        void TE2_ModMenu.IModLifecycle.Start()
+        {
+            if(!HostProfilePolicy.CanToggle(QolPeers.Online,PhotonNetwork.isMasterClient))throw new InvalidOperationException(QolText.T("Lifecycle.ClientLocked"));
+            _cleanupNeeded=true;
+            bool restoreOnline=QolPeers.Online;
+            if(restoreOnline)HostProfileResume.Begin();
+            NetworkClockLifetime.Acquire();
+            QolPeers.Initialize(this);
+            _harmony=new Harmony(Id+".runtime");
+            QolRuntimeCleanup.CaptureExisting();
+            PointerRegistration=TE2_ModMenu.KeyboardApi.RegisterPointerFilter(this,"SmartStorage",0,StorageUiAccess.Primary);
+            MapTagRegistration=TE2_ModMenu.KeyboardApi.RegisterInputInheritance(this,"MapTag",TE2_ModMenu.KeyboardPage.Map,TE2_ModMenu.KeyboardPage.Game,new[]{"Tag"},delegate{return true;},delegate(InGameRootMenu root){return Focused;});
+            ApplyPatches(typeof(MultiTagPatches));ApplyPatches(typeof(MapTagPatches));
+            InputFeatures.Initialize(this,_menu);
+            MultiplayerSession.Initialize(restoreOnline);
+            ApplyPatches(typeof(MultiplayerPatches));ApplyPatches(typeof(GamePausePatches));ApplyPatches(typeof(PausedMapPatches));
+
             ApplyPatches(typeof(ReplicatedInventoryPatches));
             ApplyPatches(typeof(CapacityPatches));ApplyPatches(typeof(UiPatches));ApplyPatches(typeof(PagingPatches));
             ApplyPatches(typeof(InventoryDiscardPatches));
@@ -73,15 +94,87 @@ bool save=Cfg.SaveOnConfigSet;Cfg.SaveOnConfigSet=false;
             ApplyPatches(typeof(ItemTooltipPatches));
             ApplyPatches(typeof(InteractionTimingPatches));
             ApplyPatches(typeof(NpcInspectionPatches));ApplyPatches(typeof(NativeMapKeyPatches));
-            Log.LogInfo("TE2_Qol "+SessionFrame.Version+" loaded.");
+            ApplyPatches(typeof(VendorRecoveryPatches));
+            MultiplayerSession.Ensure();MultiplayerSession.ApplyContainers();
+            foreach(var slot in LiveCapacity.SceneObjects<InventoryItem>())ItemTooltipPatches.InstallHitFilter(slot);
+            LiveCapacity.RefreshInterfaces();
+            _running=true;
+            if(restoreOnline)GamePause.Notify(QolText.T("Lifecycle.Resuming"));
+            Log.LogInfo("TE2_Qol "+SessionFrame.Version+" started.");
         }
-        private void Update(){GamePause.Tick();}
-        private void LateUpdate(){MultiplayerSession.Tick();ItemTrackingInput.Tick();GamePause.Enforce();PausedNetwork.Tick();}
-        private void OnApplicationFocus(bool focused){GamePause.Focus(focused);}
-        private void OnDestroy(){if(PointerRegistration!=null)PointerRegistration.Dispose();GamePause.Shutdown();}
-        private void OnGUI(){GamePause.Draw();}
+        TE2_ModMenu.StopResult TE2_ModMenu.IModLifecycle.Stop()
+        {
+            if(_stopFailure!=null)return TE2_ModMenu.StopResult.Failed(_stopFailure);
+            int dropped=0;
+            if(_running)
+            {
+                if(CoordinatedStop.Active&&!CoordinatedStop.Ready)return TE2_ModMenu.StopResult.Failed(QolText.T("Lifecycle.WaitingPeers"));
+                var result=QolStopCapacity.Prepare(out dropped);if(!result.Success)return result;
+                HostProfileResume.Reset();
+                if(CoordinatedStop.Active)dropped+=CoordinatedStop.Dropped;
+                else
+                {
+                    // Reliable messages must precede the fresh settings acknowledgement:
+                    // native item moves -> pause release -> native tag projection -> native settings.
+                    GamePause.Shutdown();MultiTagStore.Stop();MultiplayerSession.PrepareStop();
+                    if(QolPeers.Online)
+                    {
+                        CoordinatedStop.Begin(dropped);
+                        return TE2_ModMenu.StopResult.Failed(QolText.T("Lifecycle.WaitingPeers"));
+                    }
+                }
+            }
+            Cleanup();
+            return TE2_ModMenu.StopResult.Ok(QolText.F("Lifecycle.Stopped",dropped));
+        }
+        private void Cleanup()
+        {
+            if(!_cleanupNeeded)return;
+            _running=false;
+            InputFeatures.Shutdown();MultiTagInput.Shutdown();
+            if(MapTagRegistration!=null){MapTagRegistration.Dispose();MapTagRegistration=null;}
+            if(PointerRegistration!=null){PointerRegistration.Dispose();PointerRegistration=null;}
+            GamePause.Shutdown();
+            if(_harmony!=null){_harmony.UnpatchSelf();_harmony=null;}
+            QolRuntimeCleanup.Restore();MultiplayerSession.Shutdown();QolPeers.Shutdown();
+            CoordinatedStop.Reset();HostProfileResume.Reset();NetworkClockLifetime.Release();
+            _cleanupNeeded=false;
+        }
+        private void Update()
+        {
+            NetworkClockLifetime.Tick();if(!_running)return;
+            QolPeers.Tick();MultiTagStore.ApplyPending();
+            if(CoordinatedStop.Active)
+            {
+                var decision=CoordinatedStop.Poll();
+                if(decision==StopWait.Ready)
+                {
+                    var result=_menu.SetEnabled(false);
+                    if(!result.Success)CancelStop(result.Reason);
+                    TE2_ModMenu.MenuApi.NotifyChanged(Id);
+                }
+                else if(decision!=StopWait.Waiting)CancelStop(QolText.T(decision==StopWait.TimedOut?"Lifecycle.PeerTimeout":"Lifecycle.RoomChanged"));
+                else MultiplayerSession.Tick();
+                return;
+            }
+            HostProfileResume.Tick();
+            if(!HostProfileResume.Active)MixedCapacity.Tick();
+            GamePause.Tick();MultiTagInput.Tick();
+        }
+        private void CancelStop(string reason)
+        {
+            Log.LogWarning("[stop] "+reason);CoordinatedStop.Reset();MultiplayerSession.CancelStop();
+            // Record the rejection in the existing lifecycle result so the menu displays it.
+            _stopFailure=reason;_menu.SetEnabled(false);_stopFailure=null;
+            TE2_ModMenu.MenuApi.NotifyChanged(Id);
+        }
+        private string _stopFailure;
+        private void LateUpdate(){if(!_running||CoordinatedStop.Active)return;MultiTagStore.Flush();MultiplayerSession.Tick();ItemTrackingInput.Tick();GamePause.Enforce();PausedNetwork.Tick();VendorRecovery.Tick();}
+        private void OnApplicationFocus(bool focused){Focused=focused;SelfMenuMovement.Focus(focused);GamePause.Focus(focused);}
+        private void OnDestroy(){Cleanup();NetworkClockLifetime.Shutdown();}
+        private void OnGUI(){if(_running)GamePause.Draw();}
         internal static void ApplyPatches(Type type)
-        {try{Harmony.CreateAndPatchAll(type);Log.LogInfo("[patch] ok: "+type.Name);}catch(Exception e){Log.LogError("[patch] failed "+type.Name+": "+e);}}
+        {var result=_harmony.CreateClassProcessor(type,true).Patch();if(result==null||result.Count==0)throw new InvalidOperationException("Missing QoL hooks: "+type.Name);Log.LogInfo("[patch] "+type.Name+": "+result.Count);}
     }
     internal static class CapacityPatches
     {

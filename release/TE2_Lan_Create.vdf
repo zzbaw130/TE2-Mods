@@ -1,0 +1,43 @@
+"workshopitem"
+{
+	"appid"		"641990"
+	"publishedfileid"		"3850262314"
+	"contentfolder"		"D:/Escapists2Mod/release/steam/TE2_Lan"
+	"previewfile"		"D:/Escapists2Mod/release/steam/TE2_Lan/preview.jpg"
+	"visibility"		"2"
+	"title"		"TE2 - LAN"
+	"description"		"[h1]Description[/h1]
+Play The Escapists 2 with friends over a local network or your own server.
+
+[h1]Features[/h1]
+[list]
+[*]Connect to a chosen server using its address and port.
+[*]Keep the familiar room creation, browsing and joining screens.
+[*]Host from the game without installing a separate server program, or connect to a dedicated server.
+[*]See clearer connection failure messages in both official and custom online modes.
+[/list]
+
+[h1]Installation and Uninstallation[/h1]
+Install TE2 - AutoLoad, then subscribe to TE2 - ModMenu and this mod. All players using custom multiplayer need this mod and must connect to the same server.
+After downloading, enter the server address and UDP port in the mod settings, then select Custom in the game's region setting and apply.
+To uninstall, leave your room, switch back to an official region and apply, then unsubscribe and launch the game once.
+
+
+
+[h1]说明[/h1]
+通过局域网或自己的服务器，与朋友一起游玩 The Escapists 2。
+
+[h1]特性[/h1]
+[list]
+[*]填写服务器地址与端口，即可连接指定服务器。
+[*]保留熟悉的创建、浏览与加入房间界面。
+[*]可直接在游戏中开服，无需额外安装服务端程序，也可连接独立服务器。
+[*]官方与自定义联机模式均可显示更明确的连接失败原因。
+[/list]
+
+[h1]安装与卸载[/h1]
+先安装 TE2 - AutoLoad，再订阅 TE2 - ModMenu 和本模组；参与自定义联机的玩家均需安装，并连接同一服务器。
+下载完成后，在模组设置中填写服务器地址和 UDP 端口，再将游戏地区改为自定义并应用。
+卸载前先退出房间，切回官方地区并应用，再取消订阅并启动一次游戏。"
+	"changenote"		""
+}

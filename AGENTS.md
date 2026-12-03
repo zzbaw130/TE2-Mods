@@ -1,0 +1,36 @@
+# 项目开发规则
+
+- 正式源码及 Codex 项目目录：D:\Escapists2Mod。先读 HANDOFF.md 和 git status，保留已有未提交工作。
+- 游戏目录仅作原版依赖来源和 BepInEx 运行环境；构建与上传不安装 DLL、不启动/关闭游戏，不向游戏根目录写文件。
+- 游戏模组 Release 构建后由 src/Directory.Build.targets 自动更新 release/steam/<项目名>；TE2_Lan 构建自动附带 TE2_LanServer，服务端单独构建也更新 release/steam/TE2_Lan/TE2_LanServer，不生成同级服务端发行目录。部署模板位于 src/TE2_LanServer/Deployment，仅使用 compose.yaml 配置，不生成 .env。
+- BepInEx环境只随TE2_AutoLoad发布，不恢复release/steam/BepInEx或独立BepInEx.zip。AutoLoad Release构建从cache/BepInEx_x86_5.4.21.0.zip展开固定官方环境，缺失时下载、后续复用；缓存不入Git，不从实际游戏打包配置/日志/业务插件。发布前确认AutoLoad环境完整；首次安装仍由玩家手动复制发布目录中的加载器和BepInEx，不能靠工坊订阅引导未安装BepInEx的游戏。
+- release保留steam/、upload_steam.py和每个游戏模组的<模组名>_Create.vdf、<模组名>_Update.vdf。上传脚本仅为Steam服务，不构建、不打包；原TE2-All-in-One.zip仅作为既有产物保留，不自动刷新，不代表最新构建。没有Nexus目录或独立ZIP生成逻辑。
+- release/upload_steam.py和release/*.vdf是应纳入Git的发布源码/公开元数据；steam和既有ZIP是生成内容。不要恢复 BAT、PowerShell 发布脚本或项目根 server/examples/scripts 目录。
+- ModMenu 示例和 SDK 说明统一维护在 src/TE2_ModMenu/SDK，随其 Steam 目录发布；不另存根 examples，不保留工坊上传示例。
+- tools/unity-assets 保留原版资源解析工具。cache 为可重建原版缓存；work/<模组名> 为每模组唯一工作根目录，使用固定子目录，不按时间/GUID积累副本。
+- 不建立手动备份；不把个人配置、日志、缓存、存档混入发行物。Steam发布目录保留必要说明、许可与运行资源，ModMenu保留完整SDK。
+- 开发mock在release/steam/workshop.mock.xml，只列普通模组，不列BepInEx环境、AutoLoad自身或独立服务器。用户可删除item或设subscribed=false来取消订阅；完整有效的空清单表示取消全部托管模组，前置环境和AutoLoad保留。测试不得把订阅数固定为四个；无关任务不改用户订阅选择。AutoLoad通过cfg的General.Source=Steam/Mock或临时TE2_AUTOLOAD_SOURCE切换来源，MockWorkshopManifest/TE2_AUTOLOAD_MOCK_MANIFEST提供本地路径；DLL不含本机源码目录。配置选择下次启动生效，不自动对真实游戏执行同步。
+- 只验证本次相关构建、入口与包结构，不做 SHA256或无关大量回归；未实机验证应如实说明。
+- 只修改授权功能，日常先构建所改项目，发行以对应Steam目录为准；上传仅在明确授权后执行；涉及功能改变仍应正确升级版本。BetterKBM/KeyboardTweak/Network 已退役，相关业务在 QoL/Lan，ModMenu 的 Input/NetworkApi仍有效。
+
+- 测试按每模组一个顶层目录维护：tests/TE2_AutoLoad、TE2_ChatCheat、TE2_ModMenu、TE2_Qol、TE2_Lan、TE2_LanServer。跨模组契约/协作测试集中于tests/CrossMod；公共辅助代码在tests/Shared，不算独立测试项目。
+- 同一模组内部按功能/宿主保留必要csproj或原生检查，不因新任务在tests根新增功能目录。清理失效/一次性检查前确认其依赖和用途，不用过时断言要求当前实现恢复旧行为。
+- 测试入口与参数以tests/README.md为准。测试项目由tests/Directory.Build.props统一RepoRoot/GameDir，不引用游戏已安装的旧插件DLL；只检查测试构建时使用-p:BuildProjectReferences=false，并按改动选必要入口，不自动全量运行UDP/业务回归。
+
+- 上传入口见docs/README-Release.md：python release/upload_steam.py进入交互菜单，按现有Create VDF列出模组；菜单编号支持逗号或空格多选，按选择顺序去重；也支持多个模组名与--dry-run。逐项显示Create/Update及ID，默认仅预览，只有明确选择2上传才启动SteamCMD；回车/0可退出。没有pack/init-steam/steam子命令。用户必须提供Create和Update两份VDF及各自的publishedfileid；文件或ID缺失直接报错，不生成、不补齐。--dry-run只做选择及必要ID同步；用户要求不上传时只能dry-run或模拟离线检查。
+- 脚本开头STEAM_USERNAME全局变量默认空，可由用户填写账号名；优先全局变量、其次同名环境变量，均为空才询问。不得填写密码/验证码或代填真实账号；工具优先--steamcmd/STEAMCMD，其次本仓tools/steamcmd/steamcmd.exe、PATH，找不到再询问路径。选中所有VDF先完成本地检查，再仅启动一次SteamCMD，以一次+login、多个+workshop_build_item和一次+quit完成批量上传；每份Create写回的ID在结束或失败后分别同步到对应Update。单模组工作目录仍为work/<模组名>/upload，多模组固定work/CrossMod/steam-upload。SteamCMD继承Python当前终端的标准输入输出，不另开窗口；密码/Steam Guard由SteamCMD交互或缓存处理，不由Python接收或记录；VDF不含凭据，由用户维护，不自动创建模板。SteamCMD直接写回Create中的真实ID，脚本只同步到Update，不恢复旧ID或文案。
+- 发布逻辑的离线检查集中tests/CrossMod/Release，所有外部进程必须模拟；修改上传逻辑不自动升级业务模组、安装游戏DLL或运行真实发布。
+
+- Steam发布信息只在持久化VDF维护，不恢复重复填写ID/标题/介绍的命令行流程。changenote每次只写当次更新；标准VDF没有语义化version字段，实际版本以DLL为准，不擅自加入无效的version字段。
+- 工坊只使用Create/Update双VDF：Create包含完整首次发布信息，其publishedfileid为唯一判断依据，0选Create，非0选Update并将真实ID同步到Update。Update默认仅appid/publishedfileid/contentfolder/changenote，用户自由添加每次要更新的其他字段，省略的标题/描述/封面/可见性不提交。移除旧的自动注释、恢复注释与原文合并逻辑，不新增临时上传VDF或第三份元数据。首次上传即使后续失败但已写回ID，也同步并保留，防止重复创建；不删除Create或将真实ID重置0。
+- 五个工坊模组的预览素材保存在各自src/<项目名>/preview.jpg并纳入Git，Release构建复制到模组发布根目录；Create指向发布图片，Update按需添加previewfile。根preview.jpg由Steam作为封面使用，AutoLoad不会将其同步到游戏；独立LanServer不新增工坊封面/VDF。用户提供的Create标题使用TE2 - <名称>，引用已构建的preview.jpg；脚本不补齐元数据。
+- description/changenote在VDF引号内使用真实换行与Steam BBCode，上传脚本保留原文；本地旧转义兼容不代表SteamCMD已实测支持反斜杠n。按实际结果区分未上传、上传成功及网页排版验证，不能把离线解析或SteamCMD本地写回说成平台排版验证。精确生成提示词和素材规则见docs/README-Previews.md。
+- 现有和后续新增工坊模组的description统一英中双语：英文先写[h1]Description[/h1]、[h1]Features[/h1]、[h1]Installation and Uninstallation[/h1]，英文结尾后空三行（四个换行符）再写中文[h1]说明[/h1]、[h1]特性[/h1]、[h1]安装与卸载[/h1]。两种语言信息对应、保持简洁，尽量覆盖实际游玩改善；不宣传SDK、协议、缓存或内部实现，不罗列开发细节。必要的前置依赖、启用方式、房主权限和安全卸载步骤应保留，不能为简洁省略首次手动安装或扩容存档收尾要求。
+- 发布状态按实际结果记录：离线准备不等于已上传，私密上传也不等于公开发布或实机验证。仅上传用户明确指定的平台/包/可见性，不能把一次AutoLoad私密上传授权扩大到其他模组；成功后保留SteamCMD写回的真实ID，不回填0，不提交账号、密码或验证码。
+- AutoLoad已于2026-12-04首次按私密设置上传，真实publishedfileid为3850215322，持久化在release/TE2_AutoLoad_Create.vdf，Update已同步同一ID；后续选择Update，不重复创建。其他四个游戏模组仍为未发布草稿。SteamCMD日志已确认上传OK，真实Steam启动链及作者网页的最终描述排版仍未验证；此前一次授权不扩大到新上传、公开发布或其他模组。
+
+- AutoLoad两个来源共用已有installed.xml/originals，不扩展运行文件；来源读取失败、Steam未登录或切换目标未下载完成时停止同步并保留原安装，不静默切换到其他来源。真实Steam初始化不得用于普通离线测试；用tests/TE2_AutoLoad --sources隔离替身验证。
+- AutoLoad按包内BepInEx/patchers/TE2_AutoLoad.dll识别自身前置，在待下载/来源切换检查之前跳过整个包、记录Ignored且不登记托管；不依赖标题、工坊ID或DLL版本，不仅跳过core后安装剩余文件。可识别的自身待更新包不得阻止其他模组同步；普通包的core/patchers/config保护不放开。相关BootstrapChecks使用实际release合包和Steam替身，禁止调用真实SDK。
+- AutoLoad仅递归同步包根下BepInEx/和TheEscapists2_Data/，忽略根元数据/预览图及其他目录；不按扩展名过滤运行资源，保留原有core/patchers/config等保护。旧记录超出这两个目录时，包就绪后即使更新戳不变也重新规划，只清理已有托管记录并按原记录恢复原文件，不扫描删除未托管文件。
+
+- 源码Git远端为git@github.com:zzbaw130/TE2-Mods.git，主分支main。提交发布脚本时STEAM_USERNAME默认值保持空；本机已填写的账号名不入Git，可仅在暂存区清空该值并保留工作区配置，不设置skip-worktree来隐藏变化。

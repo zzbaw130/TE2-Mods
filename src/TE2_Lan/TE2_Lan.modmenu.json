@@ -1,0 +1,322 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "TE2_Lan",
+  "name": "自定义联机",
+  "nameKey": "Mod.Name",
+  "configFile": "TE2_Lan.cfg",
+  "localization": {
+    "defaultLanguage": "en",
+    "strings": {
+      "Mod.Name": {
+        "en": "Custom Multiplayer",
+        "zh-CN": "自定义联机"
+      },
+      "Region.Lan": {
+        "en": "Custom",
+        "zh-CN": "自定义"
+      },
+      "Lifecycle.InRoom": {
+        "en": "Leave the current online room before starting or stopping Custom Multiplayer.",
+        "zh-CN": "请先退出当前联机房间，再启用或停用自定义联机插件。"
+      },
+      "Lifecycle.Disabled": {
+        "en": "Enable Custom Multiplayer in ModMenu first.",
+        "zh-CN": "请先在模组菜单启用自定义联机插件。"
+      },
+      "Address.Label": {
+        "en": "Server address",
+        "zh-CN": "服务器地址"
+      },
+      "Address.Description": {
+        "en": "IPv4 or domain only, without a scheme or port. Use 127.0.0.1 for your own server, or the remote server address for LAN/public servers. Select Custom in the game's region settings to enable.",
+        "zh-CN": "填写 IPv4 或域名，不含协议前缀、路径和端口。本机开服填 127.0.0.1，远程联机填写目标服务器地址；在游戏地区设置选择“自定义”后启用。"
+      },
+      "Port.Label": {
+        "en": "Server UDP port",
+        "zh-CN": "服务器 UDP 端口"
+      },
+      "Port.Description": {
+        "en": "Target server UDP port for LAN or public servers. Default: 5055. The embedded local server also listens on this port.",
+        "zh-CN": "填写目标服务器的 UDP 端口，局域网和公网使用同一配置，默认 5055。本机内嵌服务端也使用此监听端口。"
+      },
+      "Verbose.Label": {
+        "en": "Detailed server logging (diagnostics)",
+        "zh-CN": "服务端详细日志（排错）"
+      },
+      "Verbose.Description": {
+        "en": "Logs each packet through BepInEx. Leave off during normal play; heavy logging can affect latency. Applying changes reconnects while in custom mode.",
+        "zh-CN": "通过 BepInEx 记录逐包日志，正常游玩请关闭，大量日志可能影响延迟。自定义模式下应用配置会重新连接。"
+      },
+      "Status.Official": {
+        "en": "Official mode. Select Custom in the game's region settings to enable.",
+        "zh-CN": "官方模式；在游戏地区设置选择“自定义”即可启用。"
+      },
+      "Status.Lan": {
+        "en": "Custom target: {0}:{1} (UDP) | Local server: {2}",
+        "zh-CN": "自定义目标：{0}:{1}（UDP）｜本机服务端：{2}"
+      },
+      "Status.Listening": {
+        "en": "listening",
+        "zh-CN": "监听中"
+      },
+      "Status.BindFailed": {
+        "en": "not listening (port unavailable)",
+        "zh-CN": "未监听（端口不可用）"
+      },
+      "Error.Address": {
+        "en": "Enter an IPv4 address or domain without a scheme, path or port. The UDP port must be 1–65535.",
+        "zh-CN": "请填写 IPv4 地址或域名，不含协议前缀、路径和端口；UDP 端口须为 1～65535。"
+      },
+      "Error.InRoom": {
+        "en": "Leave the current online room before changing custom mode or its settings.",
+        "zh-CN": "请先退出当前联机房间，再切换自定义模式或修改其配置。"
+      },
+      "Error.Start": {
+        "en": "Could not enable custom mode; restored official mode.",
+        "zh-CN": "无法启用自定义模式，已恢复官方模式。"
+      },
+      "Error.Bind": {
+        "en": "Could not start your local server on UDP {0}. Check whether the port is occupied. Joining a remote server is still available.",
+        "zh-CN": "本机服务端无法监听 UDP {0}，请检查端口是否被占用。仍可尝试加入其他电脑的服务器。"
+      },
+      "Confirm.Reconnect": {
+        "en": "Applying these settings will restart your embedded server and disconnect its players. Leave your room before applying. Use Browse Games or create a game to connect again.",
+        "zh-CN": "应用配置会重启本机内嵌服务端并断开其玩家。请先离开房间；应用后通过“浏览游戏”或创建游戏重新连接。"
+      },
+      "Diagnostics.Mod.Name": {
+        "en": "Network Assistant",
+        "zh-CN": "联机助手"
+      },
+      "Diagnostics.Enabled.Label": {
+        "en": "Show connection failure details",
+        "zh-CN": "显示联机失败详情"
+      },
+      "Diagnostics.Enabled.Description": {
+        "zh-CN": "官方与自定义模式均在游戏弹窗中显示实际收到的失败原因、错误码和建议，仅影响本机显示。",
+        "en": "Show reported connection failure causes, codes and advice in game dialogs in both official and custom modes. Local display only."
+      },
+      "Diagnostics.Title": {
+        "en": "Connection failure details",
+        "zh-CN": "联机失败详情"
+      },
+      "Diagnostics.Context": {
+        "en": "Region / server",
+        "zh-CN": "区域 / 服务器"
+      },
+      "Diagnostics.ServerReply": {
+        "en": "Server reply",
+        "zh-CN": "服务器回复"
+      },
+      "Diagnostics.Retries": {
+        "en": "Same failure in {0} connection attempts",
+        "zh-CN": "同一原因已出现 {0} 次连接尝试"
+      },
+      "Diagnostics.Reason.Capacity": {
+        "en": "The server's concurrent connection quota is full.",
+        "zh-CN": "服务器并发连接额度已满。"
+      },
+      "Diagnostics.Reason.Region": {
+        "en": "The server rejected the selected region.",
+        "zh-CN": "服务器不允许使用当前区域。"
+      },
+      "Diagnostics.Reason.Auth": {
+        "en": "The server rejected application authentication.",
+        "zh-CN": "服务器拒绝了应用认证。"
+      },
+      "Diagnostics.Reason.CustomAuth": {
+        "en": "The server rejected custom authentication.",
+        "zh-CN": "服务器拒绝了自定义认证。"
+      },
+      "Diagnostics.Reason.Ticket": {
+        "en": "The authentication ticket has expired.",
+        "zh-CN": "认证凭据已过期。"
+      },
+      "Diagnostics.Reason.RoomFull": {
+        "en": "The room is full.",
+        "zh-CN": "房间人数已满。"
+      },
+      "Diagnostics.Reason.RoomClosed": {
+        "en": "The room is closed to new players.",
+        "zh-CN": "房间已关闭加入。"
+      },
+      "Diagnostics.Reason.RoomMissing": {
+        "en": "The requested room no longer exists.",
+        "zh-CN": "目标房间已不存在。"
+      },
+      "Diagnostics.Reason.NoMatch": {
+        "en": "No matching room was found.",
+        "zh-CN": "未找到符合条件的房间。"
+      },
+      "Diagnostics.Reason.RoomExists": {
+        "en": "A room with that identifier already exists.",
+        "zh-CN": "相同标识的房间已经存在。"
+      },
+      "Diagnostics.Reason.ServerFull": {
+        "en": "The server reported that it is full.",
+        "zh-CN": "服务器报告当前已满。"
+      },
+      "Diagnostics.Reason.Blocked": {
+        "en": "The server reported that this user is blocked.",
+        "zh-CN": "服务器报告当前用户被禁止连接。"
+      },
+      "Diagnostics.Reason.ServerPlugin": {
+        "en": "A server plugin failed or was incompatible.",
+        "zh-CN": "服务器插件发生错误或不兼容。"
+      },
+      "Diagnostics.Reason.Rejoin": {
+        "en": "The server rejected the room rejoin state.",
+        "zh-CN": "服务器拒绝了当前的重新加入状态。"
+      },
+      "Diagnostics.Reason.Rate": {
+        "en": "The server's request limit was reached.",
+        "zh-CN": "已达到服务器请求频率限制。"
+      },
+      "Diagnostics.Reason.External": {
+        "en": "An external server authentication request failed.",
+        "zh-CN": "服务器调用外部服务失败。"
+      },
+      "Diagnostics.Reason.ServerError": {
+        "en": "The server reported an internal error.",
+        "zh-CN": "服务器报告内部错误。"
+      },
+      "Diagnostics.Reason.Operation": {
+        "en": "The server rejected this operation or connection state.",
+        "zh-CN": "服务器拒绝了当前操作或连接状态。"
+      },
+      "Diagnostics.Reason.Security": {
+        "en": "A connection security check failed; the precise cause was not supplied.",
+        "zh-CN": "连接安全检查失败，未提供更具体原因。"
+      },
+      "Diagnostics.Reason.Connect": {
+        "en": "A connection exception occurred; the precise cause was not supplied.",
+        "zh-CN": "建立连接时发生异常，未提供更具体原因。"
+      },
+      "Diagnostics.Reason.Socket": {
+        "en": "A network send/receive exception occurred.",
+        "zh-CN": "网络连接或数据接收发生异常。"
+      },
+      "Diagnostics.Reason.Timeout": {
+        "en": "Waiting for the server timed out; the failing network segment is unknown.",
+        "zh-CN": "等待服务器响应超时，尚不能确定故障发生在哪个网络环节。"
+      },
+      "Diagnostics.Reason.ServerDisconnect": {
+        "en": "The server ended the connection.",
+        "zh-CN": "服务器主动终止了连接。"
+      },
+      "Diagnostics.Reason.Platform": {
+        "en": "The platform connection or online access check failed.",
+        "zh-CN": "游戏平台连接或在线权限检查失败。"
+      },
+      "Diagnostics.Reason.Unknown": {
+        "en": "No specific failure cause was supplied by the game or server.",
+        "zh-CN": "游戏或服务器未提供具体失败原因。"
+      },
+      "Diagnostics.Hint.Capacity": {
+        "en": "Try later, or try another region together with your teammates.",
+        "zh-CN": "稍后重试，或与队友统一切换其他区域尝试。"
+      },
+      "Diagnostics.Hint.Room": {
+        "en": "Refresh the room list and ask the host to check the room's availability.",
+        "zh-CN": "刷新房间列表，并请房主确认房间是否允许加入。"
+      },
+      "Diagnostics.Hint.Region": {
+        "en": "Select a supported region; teammates should use the same region.",
+        "zh-CN": "选择可用区域，联机双方使用相同区域。"
+      },
+      "Diagnostics.Hint.Auth": {
+        "en": "Check the platform login, then reconnect to online services.",
+        "zh-CN": "检查游戏平台登录状态，再重新连接在线服务。"
+      },
+      "Diagnostics.Hint.Network": {
+        "en": "Check connectivity, proxy/TUN routing and firewall rules; a timeout alone cannot identify the cause.",
+        "zh-CN": "检查网络、代理/TUN 路由和防火墙；仅凭超时无法确定原因。"
+      },
+      "Diagnostics.Hint.Retry": {
+        "en": "Retry later. Keep the code and server reply if the failure persists.",
+        "zh-CN": "稍后重试；若持续失败，请保留错误码及服务器回复。"
+      },
+      "Diagnostics.LocalDeadline": {
+        "zh-CN": "游戏等待 10 秒",
+        "en": "game's 10 s deadline"
+      },
+      "Diagnostics.Reason.Password": {
+        "en": "The entered room password did not match.",
+        "zh-CN": "输入的房间密码不匹配。"
+      },
+      "Diagnostics.Reason.JoinValidation": {
+        "en": "A join success was reported, but the online status or room identity check failed.",
+        "zh-CN": "收到加入成功回调，但在线状态或房间标识校验未通过。"
+      },
+      "Diagnostics.Reason.JoinTimeout": {
+        "en": "The game timed out waiting for the room join result.",
+        "zh-CN": "游戏等待加入房间结果超时。"
+      },
+      "Diagnostics.Reason.JoinNotSent": {
+        "en": "The game could not submit the room join request; no server result was received.",
+        "zh-CN": "游戏未能提交加入房间请求，尚未收到服务器结果。"
+      },
+      "Diagnostics.Hint.Password": {
+        "en": "Ask the host to confirm the password, then enter it again.",
+        "zh-CN": "请房主确认房间密码，再重新输入。"
+      }
+    }
+  },
+  "settings": [
+    {
+      "section": "Connection",
+      "key": "ServerAddress",
+      "label": "服务器地址",
+      "labelKey": "Address.Label",
+      "descriptionKey": "Address.Description",
+      "type": "string",
+      "default": "127.0.0.1",
+      "scope": "local",
+      "order": 30
+    },
+    {
+      "section": "Connection",
+      "key": "ServerPort",
+      "label": "服务器 UDP 端口",
+      "labelKey": "Port.Label",
+      "descriptionKey": "Port.Description",
+      "type": "int",
+      "default": 5055,
+      "min": 1,
+      "max": 65535,
+      "step": 1,
+      "scope": "local",
+      "order": 20
+    },
+    {
+      "section": "Diagnostics",
+      "key": "VerboseLog",
+      "label": "服务端详细日志（排错）",
+      "labelKey": "Verbose.Label",
+      "descriptionKey": "Verbose.Description",
+      "type": "bool",
+      "default": false,
+      "scope": "local",
+      "order": 10
+    },
+    {
+      "section": "State",
+      "key": "LanMode",
+      "type": "bool",
+      "default": false,
+      "scope": "local",
+      "visible": false
+    },
+    {
+      "label": "显示联机失败详情",
+      "type": "bool",
+      "order": 15,
+      "descriptionKey": "Diagnostics.Enabled.Description",
+      "scope": "local",
+      "key": "FailurePopups",
+      "labelKey": "Diagnostics.Enabled.Label",
+      "default": true,
+      "section": "Diagnostics"
+    }
+  ],
+  "actions": []
+}

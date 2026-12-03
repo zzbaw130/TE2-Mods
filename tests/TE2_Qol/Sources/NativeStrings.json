@@ -1,0 +1,780 @@
+[
+  {
+    "tag": "Text.Editor.InmateDesk.Name",
+    "en": "Inmate Desk",
+    "zh": "囚犯的书桌",
+    "languages": [
+      "Inmate Desk",
+      "Häftlings-Schreibtisch",
+      "Bureau de détenu",
+      "Escritorio de Preso",
+      "Стол заключенного",
+      "Tavolo del Detenuto",
+      "囚犯的书桌",
+      "受刑者の机",
+      ""
+    ]
+  },
+  {
+    "tag": "Text.Editor.VentCover.Name",
+    "en": "Vent Cover",
+    "zh": "通风口盖",
+    "languages": [
+      "Vent Cover",
+      "Lüftungsabdeckung",
+      "Couvercle d'aération",
+      "Cubierta de Ventilación",
+      "Крышка вент. шахты",
+      "Copertura Condotto ",
+      "通风口盖",
+      "ダクトカバー",
+      ""
+    ]
+  },
+  {
+    "tag": "Text.Editor.Zone.ObjectFamily04",
+    "en": "BEDS",
+    "zh": "床",
+    "languages": [
+      "BEDS",
+      "BETTEN",
+      "LITS",
+      "CAMAS",
+      "КРОВАТИ",
+      "LETTI",
+      "床",
+      "ベッド",
+      ""
+    ]
+  },
+  {
+    "tag": "Text.RewiredAction.OpenMainMap",
+    "en": "Map",
+    "zh": "地图",
+    "languages": [
+      "Map",
+      "Karte",
+      "Carte",
+      "Mapa",
+      "Крт",
+      "Mappa",
+      "地图",
+      "マップ"
+    ]
+  },
+  {
+    "tag": "Text.RewiredAction.Pickup",
+    "en": "Pick Up",
+    "zh": "拾取",
+    "languages": [
+      "Pick Up",
+      "Aufheben",
+      "Ramasser",
+      "Recoger",
+      "Подобрать",
+      "Raccogli",
+      "拾取",
+      "入手"
+    ]
+  },
+  {
+    "tag": "HUD.Tutorial.UseInventoryHeader",
+    "en": "Inventory",
+    "zh": "物品栏",
+    "languages": [
+      "Inventory",
+      "Inventar",
+      "Inventaire",
+      "Inventario",
+      "Запасы",
+      "Inventario",
+      "物品栏",
+      "道具袋"
+    ]
+  },
+  {
+    "tag": "HUD.Tutorial.DogsHeader",
+    "en": "DOGS",
+    "zh": "警犬",
+    "languages": [
+      "DOGS",
+      "HUNDE",
+      "CHIENS",
+      "PERROS",
+      "СОБАКИ",
+      "CANI",
+      "警犬",
+      "番犬"
+    ]
+  },
+  {
+    "tag": "HUD.Tutorial.UndergroundDigHeader",
+    "en": "DIGGING",
+    "zh": "挖掘",
+    "languages": [
+      "DIGGING",
+      "GRABEN",
+      "CREUSER",
+      "CAVAR",
+      "КОПАНИЕ",
+      "SCAVARE",
+      "挖掘",
+      "掘る"
+    ]
+  },
+  {
+    "tag": "Text.Interact.FarmingB",
+    "en": "Plant Seeds",
+    "zh": "种植种子",
+    "languages": [
+      "Plant Seeds",
+      "Samen pflanzen",
+      "Planter des graines",
+      "Plantar semillas",
+      "Посеять семена",
+      "Pianta i semi",
+      "种植种子",
+      "種を植える"
+    ]
+  },
+  {
+    "tag": "Text.Item.Key",
+    "en": "Key",
+    "zh": "钥匙",
+    "languages": [
+      "Key",
+      "Schlüssel",
+      "Clé",
+      "Llave",
+      "Ключ",
+      "Chiave",
+      "钥匙",
+      "カギ",
+      ""
+    ]
+  },
+  {
+    "tag": "Text.Item.String",
+    "en": "Piece of String",
+    "zh": "线",
+    "languages": [
+      "Piece of String",
+      "Stück Schnur",
+      "Morceau de ficelle",
+      "Trozo de hilo",
+      "Кусок бечевки",
+      "Pezzo di filo",
+      "线",
+      "ひも",
+      ""
+    ]
+  },
+  {
+    "tag": "Text.ItemTooltip.Weapon",
+    "en": "Weapon",
+    "zh": "武器",
+    "languages": [
+      "Weapon",
+      "Waffe",
+      "Arme",
+      "Arma",
+      "Оружие",
+      "Arma",
+      "武器",
+      "武器",
+      ""
+    ]
+  },
+  {
+    "tag": "Text.ItemTooltip.Tool",
+    "en": "Tool",
+    "zh": "工具",
+    "languages": [
+      "Tool",
+      "Werkzeug",
+      "Outil",
+      "Herramienta",
+      "Инструмент",
+      "Attrezzo",
+      "工具",
+      "工具",
+      ""
+    ]
+  },
+  {
+    "tag": "Text.ItemTooltip.Component",
+    "en": "Component",
+    "zh": "部件",
+    "languages": [
+      "Component",
+      "Zutat",
+      "Composant",
+      "Componente",
+      "Компонент",
+      "Componente",
+      "部件",
+      "材料",
+      ""
+    ]
+  },
+  {
+    "tag": "Text.ItemTooltip.Consumable",
+    "en": "Consumable",
+    "zh": "消耗品",
+    "languages": [
+      "Consumable",
+      "Zum Verbrauchen",
+      "Consommable",
+      "Consumible",
+      "Расходник",
+      "Consumabile",
+      "消耗品",
+      "消耗品",
+      ""
+    ]
+  },
+  {
+    "tag": "Text.ItemTooltip.Outfit",
+    "en": "Outfit",
+    "zh": "服装",
+    "languages": [
+      "Outfit",
+      "Kleidung",
+      "Tenue",
+      "Uniforme",
+      "Одежда",
+      "Vestiti",
+      "服装",
+      "服",
+      ""
+    ]
+  },
+  {
+    "tag": "Text.EquipmentStat.OutfitType.None",
+    "en": "None",
+    "zh": "无",
+    "languages": [
+      "None",
+      "Keines",
+      "Aucun",
+      "Ninguno",
+      "Нет",
+      "Nessuno",
+      "无",
+      "なし",
+      ""
+    ]
+  },
+  {
+    "tag": "Text.Desk.ContrabandDesk",
+    "en": "Contraband Desk",
+    "zh": "违禁品工作台",
+    "languages": [
+      "Contraband Desk",
+      "Schmuggelpult",
+      "Bureau de contrebande",
+      "Escritorio de contrabando",
+      "Стол контрабандиста",
+      "Tavolo Contrabbando",
+      "违禁品工作台",
+      "禁制品の机",
+      ""
+    ]
+  },
+  {
+    "tag": "Text.Desk.GuardsDesk",
+    "en": "Guard Desk",
+    "zh": "守卫工作台",
+    "languages": [
+      "Guard Desk",
+      "Wärterpult",
+      "Bureau de gardien",
+      "Escritorio de guardia",
+      "Стол охранника",
+      "Tavolo Guardia",
+      "守卫工作台",
+      "看守の机",
+      ""
+    ]
+  },
+  {
+    "tag": "Text.Desk.HiddenCompartment",
+    "en": "Hidden Compartment",
+    "zh": "隐藏隔间",
+    "languages": [
+      "Hidden Compartment",
+      "Verstecktes Fach",
+      "Compartiment secret",
+      "Compartimento secreto",
+      "Тайники",
+      "Scomparto segreto",
+      "隐藏隔间",
+      "隠しスペース",
+      ""
+    ]
+  },
+  {
+    "tag": "Text.Desk.MaintenanceDesk",
+    "en": "Maintenance Desk",
+    "zh": "维护工作台",
+    "languages": [
+      "Maintenance Desk",
+      "Wartungspult",
+      "Bureau d'entretien",
+      "Escritorio de mantenimiento",
+      "Стол ремонтников",
+      "Tavolo Manutenzione",
+      "维护工作台",
+      "管理人の机",
+      ""
+    ]
+  },
+  {
+    "tag": "Text.Desk.MedicDesk",
+    "en": "Medic Desk",
+    "zh": "医疗工作台",
+    "languages": [
+      "Medic Desk",
+      "Krankenpult",
+      "Bureau médical",
+      "Escritorio de médico",
+      "Стол медработника",
+      "Tavolo Medico",
+      "医疗工作台",
+      "医務官の机",
+      ""
+    ]
+  },
+  {
+    "tag": "Text.Desk.UnownedDesk",
+    "en": "Desk",
+    "zh": "工作台",
+    "languages": [
+      "Desk",
+      "Pult",
+      "Bureau",
+      "Escritorio",
+      "Стол",
+      "Tavolo",
+      "工作台",
+      "机",
+      ""
+    ]
+  },
+  {
+    "tag": "Text.Emote.Cut",
+    "en": "Cut",
+    "zh": "切割",
+    "languages": [
+      "Cut",
+      "Sägen",
+      "Couper",
+      "Cortar",
+      "Резать",
+      "Taglia",
+      "切割",
+      "切れ",
+      ""
+    ]
+  },
+  {
+    "tag": "Text.Gifting.Item",
+    "en": "Item",
+    "zh": "物品",
+    "languages": [
+      "Item",
+      "Gegenstand",
+      "Objet",
+      "Objeto",
+      "Предм",
+      "Oggetto",
+      "物品",
+      "アイテム",
+      ""
+    ]
+  },
+  {
+    "tag": "Text.Interact.DeskName",
+    "en": "$CharacterName's Desk",
+    "zh": "$CharacterName 的工作台",
+    "languages": [
+      "$CharacterName's Desk",
+      "Pult von $CharacterName",
+      "Bureau de $CharacterName",
+      "Escritorio de $CharacterName",
+      "Раб. место $CharacterName",
+      "Tavolo di $CharacterName",
+      "$CharacterName 的工作台",
+      "$CharacterName の机",
+      ""
+    ]
+  },
+  {
+    "tag": "Text.Interact.Fish",
+    "en": "Start Fishing",
+    "zh": "开始钓鱼",
+    "languages": [
+      "Start Fishing",
+      "Mit dem Angeln beginnen",
+      "Pêcher",
+      "Empezar a pescar",
+      "Начать рыбалку",
+      "Inizia a pescare",
+      "开始钓鱼",
+      "釣る",
+      ""
+    ]
+  },
+  {
+    "tag": "Text.Journal.Reward",
+    "en": "Reward",
+    "zh": "奖励",
+    "languages": [
+      "Reward",
+      "Belohnung",
+      "Récompense",
+      "Premio",
+      "Награда",
+      "Ricompensa",
+      "奖励",
+      "報酬",
+      ""
+    ]
+  },
+  {
+    "tag": "Text.Looting.Pockets",
+    "en": "Pockets",
+    "zh": "口袋",
+    "languages": [
+      "Pockets",
+      "Taschen",
+      "Poches",
+      "Bolsillos",
+      "Карманы",
+      "Tasche",
+      "口袋",
+      "ポケット",
+      ""
+    ]
+  },
+  {
+    "tag": "Text.Map.Infirmary",
+    "en": "Infirmary",
+    "zh": "医务室",
+    "languages": [
+      "Infirmary",
+      "Krankenstation",
+      "Infirmerie",
+      "Enfermería",
+      "Лазарет",
+      "Infermeria",
+      "医务室",
+      "医務室",
+      ""
+    ]
+  },
+  {
+    "tag": "Text.Map.Key.Guards",
+    "en": "Guards",
+    "zh": "守卫",
+    "languages": [
+      "Guards",
+      "Wärter",
+      "Gardiens",
+      "Guardias",
+      "Охрана",
+      "Guardie",
+      "守卫",
+      "看守",
+      ""
+    ]
+  },
+  {
+    "tag": "Text.Map.Key.Inmates",
+    "en": "Inmates",
+    "zh": "囚犯",
+    "languages": [
+      "Inmates",
+      "Insassen",
+      "Détenus",
+      "Presos",
+      "Заключенные",
+      "Detenuti",
+      "囚犯",
+      "囚人",
+      ""
+    ]
+  },
+  {
+    "tag": "Text.Map.Key.Players",
+    "en": "Players",
+    "zh": "玩家",
+    "languages": [
+      "Players",
+      "Spieler",
+      "Joueurs",
+      "Jugadores",
+      "Игроки",
+      "Giocatori",
+      "玩家",
+      "プレイヤー",
+      ""
+    ]
+  },
+  {
+    "tag": "Text.Map.Solitary",
+    "en": "Solitary",
+    "zh": "禁闭室",
+    "languages": [
+      "Solitary",
+      "Einzelhaft",
+      "Isolement",
+      "Aislamiento",
+      "Карцер",
+      "Isolamento",
+      "禁闭室",
+      "独房",
+      ""
+    ]
+  },
+  {
+    "tag": "Text.Menu.CutlreyDrawerTitle",
+    "en": "CUTLERY",
+    "zh": "餐具",
+    "languages": [
+      "CUTLERY",
+      "BESTECK",
+      "COUVERTS",
+      "CUBERTERÍA",
+      "ПРИБОРЫ",
+      "POSATE",
+      "餐具",
+      "食器",
+      ""
+    ]
+  },
+  {
+    "tag": "Text.Menu.JournalTitle",
+    "en": "JOURNAL",
+    "zh": "日志",
+    "languages": [
+      "JOURNAL",
+      "TAGEBUCH",
+      "JOURNAL",
+      "DIARIO",
+      "ЖУРНАЛ",
+      "DIARIO",
+      "日志",
+      "日記",
+      ""
+    ]
+  },
+  {
+    "tag": "Text.Menu.ShopTitle",
+    "en": "SHOP",
+    "zh": "商店",
+    "languages": [
+      "SHOP",
+      "LADEN",
+      "ACHETER",
+      "TIENDA",
+      "КУПИТЬ",
+      "NEGOZIO",
+      "商店",
+      "売人",
+      ""
+    ]
+  },
+  {
+    "tag": "Text.Menu.SwagBagTitle",
+    "en": "SWAG BAG",
+    "zh": "礼物袋",
+    "languages": [
+      "SWAG BAG",
+      "BEUTESACK",
+      "BUTIN",
+      "BOTÍN",
+      "ВЕЩМЕШОК",
+      "BOTTINO",
+      "礼物袋",
+      "ズタ袋",
+      ""
+    ]
+  },
+  {
+    "tag": "Text.Menu.ToiletTitle",
+    "en": "TOILET",
+    "zh": "厕所",
+    "languages": [
+      "TOILET",
+      "TOILETTE",
+      "TOILETTES",
+      "BAÑO",
+      "ТУАЛЕТ",
+      "WC",
+      "厕所",
+      "トイレ",
+      ""
+    ]
+  },
+  {
+    "tag": "Text.OnlineState.Unknown",
+    "en": "Unknown",
+    "zh": "未知",
+    "languages": [
+      "Unknown",
+      "Unbekannt",
+      "Inconnu",
+      "Desconocido",
+      "Неизв.",
+      "Ignoto",
+      "未知",
+      "不明",
+      ""
+    ]
+  },
+  {
+    "tag": "Text.Shop.ForSale",
+    "en": "For Sale",
+    "zh": "待售",
+    "languages": [
+      "For Sale",
+      "Zu verkaufen",
+      "À vendre",
+      "Se vende",
+      "На продажу",
+      "In vendita",
+      "待售",
+      "販売中",
+      ""
+    ]
+  },
+  {
+    "tag": "Text.Stats.Health",
+    "en": "Health",
+    "zh": "生命值",
+    "languages": [
+      "Health",
+      "Gesundheit",
+      "Santé",
+      "Salud",
+      "Здоров.",
+      "Salute",
+      "生命值",
+      "ライフ",
+      ""
+    ]
+  },
+  {
+    "tag": "Text.Stats.Job",
+    "en": "Job",
+    "zh": "工作",
+    "languages": [
+      "Job",
+      "Job",
+      "Travail",
+      "Empleo",
+      "Занят.",
+      "Lavoro",
+      "工作",
+      "仕事",
+      ""
+    ]
+  },
+  {
+    "tag": "Text.Stats.OutfitDefense",
+    "en": "Defense",
+    "zh": "防御",
+    "languages": [
+      "Defense",
+      "Verteidigung",
+      "Défense",
+      "Defensa",
+      "Защита",
+      "Difesa",
+      "防御",
+      "守備力",
+      ""
+    ]
+  },
+  {
+    "tag": "Text.Stats.Stamina",
+    "en": "Stamina",
+    "zh": "耐力",
+    "languages": [
+      "Stamina",
+      "Ausdauer",
+      "Endurance",
+      "Energía",
+      "Выносл.",
+      "Energia",
+      "耐力",
+      "スタミナ",
+      ""
+    ]
+  },
+  {
+    "tag": "Text.Stats.WeaponDamage",
+    "en": "Damage",
+    "zh": "伤害",
+    "languages": [
+      "Damage",
+      "Schaden",
+      "Dégâts",
+      "Daño",
+      "Урон",
+      "Danni",
+      "伤害",
+      "威力",
+      ""
+    ]
+  },
+  {
+    "tag": "Text.Stats.WeaponRange",
+    "en": "Range",
+    "zh": "范围",
+    "languages": [
+      "Range",
+      "Reichweite",
+      "Portée",
+      "Alcance",
+      "Охват",
+      "Portata",
+      "范围",
+      "射程",
+      ""
+    ]
+  },
+  {
+    "tag": "Text.UI.Craft",
+    "en": "Craft",
+    "zh": "制作",
+    "languages": [
+      "Craft",
+      "Fertigen",
+      "Fabriquer",
+      "Crear",
+      "Изгот.",
+      "Crea",
+      "制作",
+      "作成",
+      ""
+    ]
+  },
+  {
+    "tag": "Text.Quest.Collect",
+    "en": "Get the $Ingr",
+    "zh": "获取 $Ingr",
+    "languages": [
+      "Get the $Ingr",
+      "Hol $Ingr",
+      "Trouver $Ingr",
+      "Consigue $Ingr.",
+      "Получить: $Ingr",
+      "Ottieni $Ingr",
+      "获取 $Ingr",
+      "$Ingr を入手する",
+      ""
+    ]
+  }
+]

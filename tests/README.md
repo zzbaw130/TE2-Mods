@@ -1,0 +1,64 @@
+# 测试目录与运行说明
+
+每个模组只使用一个顶层目录。不同测试项目有不同的Unity/Photon替身或原生程序集宿主，不强行合并成同一个csproj；各套件仍可单独构建和选择性执行。
+
+| 目录 | 保留项目/检查 | 范围 |
+| --- | --- | --- |
+| TE2_AutoLoad | AutoLoadChecks.csproj | 预加载同步、Steam/Mock配置/环境切换、失败保护、隔离安装 |
+| TE2_ChatCheat | ChatCheatChecks.csproj | 指令、权限、生成回调、补全、本地化及原生接口 |
+| TE2_ModMenu/Menu | ModMenuChecks.csproj | 配置菜单、事务、文本输入 |
+| TE2_ModMenu/Input | BindingGroupsChecks.csproj | 按键分组、映射和上下文；不再需要外部临时目录参数 |
+| TE2_Qol/Sources | QolSourceChecks.csproj | 来源策略/分类/词条，保留原版提取的两个小型fixture |
+| TE2_Qol/Pause | PauseChecks.csproj | 仅保留当前PauseState的权威、修订、过期/非法载荷校验 |
+| TE2_Qol/Native | 3个verify-*.ps1 | NPC页签、提示布局、只读追踪原生接口检查 |
+| TE2_Qol/Vendors | VendorRecoveryChecks.csproj | 商人恢复控制器的房主补齐、原生限制、客机延迟恢复及过期取消 |
+| TE2_Lan/Client | LanChecks.csproj | 客户端生命周期、离线配置锁、连接诊断 |
+| TE2_Lan/Transport | PhotonLanChecks.csproj | 源码归属LAN的共享Photon后端；不是另一份后端实现 |
+| TE2_LanServer | LanServerChecks.csproj | 独立服务器入口、自定义类型、初始化与真实UDP |
+| CrossMod/Release | test_release.py，无csproj | 发布脚本离线模拟（HTTP/外部进程全部mock） |
+| CrossMod/Lifecycle | LifecycleChecks.csproj | 通用启停与QoL/ChatCheat协作、在线收尾/恢复 |
+| Shared | TestPaths.cs，无独立项目 | 定位仓库及每模组的固定工作目录 |
+
+共11个csproj、3个PowerShell检查，以及独立的Python发布检查。根Directory.Build.props统一RepoRoot/GameDir与共享辅助代码引用；项目引用用RepoRoot定位，不再靠固定的父目录层数。工作输出放work/<模组名>/<suite>；CrossMod输出放work/CrossMod。不要并发执行会重置同一工作子目录的同套检查。
+
+## 使用
+
+生产DLL引用读src下的bin/Release，游戏引用只读GameDir，不依赖游戏中安装的旧版菜单DLL。原生DLL检查之前先正常构建对应生产项目；需要独立服务器引用的测试也应先构建服务端。
+
+针对目录/引用改动，只编译所选测试项目，不顺带构建或发布依赖：
+
+```powershell
+dotnet build tests/TE2_AutoLoad/AutoLoadChecks.csproj -c Release -p:BuildProjectReferences=false
+dotnet run --project tests/TE2_AutoLoad -c Release --no-build -- --release-paths
+```
+
+其他常用选择性入口（先构建对应测试项目）：
+
+```powershell
+dotnet run --project tests/TE2_ModMenu/Menu -c Release --no-build -- --text-core
+dotnet run --project tests/TE2_ModMenu/Input -c Release --no-build
+dotnet run --project tests/TE2_Qol/Pause -c Release --no-build
+dotnet run --project tests/TE2_ChatCheat -c Release --no-build -- "D:/SteamLibrary/steamapps/common/The Escapists 2" "D:/Escapists2Mod/src/TE2_ChatCheat/bin/Release/TE2_ChatCheat.dll" --network-core
+```
+
+Sources的3个参数与fixture来源见TE2_Qol/Sources/README.txt。Lan/Client传仓库根目录，可加--room-lock；CrossMod/Lifecycle传仓库根目录和游戏目录。
+Lan/Transport有--friends-cache、--oversize-join、--compatibility选择；LanServer有--custom-types、--initialization-audit选择。这些是真实本地UDP/子进程检查，按网络相关任务选择，不作为每次整理的默认全量回归。
+三个Native脚本可以直接调用，默认读本机游戏和对应生产bin；换机器传-GameDir/-PluginPath。
+TE2_GAME_DIR环境变量同时为测试编译和TestPaths运行期指定游戏位置；也可构建时-p:GameDir覆盖HintPath，但需要游戏路径的命令行参数仍需同步。
+
+## 已移除的历史检查
+
+- QolManifestChecks：指定新旧版本之间强制设置数量/默认值不变的一次性比较。
+- NetworkTargetResolverChecks.cs：无项目的临时探针，仍引用已不存在的旧输入保存补丁。
+- 5个旧脚本：verify-group-fold、verify-hud-display、verify-inventory-discard、verify-map、verify-multiplayer。它们仍断言旧字段、旧分页/归属或旧RPC扩展/备份机制；本轮实际静态执行均失败，不作为当前实现的通过标准。
+- 旧MultiplayerChecks：模拟已淘汰的房间属性/ACK和RPC扩展机制，缺少当前NetworkApi/QolPeers/HostProfilePolicy，已不能编译。当前协作规则保留在CrossMod的协调生命周期检查中，但不能据此宣称覆盖了全部QoL联机行为。
+- Pause旧场景替身：直接读写房间暂停属性、旧热键和旧加载假设，不再模拟当前能力确认/协调收尾。保留原套件中仍有效的13项PauseState检查，删除其旧RuntimeStubs与GamePause/KeyboardActions链接。
+
+本轮10个保留项目编译通过；选择性运行AutoLoad5、PauseState13、ChatCheat20、ModMenu文本28、Input123项及三个Native脚本通过。未执行其他完整业务/UDP回归，未启动游戏。ChatCheat仅补齐既有替身对生命周期/启动扫描的适配，依赖检查允许ModMenu>=1.8.0，原生解析读正式构建的菜单DLL；未改生产代码。
+
+发布脚本的必要离线验证：python -B tests/CrossMod/Release/test_release.py -v。
+其工作目录固定work/CrossMod/release-checks，23项Steam上传检查完全模拟SteamCMD，覆盖用户名全局变量优先、多选分隔/去重/顺序、单进程单次登录批量上传、批量缺失VDF整体拒绝及失败后逐项ID同步、交互选择、默认预览、取消、无效输入重试、账号/工具提示及终端输入输出继承。覆盖缺失VDF/ID直接报错、不生成模板或ZIP、Create/Update选择、首次写回及失败后保留ID、更新可选字段/多行/BOM/CRLF保留、重复准备不改字节及凭据隔离。无需真实账号或SteamCMD，不向平台发送请求；不把本地解析写成真实平台渲染通过。
+
+AutoLoad来源切换入口：dotnet run --project tests/TE2_AutoLoad -c Release --no-build -- --sources。它使用Steam替身与隔离文件，包含原生ABI元数据核对，不调用真实Steam SDK。
+BootstrapChecks.cs复用该入口与同一测试项目，复制实际AutoLoad合包到固定sandbox的数字工坊目录，检查自身整包跳过、与三个普通模组并存、更新/取消/切换和普通受保护包拒绝；先构建AutoLoad生成当前release，不新增测试根目录或调用真实SDK。
+来源检查包含直接删除mock条目和删空有效清单后的卸载/恢复；--release-paths接受当前用户的任意订阅数（包括零个），不固定四个，并检查清单不包含环境、AutoLoad自身或服务器条目。

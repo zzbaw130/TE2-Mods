@@ -15,6 +15,8 @@ namespace TE2_Qol
         }
         private CraftingTooltip _tooltip;
         private RectTransform _root,_footer,_recipeSlot,_safe;
+        private RectState _nativeRect;
+        private T17Image _nativeBackground;private bool _backgroundEnabled;
         private Transform _nativeParent;
         private int _nativeSibling;
         private static readonly System.Reflection.FieldInfo RecipeSlots=AccessTools.Field(typeof(CraftingMenu),"m_RecipeSlots");
@@ -54,6 +56,7 @@ namespace TE2_Qol
             _tooltip=tooltip;_root=tooltip.m_Rect!=null?tooltip.m_Rect:tooltip.transform as RectTransform;
             _reference=tooltip.m_CraftName!=null?tooltip.m_CraftName:tooltip.m_CraftType;
             if(_root==null||_reference==null||_root.rect.height<=0f||tooltip.m_HoldToCraftBar==null)return false;
+            _nativeRect=new RectState(_root);
             _nativeParent=_root.parent;_nativeSibling=_root.GetSiblingIndex();
             Vector3 bottomLeft=_root.TransformPoint(_root.rect.min);
             _root.pivot=Vector2.zero;_root.position+=bottomLeft-_root.TransformPoint(_root.rect.min);
@@ -74,6 +77,7 @@ namespace TE2_Qol
                 _children.Add(new NativeChild{State=new RectState(child),Bounds=NativeInventoryPanels.BoundsIn(_root,child)});
             }
             var background=_root.GetComponent<T17Image>();
+            _nativeBackground=background;_backgroundEnabled=background!=null&&background.enabled;
             if(background!=null&&background.sprite!=null)
             {
                 float headerBottom=NativeInventoryPanels.BoundsIn(_root,_reference.rectTransform).yMin;
@@ -244,6 +248,15 @@ namespace TE2_Qol
             // 隐藏后归还原层级，使关闭或销毁菜单时原生生命周期仍能管理该对象。
             if(_root!=null&&_nativeParent!=null&&_root.parent!=_nativeParent)
             {_root.SetParent(_nativeParent,true);_root.SetSiblingIndex(_nativeSibling);}
+        }
+        internal void Stop()
+        {
+            Clear();RestoreParent();
+            if(_nativeRect!=null)_nativeRect.Restore();
+            foreach(var child in _children)child.State.Restore();
+            if(_nativeBackground!=null)_nativeBackground.enabled=_backgroundEnabled;
+            if(_labels!=null)foreach(var label in _labels)if(label!=null)UnityEngine.Object.DestroyImmediate(label.gameObject);
+            var surface=_root!=null?_root.Find("TE2_CraftingTooltipSurface"):null;if(surface!=null)UnityEngine.Object.DestroyImmediate(surface.gameObject);
         }
         private void OnDisable(){Clear();}
         private void OnDestroy(){Active.Remove(this);if(_ready)Localization.OnLanguageChanged-=(Localization.LocalizationEvent)LanguageChanged;}

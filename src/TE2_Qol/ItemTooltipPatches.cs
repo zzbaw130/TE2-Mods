@@ -12,7 +12,7 @@ namespace TE2_Qol
         internal static bool Owns(InventoryItem slot,T17ItemTooltip tooltip){return Tooltip(slot)==tooltip;}
 
         [HarmonyPostfix,HarmonyPatch(typeof(InventoryItem),"Awake")]
-        private static void InstallHitFilter(InventoryItem __instance)
+        internal static void InstallHitFilter(InventoryItem __instance)
         {
             var filter=__instance.GetComponent<ItemTooltipUnderlayFilter>();
             if(filter==null)filter=__instance.gameObject.AddComponent<ItemTooltipUnderlayFilter>();
@@ -28,13 +28,20 @@ namespace TE2_Qol
             __state=!ItemTooltipDetails.BlocksInventoryHover(__instance);
             if(!__state)return false;
             var tooltip=Tooltip(__instance);var view=tooltip!=null?tooltip.GetComponent<ItemTooltipDetails>():null;
+            if(view!=null&&view.CanReuseNative(__instance)){__state=false;return false;}
             if(view!=null){view.Suspended=true;view.RestoreLayout();}
             return true;
         }
         [HarmonyPostfix,HarmonyPatch(typeof(InventoryItem),"DisplayToolTip")]
         private static void Displayed(InventoryItem __instance,bool __state){if(__state)Update(__instance,true);}
+        [HarmonyPrefix,HarmonyPatch(typeof(InventoryItem),"UpdateToolTipInfo")]
+        private static bool BeforeUpdate(InventoryItem __instance,out bool __state)
+        {
+            var tooltip=Tooltip(__instance);var view=tooltip!=null?tooltip.GetComponent<ItemTooltipDetails>():null;
+            __state=view==null||!view.CanReuseNative(__instance);return __state;
+        }
         [HarmonyPostfix,HarmonyPatch(typeof(InventoryItem),"UpdateToolTipInfo")]
-        private static void Updated(InventoryItem __instance){Update(__instance,false);}
+        private static void Updated(InventoryItem __instance,bool __state){if(__state)Update(__instance,false);}
         private static void Update(InventoryItem slot,bool display)
         {
             try

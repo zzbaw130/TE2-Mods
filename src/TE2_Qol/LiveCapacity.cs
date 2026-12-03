@@ -18,6 +18,8 @@ namespace TE2_Qol
             try
             {
                 MultiplayerSession.Ensure();
+                if(!MultiplayerSession.MixedCapacityAllowed(backpack,drawer,hidden))
+                {message=QolText.T("Network.NativeCapacityLimit");return false;}
                 if(MultiplayerSession.IsGuest)
                 {
                     if(backpack!=Plugin.BackpackCapacity()||drawer!=Plugin.DrawerCapacity()||hidden!=Plugin.HiddenCapacity())

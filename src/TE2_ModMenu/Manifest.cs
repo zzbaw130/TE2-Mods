@@ -19,7 +19,8 @@ namespace TE2_ModMenu
     }
     internal sealed class Manifest
     {
-        internal string Id,Name,ConfigFile;
+        internal string Id,Name,NameKey,ConfigFile;
+        internal LocalizationTable Localization=LocalizationTable.Empty;
         internal readonly List<ExternalBinding> Actions=new List<ExternalBinding>();
         internal readonly List<ManifestSetting> Settings=new List<ManifestSetting>();
         private static readonly Dictionary<string,Type> Types=new Dictionary<string,Type>(StringComparer.OrdinalIgnoreCase)
@@ -31,9 +32,11 @@ namespace TE2_ModMenu
             var result=new Manifest{Id=(string)root["pluginId"],Name=(string)root["name"],ConfigFile=(string)root["configFile"]??expectedId+".cfg"};
             if(string.IsNullOrEmpty(expectedId)||result.Id!=expectedId)throw new FormatException("Manifest pluginId does not match the loaded plugin.");
             if(string.IsNullOrEmpty(result.Name))result.Name=result.Id;
+            result.Localization=LocalizationTable.Parse(root["localization"]);
+            result.NameKey=result.Localization.Reference(root["nameKey"]);
             ValidateFileName(result.ConfigFile);
-            var array=root["settings"] as JArray;if(array==null){if(root["settings"]!=null||!(root["actions"] is JArray))throw new FormatException("settings must be an array.");array=new JArray();}
-            if(root["actions"]!=null)result.Actions.AddRange(ExternalBindings.Parse(json,expectedId,assembly));
+            var array=root["settings"] as JArray;if(array==null){if(root["settings"]!=null||(!(root["actions"] is JArray)&&root["localization"]==null))throw new FormatException("settings must be an array.");array=new JArray();}
+            if(root["actions"]!=null)result.Actions.AddRange(ExternalBindings.Parse(json,expectedId,assembly,result.Localization));
             var keys=new HashSet<ConfigDefinition>();int order=array.Count;
             foreach(var token in array)
             {
@@ -45,6 +48,7 @@ namespace TE2_ModMenu
                 if(!Types.TryGetValue(typeName,out type))
                 {type=assembly.GetType(typeName,false);if(type==null||!type.IsEnum)throw new FormatException("Unknown type: "+typeName);}
                 var metadata=new SettingMetadata{Label=(string)entry["label"]??key,Scope=(string)entry["scope"]??"local",Order=Int(entry["order"],order--),
+                    LabelKey=result.Localization.Reference(entry["labelKey"]),DescriptionKey=result.Localization.Reference(entry["descriptionKey"]),
                     Visible=(bool?)entry["visible"]??true,ReadOnly=(bool?)entry["readOnly"]??false,Step=Number(entry["step"])};
                 if(metadata.Scope!="local"&&metadata.Scope!="host")throw new FormatException("scope must be local or host: "+key);
                 bool numeric=type==typeof(int)||type==typeof(float)||type==typeof(double);

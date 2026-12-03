@@ -138,27 +138,27 @@ namespace TE2_Qol
             if(_consumableHeading!=null)_consumableHeading.gameObject.SetActive(false);
             if(data.Weapon!=null)
             {
-                top+=Paragraph(ref _weaponHeading,"WeaponHeading","武器：",width,top)+_unit*.125f;
+                top+=Paragraph(ref _weaponHeading,"WeaponHeading",QolText.N("Text.ItemTooltip.Weapon")+QolText.Colon,width,top)+_unit*.125f;
                 if(_weapon==null)_weapon=CreateTable("Weapon_2x3",2,3);
                 float height=SizeTable(_weapon,2,3,width,top),cellWidth=width/3f,rowHeight=height/2f;
-                var values=new[]{"伤害","攻速","范围",data.Weapon.Damage,ItemSpecificDetails.Number(data.Weapon.Recovery)+"s",ItemSpecificDetails.Number(data.Weapon.Range)};
+                var values=new[]{QolText.N("Text.Stats.WeaponDamage"),QolText.T("Details.AttackSpeed"),QolText.N("Text.Stats.WeaponRange"),data.Weapon.Damage,ItemSpecificDetails.Number(data.Weapon.Recovery)+"s",ItemSpecificDetails.Number(data.Weapon.Range)};
                 for(int i=0;i<values.Length;i++)Title(_weapon.Cells[i],values[i],cellWidth,rowHeight);
                 top+=height;
             }
             if(data.Tools!=null)
             {
                 if(top>0f)top+=_lineHeight;
-                top+=Paragraph(ref _toolHeading,"ToolHeading","工具：",width,top)+_unit*.125f;
+                top+=Paragraph(ref _toolHeading,"ToolHeading",QolText.N("Text.ItemTooltip.Tool")+QolText.Colon,width,top)+_unit*.125f;
                 if(_tool==null)_tool=CreateTable("Tool_4x2",4,2);
                 float height=SizeTable(_tool,4,2,width,top),cellWidth=width/2f,rowHeight=height/4f;
-                var icons=NativeItemStatIcons.Read();var headings=new[]{"挖掘","凿墙","切割","通风管口"};
+                var icons=NativeItemStatIcons.Read();var headings=new[]{QolText.N("HUD.Tutorial.UndergroundDigHeader"),QolText.T("Details.Chipping"),QolText.N("Text.Emote.Cut"),QolText.N("Text.Editor.VentCover.Name")};
                 for(int i=0;i<data.Tools.Length;i++)
                 {
                     int header=(i/2)*4+i%2,value=header+2;var tool=data.Tools[i];
                     Title(_tool.Cells[header],headings[i],cellWidth,rowHeight);
-                    if(!tool.Supported)Title(_tool.Cells[value],"不支持",cellWidth,rowHeight);
+                    if(!tool.Supported)Title(_tool.Cells[value],QolText.N("Text.EquipmentStat.OutfitType.None"),cellWidth,rowHeight);
                     // 顺序固定为耐久消耗、体力消耗、破坏比例，图标和数值逐项对应。
-                    else Values(_tool.Cells[value],new[]{icons.Durability,icons.Energy,icons.Damage},new[]{"耐","体","破"},
+                    else Values(_tool.Cells[value],new[]{icons.Durability,icons.Energy,icons.Damage},new[]{QolText.T("Details.DurabilityShort"),QolText.N("Text.Stats.Stamina"),QolText.N("Text.Stats.WeaponDamage")},
                         new[]{ItemSpecificDetails.Number(tool.Durability),ItemSpecificDetails.Number(tool.Energy),ItemSpecificDetails.Number(tool.Damage)+"%"},cellWidth,rowHeight);
                 }
                 top+=height;
@@ -166,18 +166,18 @@ namespace TE2_Qol
             if(data.Outfit!=null)
             {
                 if(top>0f)top+=_lineHeight;
-                top+=Paragraph(ref _outfit,"OutfitEffects","服装："+data.Outfit,width,top);
+                top+=Paragraph(ref _outfit,"OutfitEffects",QolText.N("Text.ItemTooltip.Outfit")+QolText.Colon+data.Outfit,width,top);
             }
             if(data.Consumable)
             {
                 if(top>0f)top+=_lineHeight;
-                string title="消耗品：";float titleWidth=Measure(title,false);
+                string title=QolText.N("Text.ItemTooltip.Consumable")+QolText.Colon;float titleWidth=Measure(title,false);
                 Paragraph(ref _consumableHeading,"ConsumableHeading",title,titleWidth,top);
                 _consumableHeading.horizontalOverflow=HorizontalWrapMode.Overflow;
                 if(_consumable==null)_consumable=CreateLine("Consumable",_root);
                 _consumable.Root.gameObject.SetActive(true);var icons=NativeItemStatIcons.Read();
                 float gap=_unit*.125f,available=Mathf.Max(0f,width-titleWidth-gap);
-                SetLine(_consumable,new[]{icons.Health,icons.Energy},new[]{"生","体"},new[]{ItemSpecificDetails.Signed(data.Health),ItemSpecificDetails.Signed(data.Energy)},available,_lineHeight);
+                SetLine(_consumable,new[]{icons.Health,icons.Energy},new[]{QolText.N("Text.Stats.Health"),QolText.N("Text.Stats.Stamina")},new[]{ItemSpecificDetails.Signed(data.Health),ItemSpecificDetails.Signed(data.Energy)},available,_lineHeight);
                 _consumable.Root.anchorMin=_consumable.Root.anchorMax=Vector2.up;
                 float used=_consumable.Root.sizeDelta.x*_consumable.Root.localScale.x;
                 _consumable.Root.anchoredPosition=new Vector2(titleWidth+gap+used*.5f,-top-_lineHeight*.5f);top+=_lineHeight;
