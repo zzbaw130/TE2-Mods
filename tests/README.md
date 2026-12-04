@@ -41,7 +41,7 @@ dotnet run --project tests/TE2_Qol/Pause -c Release --no-build
 dotnet run --project tests/TE2_ChatCheat -c Release --no-build -- "D:/SteamLibrary/steamapps/common/The Escapists 2" "D:/Escapists2Mod/src/TE2_ChatCheat/bin/Release/TE2_ChatCheat.dll" --network-core
 ```
 
-Sources的3个参数与fixture来源见TE2_Qol/Sources/README.txt。Lan/Client传仓库根目录，可加--room-lock；CrossMod/Lifecycle传仓库根目录和游戏目录。
+Sources的3个参数与fixture来源见TE2_Qol/Sources/README.txt。Lan/Client传仓库根目录，可加--room-lock或--advertise（对外端点菜单/校验/重连/默认自动）；CrossMod/Lifecycle传仓库根目录和游戏目录。
 Lan/Transport有--friends-cache、--oversize-join、--compatibility选择；LanServer有--custom-types、--initialization-audit选择。这些是真实本地UDP/子进程检查，按网络相关任务选择，不作为每次整理的默认全量回归。
 三个Native脚本可以直接调用，默认读本机游戏和对应生产bin；换机器传-GameDir/-PluginPath。
 TE2_GAME_DIR环境变量同时为测试编译和TestPaths运行期指定游戏位置；也可构建时-p:GameDir覆盖HintPath，但需要游戏路径的命令行参数仍需同步。

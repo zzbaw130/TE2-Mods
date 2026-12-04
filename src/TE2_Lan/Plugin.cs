@@ -13,11 +13,13 @@ namespace TE2_Lan
     [BepInDependency("TE2_Network", BepInDependency.DependencyFlags.SoftDependency)]
     public sealed class Plugin : BaseUnityPlugin, IModLifecycle
     {
-        public const string Id = "TE2_Lan", Version = "1.3.3";
+        public const string Id = "TE2_Lan", Version = "1.3.4";
         internal static Plugin Instance;
         internal MenuConfig Menu;
         internal ConfigEntry<string> Address;
         internal ConfigEntry<int> Port;
+        internal ConfigEntry<string> AdvertiseAddress;
+        internal ConfigEntry<int> AdvertisePort;
         internal ConfigEntry<bool> LanMode, Verbose, FailurePopups;
         internal LanRuntime Runtime;
         private Harmony harmony;
@@ -37,6 +39,8 @@ namespace TE2_Lan
             Menu = MenuApi.Load(this, "TE2_Lan.modmenu.json");
             Address = Menu.Get<string>("Connection", "ServerAddress");
             Port = Menu.Get<int>("Connection", "ServerPort");
+            AdvertiseAddress = Menu.Get<string>("Connection", "AdvertiseAddress");
+            AdvertisePort = Menu.Get<int>("Connection", "AdvertisePort");
             Verbose = Menu.Get<bool>("Diagnostics", "VerboseLog");
             LanMode = Menu.Get<bool>("State", "LanMode");
             FailurePopups = Menu.Get<bool>("Diagnostics", "FailurePopups");
@@ -63,6 +67,8 @@ namespace TE2_Lan
                 }
                 Address.SettingChanged += SettingChanged;
                 Port.SettingChanged += SettingChanged;
+                AdvertiseAddress.SettingChanged += SettingChanged;
+                AdvertisePort.SettingChanged += SettingChanged;
                 Verbose.SettingChanged += SettingChanged;
                 ConnectionDiagnostics.Start(this, harmony, FailurePopups, Logger);
                 RegionIntegration.RefreshExisting();
@@ -127,7 +133,7 @@ namespace TE2_Lan
             MenuApi.NotifyChanged(Id);
         }
         private void EnableRuntime()
-        { Runtime.Enable(Address.Value, Port.Value, Verbose.Value); }
+        { Runtime.Enable(Address.Value, Port.Value, Verbose.Value, AdvertiseAddress.Value, AdvertisePort.Value); }
         internal static void ShowMessage(string message)
         {
             var dialog = T17DialogBoxManager.GetDialog(false, null, true);
@@ -146,6 +152,8 @@ namespace TE2_Lan
             settingsPending = false;
             if (Address != null) Address.SettingChanged -= SettingChanged;
             if (Port != null) Port.SettingChanged -= SettingChanged;
+            if (AdvertiseAddress != null) AdvertiseAddress.SettingChanged -= SettingChanged;
+            if (AdvertisePort != null) AdvertisePort.SettingChanged -= SettingChanged;
             if (Verbose != null) Verbose.SettingChanged -= SettingChanged;
             ConnectionDiagnostics.Stop();
             if (Runtime != null) Runtime.Disable();
@@ -177,6 +185,11 @@ namespace TE2_Lan
             object address;
             string target = changes.TryGetValue(plugin.Address, out address) ? (string)address : plugin.Address.Value;
             if (!EndpointValidation.ValidAddress(target)) throw new ArgumentException(Plugin.Text("Error.Address"));
+            object advertised;
+            string outward = changes.TryGetValue(plugin.AdvertiseAddress, out advertised) ? (string)advertised : plugin.AdvertiseAddress.Value;
+            int outwardPort = changes.TryGetValue(plugin.AdvertisePort, out advertised) ? (int)advertised : plugin.AdvertisePort.Value;
+            if (!EndpointValidation.ValidAdvertiseAddress(outward) || outwardPort < 0 || outwardPort > 65535)
+                throw new ArgumentException(Plugin.Text("Error.Advertise"));
         }
         public override Confirmation Confirm(IDictionary<ConfigEntryBase, object> changes)
         {

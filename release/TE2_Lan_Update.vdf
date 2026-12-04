@@ -3,5 +3,5 @@
   "appid" "641990"
   "publishedfileid" "3850262314"
   "contentfolder" "D:/Escapists2Mod/release/steam/TE2_Lan"
-  "changenote" "随包附带独立服务端及 Docker 开服文件，统一使用 compose.yaml 配置。"
+  "changenote" "1.3.4：恢复游戏内本机服务端对外地址与端口设置，默认自动判断，支持通过 UDP 隧道穿透开服。"
 }

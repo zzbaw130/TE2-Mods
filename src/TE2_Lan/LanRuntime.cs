@@ -36,10 +36,15 @@ namespace TE2_Lan
         }
         private static PhotonPeer Peer { get { return (PhotonPeer)PeerField.GetValue(null); } }
         internal void Enable(string address, int port, bool verbose)
+        { Enable(address, port, verbose, null, 0); }
+        internal void Enable(string address, int port, bool verbose, string advertiseAddress, int advertisePort)
         {
             if (Active) return;
             if (!EndpointValidation.ValidAddress(address) || port < 1 || port > 65535)
                 throw new ArgumentException(Plugin.Text("Error.Address"));
+            if (!EndpointValidation.ValidAdvertiseAddress(advertiseAddress) || advertisePort < 0 || advertisePort > 65535)
+                throw new ArgumentException(Plugin.Text("Error.Advertise"));
+            string advertisedHost = string.IsNullOrEmpty(advertiseAddress) ? null : advertiseAddress.Trim();
             settings = PhotonNetwork.PhotonServerSettings;
             if (settings == null || Peer == null) throw new InvalidOperationException("Photon settings are not ready.");
             originalHost = settings.HostType;
@@ -57,7 +62,7 @@ namespace TE2_Lan
             {
                 // As upstream: every LAN participant starts an embedded server and may create rooms.
                 // A failed local bind must not prevent joining a remote host.
-                bool listening = PhotonLiteServer.Start(port, serverLog, verbose);
+                bool listening = PhotonLiteServer.Start(port, serverLog, verbose, advertisedHost, advertisePort);
                 if (!listening)
                 {
                     log.LogWarning("Local UDP listener failed on " + port + "; remote connections remain available.");

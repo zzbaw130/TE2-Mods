@@ -1,5 +1,5 @@
 """交互式 Steam 工坊上传，使用用户提供的 Create/Update VDF。"""
-STEAM_USERNAME = ""  # 可填写 Steam 账号名以跳过询问；不要填写密码或验证码。
+STEAM_USERNAME = ""  # Steam account is supplied locally; never commit credentials.
 
 import argparse
 import os

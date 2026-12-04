@@ -1,4 +1,4 @@
-TE2_ModMenu 1.9.1 —— 模组启停、配置、联机权限、键盘映射和本地化
+TE2_ModMenu 1.9.3 —— 模组启停、配置、联机权限、键盘映射和本地化
 
 这是统一的模组菜单与键位配置基础插件。业务模组通过统一声明提供自己的配置和新增动作，通过API复用现有动作输入。
 每个业务模组各自提供一份“名称.modmenu.json”，并放在自己的DLL旁。不是所有模组共用一个全局JSON。
@@ -232,3 +232,5 @@ ModMenu自带的房主配置同步现通过自身settings-v1通道定向发送�
 在仓库运行 dotnet build src/TE2_ModMenu/TE2_ModMenu.csproj -c Release，成品和本SDK直接更新到 release/steam/TE2_ModMenu。
 本SDK示例和说明随Steam目录发布，不再生成独立ZIP。
 准备好release/TE2_ModMenu_Create.vdf与TE2_ModMenu_Update.vdf后，运行 python release/upload_steam.py TE2_ModMenu --dry-run 检查上传选择；实际上传需用户明确授权，详见docs/README-Release.md。
+
+1.9.3 界面适配：响应原版分辨率/全屏通知及父容器尺寸变化，等待原生Canvas和宽高比布局更新后，重新测量菜单、页签、缺口、列表、说明和底部按钮。打开此前隐藏的页面时也重新布局。重建行控件保留未应用设置（包括未输入完整的数值文本）、分组展开状态、滚动位置及原选中配置项，不自动应用或保存草稿。

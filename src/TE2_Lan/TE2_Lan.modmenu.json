@@ -43,6 +43,22 @@
         "en": "Detailed server logging (diagnostics)",
         "zh-CN": "服务端详细日志（排错）"
       },
+      "AdvertiseAddress.Label": {
+        "en": "Local server public address (blank = automatic)",
+        "zh-CN": "本机服务端对外地址（留空自动）"
+      },
+      "AdvertiseAddress.Description": {
+        "en": "Only affects your embedded server. Blank uses the local network interface reached by each player, falling back to the route to that player. FRP cannot be detected: enter the tunnel's public IPv4/domain, without scheme or port. Does not change the server you connect to.",
+        "zh-CN": "仅影响本机内嵌服务端。留空时使用玩家连接到的本机网卡地址，无法获取时按到该玩家的路由判断。不能自动识别 FRP；穿透开服时填写隧道提供的公网 IPv4 或域名，不含协议和端口。不改变本机连接的目标服务器。"
+      },
+      "AdvertisePort.Label": {
+        "en": "Local server public UDP port (0 = listening port)",
+        "zh-CN": "本机服务端对外 UDP 端口（0 为监听端口）"
+      },
+      "AdvertisePort.Description": {
+        "en": "0 returns your embedded server's listening port (the Server UDP port above). For FRP use the tunnel's remote UDP port. Does not change the local listening port. Example: local 5055, FRP remote 25055: enter 25055 here. Only the hosting player needs to configure it.",
+        "zh-CN": "0 表示回传本机监听端口（上方的服务器 UDP 端口），不会探测公网端口。FRP 开服时填写隧道的远程 UDP 端口，不会改变本机监听端口。例如本地 5055、穿透远程 25055，此处填 25055。只有提供房间的主机需要配置。"
+      },
       "Verbose.Description": {
         "en": "Logs each packet through BepInEx. Leave off during normal play; heavy logging can affect latency. Applying changes reconnects while in custom mode.",
         "zh-CN": "通过 BepInEx 记录逐包日志，正常游玩请关闭，大量日志可能影响延迟。自定义模式下应用配置会重新连接。"
@@ -70,6 +86,10 @@
       "Error.InRoom": {
         "en": "Leave the current online room before changing custom mode or its settings.",
         "zh-CN": "请先退出当前联机房间，再切换自定义模式或修改其配置。"
+      },
+      "Error.Advertise": {
+        "en": "Leave the public address blank for automatic selection, or enter a bare IPv4/domain. Public UDP port must be 0–65535; 0 uses the local listening port.",
+        "zh-CN": "对外地址请留空以自动判断，或填写不含协议、路径和端口的 IPv4／域名；对外 UDP 端口须为 0～65535，0 使用本机监听端口。"
       },
       "Error.Start": {
         "en": "Could not enable custom mode; restored official mode.",
@@ -286,6 +306,31 @@
       "step": 1,
       "scope": "local",
       "order": 20
+    },
+    {
+      "section": "Connection",
+      "key": "AdvertiseAddress",
+      "label": "本机服务端对外地址（留空自动）",
+      "labelKey": "AdvertiseAddress.Label",
+      "descriptionKey": "AdvertiseAddress.Description",
+      "type": "string",
+      "default": "",
+      "scope": "local",
+      "order": 19
+    },
+    {
+      "section": "Connection",
+      "key": "AdvertisePort",
+      "label": "本机服务端对外 UDP 端口（0 为监听端口）",
+      "labelKey": "AdvertisePort.Label",
+      "descriptionKey": "AdvertisePort.Description",
+      "type": "int",
+      "default": 0,
+      "min": 0,
+      "max": 65535,
+      "step": 1,
+      "scope": "local",
+      "order": 18
     },
     {
       "section": "Diagnostics",

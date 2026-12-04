@@ -133,9 +133,9 @@ namespace TES2.LanMod
  public static class PhotonLiteServer
  {
   public static bool Running,BindResult=true;
-  public static int Starts,Stops;
+  public static int Starts,Stops,ListenPort;
   public static string AdvertisedHost;public static int AdvertisedPort;
-  public static bool Start(int port,ILog log,bool verbose){Starts++;Running=BindResult;return Running;}
+  public static bool Start(int port,ILog log,bool verbose){ListenPort=port;Starts++;Running=BindResult;return Running;}
   public static bool Start(int port,ILog log,bool verbose,string host,int externalPort){AdvertisedHost=host;AdvertisedPort=externalPort;return Start(port,log,verbose);}
   public static void Stop(){Stops++;Running=false;}
  }

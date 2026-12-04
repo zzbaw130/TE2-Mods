@@ -33,6 +33,7 @@ class Program
  {
   output=TestPaths.Work("TE2_ModMenu", "checks");
   TE2_ModMenu.Plugin.Log=new ManualLogSource("ModMenuChecks");
+  if(args.Length==1&&args[0]=="--layout-core"){CheckContentLayout();CheckLayoutDrafts();Console.WriteLine("PASS "+count+" menu layout core checks");return;}
   if(args.Length==1&&args[0]=="--text-core"){CheckTextEditors();Console.WriteLine("PASS "+count+" text input core checks");return;}
   string source=Schema("{\"section\":\"Settings\",\"key\":\"Slots\",\"type\":\"int\",\"default\":12,\"recommended\":18,\"original\":6,\"min\":6,\"max\":24,\"step\":6,\"scope\":\"host\"},"+
     "{\"section\":\"Settings\",\"key\":\"Mode\",\"type\":\"FixtureOption\",\"default\":\"One\",\"recommended\":\"Two\"},"+
@@ -65,6 +66,47 @@ class Program
   CheckLocalization();
   if(args.Length>0)InspectNative(args[0]);
   Console.WriteLine("PASS "+count+" manifest, permissions, preset, transaction and native-boundary checks");
+ }
+ static void CheckContentLayout()
+ {
+  foreach(float width in new[]{1280f,1920f,2560f,3840f})foreach(float pivot in new[]{0f,.5f})
+  {
+   float height=width*9f/16f;
+   var page=new Rect(-width*pivot,-height*pivot,width,height);
+   var native=Rect.MinMaxRect(page.xMin+width*.08f,page.yMin+height*.1f,page.xMax-width*.08f,page.yMax-height*.12f);
+   // The native row extends beyond its own clipping viewport, as an inherited template can.
+   var row=Rect.MinMaxRect(page.xMin-width*.04f,page.yMax-height*.19f,page.xMax+width*.04f,page.yMax-height*.13f);
+   var apply=new Rect(page.xMax-width*.25f,page.yMin+height*.03f,width*.15f,height*.04f);
+   var layout=MenuContentLayout.Calculate(page,native,row,apply,row.height);
+   Check(layout.Viewport.xMin>=native.xMin&&layout.Viewport.xMax<=native.xMax,"list respects native clipping bounds "+width+"/"+pivot);
+   Check(layout.Status.xMin==layout.Viewport.xMin&&layout.Status.xMax==layout.Viewport.xMax&&layout.Status.yMin>=page.yMin&&layout.Status.yMax<=layout.Viewport.yMin,"help shares list edges without overlap "+width+"/"+pivot);
+   var min=MenuContentLayout.Anchor(page,layout.Viewport.min);var max=MenuContentLayout.Anchor(page,layout.Viewport.max);
+   Check(min.x>=0&&min.y>=0&&max.x<=1&&max.y<=1&&max.x>min.x&&max.y>min.y,"relative parent anchors stay inside page "+width+"/"+pivot);
+  }
+  foreach(var resolution in new[]{new Vector2(2560,1440),new Vector2(1280,1024),new Vector2(1920,1200),new Vector2(3440,1440),new Vector2(2560,1440)})
+  {
+   var page=new Rect(-resolution.x*.5f,-resolution.y*.5f,resolution.x,resolution.y);
+   var apply=new Rect(page.xMax-100,page.yMin-8,160,40);var defaults=new Rect(page.xMin+30,page.yMin-8,160,40);
+   Rect original,recommended,commit;
+   MenuContentLayout.Buttons(page,page.xMin+30,apply,defaults,out original,out recommended,out commit);
+   Check(original.xMin>=page.xMin&&commit.xMax<=page.xMax&&commit.yMin>=page.yMin&&commit.yMax<=page.yMax&&original.xMax<=recommended.xMin&&recommended.xMax<=commit.xMin,"recomputed buttons fit changed resolution "+resolution);
+   var row=new Rect(page.xMin,page.yMax-100,page.width,60);
+   var layout=MenuContentLayout.Calculate(page,page,row,apply,60);
+   Check(layout.Status.yMin>=commit.yMax,"help stays above repositioned buttons "+resolution);
+  }
+ }
+ static void CheckLayoutDrafts()
+ {
+  var owner=Create("layout-drafts");
+  Parse(Schema("{\"section\":\"Settings\",\"key\":\"Domain\",\"type\":\"string\",\"default\":\"local\"},"+
+   "{\"section\":\"Settings\",\"key\":\"Port\",\"type\":\"int\",\"default\":5055,\"min\":1,\"max\":65535}")).Bind(owner);
+  var domain=new ModSetting(owner,Entry(owner,"Domain"),()=>false);domain.SetDraft("pending.example");
+  var port=new ModSetting(owner,Entry(owner,"Port"),()=>false);port.SetDraft("-");
+  var group=new ModSettingsGroup();group.Settings.Add(new ModSetting(owner,domain.Entry,()=>false));group.Settings.Add(new ModSetting(owner,port.Entry,()=>false));
+  ModSettingsCatalog.PreserveDrafts(new List<ModSettingsGroup>{group},new[]{domain,port});
+  Check(group.Settings[0].Text=="pending.example"&&group.Settings[0].IsDirty,"layout rebuild retains uncommitted text");
+  Check(group.Settings[1].Text=="-"&&group.Settings[1].IsDirty,"layout rebuild retains incomplete numeric input");
+  Check((string)domain.Entry.BoxedValue=="local"&&(int)port.Entry.BoxedValue==5055,"layout rebuild never applies draft settings");
  }
  static void CheckTextEditors()
  {

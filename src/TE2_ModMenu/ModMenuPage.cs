@@ -48,6 +48,11 @@ namespace TE2_ModMenu
         private T17Text _status;
         private RectTransform _content, _viewport;
         private ScrollRect _scroll;
+        private OptionsSettingsMenu _source;
+        private T17StatsSlider _sourceSlider;
+        private T17Button _sourceApply,_sourceDefaults;
+        private bool _layouting;
+        internal ModMenuLayoutWatcher LayoutWatcher;
         private float _rowHeight;
         private int _statusFont;
         private Font _font;
@@ -90,6 +95,7 @@ namespace TE2_ModMenu
             rect.pivot = original.pivot; rect.sizeDelta = original.sizeDelta;
             rect.anchoredPosition = original.anchoredPosition; rect.localScale = original.localScale;
             page = go.AddComponent<ModMenuPage>();
+            page._source=source;
             page.m_TabIcon = source.m_TabIcon; page.m_TabIconDisabled = source.m_TabIconDisabled;
             page.m_LegendIconData = new List<BaseMenuBehaviour.LegendIconData>();
             // 原版 SettingsFrontendMenu 会把返回请求分派给当前页的 UICancel。
@@ -102,6 +108,7 @@ namespace TE2_ModMenu
             });
             page.m_bShouldBlockParentCancelHandler = true;
             page.Heading = "TE2_QoL";
+            Canvas.ForceUpdateCanvases();
             page.Configure(sourceSlider, apply, defaults);
             return true;
         }
@@ -144,9 +151,18 @@ namespace TE2_ModMenu
 
         private void Configure(T17StatsSlider sourceSlider, T17Button apply, T17Button defaults)
         {
+            _sourceSlider=sourceSlider;_sourceApply=apply;_sourceDefaults=defaults;
             var root = transform as RectTransform;
             var sourceRow = sourceSlider.transform.parent as RectTransform;
             Rect rowBounds = ModTab.BoundsIn(root, sourceRow);
+            // A native row may be wider than the region that clips it. Keep our content
+            // inside that visible region rather than copying the row's unclipped extent.
+            var nativeScroll=sourceSlider.GetComponentInParent<T17ScrollView>();
+            var unityScroll=sourceSlider.GetComponentInParent<ScrollRect>();
+            var nativeViewport=nativeScroll!=null&&nativeScroll.m_ViewPort!=null?nativeScroll.m_ViewPort:
+                unityScroll!=null?(unityScroll.viewport!=null?unityScroll.viewport:unityScroll.transform as RectTransform):
+                sourceRow.parent as RectTransform;
+            Rect nativeBounds=nativeViewport!=null?ModTab.BoundsIn(root,nativeViewport):root.rect;
             Rect applyBounds = ModTab.BoundsIn(root, apply.transform as RectTransform);
             Rect defaultsBounds = ModTab.BoundsIn(root, defaults.transform as RectTransform);
             _rowHeight = rowBounds.height > 20f ? rowBounds.height : 64f;
@@ -162,18 +178,10 @@ namespace TE2_ModMenu
             _defaults.onClick.AddListener(Original);
             _recommended.onClick.AddListener(Recommended);
             ButtonLabel(_defaults,"原版");ButtonLabel(_recommended,"推荐");
-            float buttonGap=Mathf.Max(0f,applyBounds.xMin-defaultsBounds.xMax);
-            float buttonWidth=Mathf.Min(Mathf.Min(defaultsBounds.width,applyBounds.width),Mathf.Max(0f,(applyBounds.xMax-rowBounds.xMin-buttonGap*2f)/3f));
-            // 使用原生按钮间距和配置行边界计算三按钮的位置，右侧与原版“应用”对齐。
-            Place(_apply.transform as RectTransform,new Rect(applyBounds.xMax-buttonWidth,applyBounds.yMin,buttonWidth,applyBounds.height));
-            Place(_recommended.transform as RectTransform,new Rect(applyBounds.xMax-buttonWidth*2f-buttonGap,applyBounds.yMin,buttonWidth,applyBounds.height));
-            Place(_defaults.transform as RectTransform,new Rect(applyBounds.xMax-buttonWidth*3f-buttonGap*2f,applyBounds.yMin,buttonWidth,applyBounds.height));
-
             var view = UiFactory.Node("TE2_ConfigViewport", transform);
             _viewport = view.transform as RectTransform;
-            float statusGap = Mathf.Max(0f, rowBounds.height - applyBounds.height);
-            float bottom = applyBounds.yMax + _rowHeight + statusGap * 2f;
-            Place(_viewport, new Rect(rowBounds.xMin, bottom, rowBounds.width, Mathf.Max(_rowHeight, rowBounds.yMax - bottom)));
+            var contentLayout=MenuContentLayout.Calculate(root.rect,nativeBounds,rowBounds,applyBounds,_rowHeight);
+            AnchorContent(_viewport,root,contentLayout.Viewport);
             UiFactory.Image(view, null, Color.clear, true);
             view.AddComponent<RectMask2D>();
             _content = UiFactory.Node("TE2_ConfigContent", view.transform).transform as RectTransform;
@@ -185,11 +193,74 @@ namespace TE2_ModMenu
             _scroll.horizontal = false; _scroll.vertical = true; _scroll.inertia = false;
             _scroll.movementType = ScrollRect.MovementType.Clamped; _scroll.scrollSensitivity = _rowHeight + 8f;
             var statusGo = UiFactory.Node("TE2_ConfigStatus", transform);
-            Place(statusGo.transform as RectTransform, new Rect(rowBounds.xMin, applyBounds.yMax + statusGap, rowBounds.width, _rowHeight));
+            AnchorContent(statusGo.transform as RectTransform,root,contentLayout.Status);
             _status = UiFactory.Text(statusGo, _font, string.Empty, label.fontSize, _textColor, TextAnchor.MiddleLeft);
             _statusFont=label.fontSize;
             _status.horizontalOverflow = HorizontalWrapMode.Wrap;
             _status.raycastTarget = false;
+            PositionContent(root,rowBounds,nativeBounds,applyBounds,defaultsBounds);
+        }
+
+        private void PositionContent(RectTransform root,Rect row,Rect native,Rect apply,Rect defaults)
+        {
+            var layout=MenuContentLayout.Calculate(root.rect,native,row,apply,_rowHeight);
+            AnchorContent(_viewport,root,layout.Viewport);AnchorContent(_status.rectTransform,root,layout.Status);
+            Rect original,recommended,commit;
+            MenuContentLayout.Buttons(root.rect,layout.Viewport.xMin,apply,defaults,out original,out recommended,out commit);
+            AnchorContent(_defaults.transform as RectTransform,root,original);
+            AnchorContent(_recommended.transform as RectTransform,root,recommended);
+            AnchorContent(_apply.transform as RectTransform,root,commit);
+        }
+
+        private void OnRectTransformDimensionsChange(){if(!_layouting&&LayoutWatcher!=null)LayoutWatcher.Request();}
+        internal void RefreshLayout(bool rebuildRows)
+        {
+            if(_source==null||_sourceSlider==null||_viewport==null||_layouting)return;
+            _layouting=true;
+            try
+            {
+                float scroll=_scroll.verticalNormalizedPosition;
+                var root=transform as RectTransform;var source=_source.transform as RectTransform;
+                root.anchorMin=source.anchorMin;root.anchorMax=source.anchorMax;root.pivot=source.pivot;
+                root.sizeDelta=source.sizeDelta;root.anchoredPosition=source.anchoredPosition;
+                root.localScale=source.localScale;root.localRotation=source.localRotation;
+                Canvas.ForceUpdateCanvases();
+                var row=_sourceSlider.transform.parent as RectTransform;
+                Rect rowBounds=ModTab.BoundsIn(root,row);
+                var nativeScroll=_sourceSlider.GetComponentInParent<T17ScrollView>();
+                var unityScroll=_sourceSlider.GetComponentInParent<ScrollRect>();
+                var viewport=nativeScroll!=null&&nativeScroll.m_ViewPort!=null?nativeScroll.m_ViewPort:
+                    unityScroll!=null?(unityScroll.viewport!=null?unityScroll.viewport:unityScroll.transform as RectTransform):row.parent as RectTransform;
+                Rect native=viewport!=null?ModTab.BoundsIn(root,viewport):root.rect;
+                _rowHeight=rowBounds.height>20f?rowBounds.height:64f;
+                UnityEngine.Object.DestroyImmediate(_rowTemplate);
+                _rowTemplate=UnityEngine.Object.Instantiate(row.gameObject,transform);_rowTemplate.name="TE2_RowTemplate";_rowTemplate.SetActive(false);
+                PositionContent(root,rowBounds,native,ModTab.BoundsIn(root,_sourceApply.transform as RectTransform),ModTab.BoundsIn(root,_sourceDefaults.transform as RectTransform));
+                _scroll.scrollSensitivity=_rowHeight+8f;
+                if(rebuildRows&&gameObject.activeInHierarchy&&_groups.Count>0)
+                {
+                    ConfigEntryBase selectedEntry=null;
+                    var selected=CachedEventSystem!=null?CachedEventSystem.currentSelectedGameObject:null;
+                    if(selected!=null)foreach(var editor in _rows)
+                        if(selected.transform.IsChildOf(editor.RowRect)){selectedEntry=editor.Setting.Entry;break;}
+                    if(selectedEntry!=null)CachedEventSystem.SetSelectedGameObject(null);
+                    BuildRows(true);BindGamer(CurrentGamer);Canvas.ForceUpdateCanvases();
+                    if(selectedEntry!=null)foreach(var editor in _rows)
+                        if(editor.Setting.Entry==selectedEntry&&editor.RowRect.gameObject.activeInHierarchy)
+                        {CachedEventSystem.SetSelectedGameObject(editor.First.gameObject);break;}
+                    _scroll.verticalNormalizedPosition=scroll;_scroll.velocity=Vector2.zero;
+                }
+                RefreshStatus();
+            }
+            finally{_layouting=false;}
+        }
+
+        private static void AnchorContent(RectTransform target,RectTransform parent,Rect area)
+        {
+            target.anchorMin=MenuContentLayout.Anchor(parent.rect,area.min);
+            target.anchorMax=MenuContentLayout.Anchor(parent.rect,area.max);
+            target.pivot=new Vector2(.5f,1f);
+            target.offsetMin=Vector2.zero;target.offsetMax=Vector2.zero;
         }
 
         private static void Place(RectTransform rect, Rect area)
@@ -211,14 +282,10 @@ namespace TE2_ModMenu
             _confirmingLeave=false; _hovered=null;
             try
             {
+                RefreshLayout(false);
                 BuildRows();
                 SetStatus("修改后点击“应用”立即生效。");
-                var buttons = GetComponentsInChildren<T17Button>(true);
-                for (int i = 0; i < buttons.Length; i++) buttons[i].SetGamerForEventSystem(gamer, CachedEventSystem);
-                var sliders = GetComponentsInChildren<T17Slider>(true);
-                for (int i = 0; i < sliders.Length; i++) sliders[i].SetGamerForEventSystem(gamer, CachedEventSystem);
-                var inputs = GetComponentsInChildren<T17InputField>(true);
-                for (int i = 0; i < inputs.Length; i++) inputs[i].SetGamerForEventSystem(gamer, CachedEventSystem);
+                BindGamer(gamer);
             }
             catch (Exception e)
             {
@@ -226,6 +293,16 @@ namespace TE2_ModMenu
                 if (_status != null) SetStatus("配置页面创建失败，请查看日志。");
             }
             return true;
+        }
+
+        private void BindGamer(Gamer gamer)
+        {
+                var buttons = GetComponentsInChildren<T17Button>(true);
+                for (int i = 0; i < buttons.Length; i++) buttons[i].SetGamerForEventSystem(gamer, CachedEventSystem);
+                var sliders = GetComponentsInChildren<T17Slider>(true);
+                for (int i = 0; i < sliders.Length; i++) sliders[i].SetGamerForEventSystem(gamer, CachedEventSystem);
+                var inputs = GetComponentsInChildren<T17InputField>(true);
+                for (int i = 0; i < inputs.Length; i++) inputs[i].SetGamerForEventSystem(gamer, CachedEventSystem);
         }
 
         public override bool Hide(bool restoreInvokerState = true, bool isTabSwitch = false)
@@ -302,12 +379,15 @@ namespace TE2_ModMenu
             }
         }
 
-        private void BuildRows()
+        private void BuildRows(bool preserveDrafts=false)
         {
+            var previous=new List<ModSetting>();
+            if(preserveDrafts)foreach(var row in _rows)previous.Add(row.Setting);
             _hovered=null;
             _rows.Clear();_groups.Clear();
             while (_content.childCount > 0) UnityEngine.Object.DestroyImmediate(_content.GetChild(0).gameObject);
             var groups = ModSettingsCatalog.Read();
+            if(preserveDrafts)ModSettingsCatalog.PreserveDrafts(groups,previous);
             Heading = "模组配置";
             for (int g = 0; g < groups.Count; g++)
             {

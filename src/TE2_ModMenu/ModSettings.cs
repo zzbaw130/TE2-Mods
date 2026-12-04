@@ -123,6 +123,13 @@ namespace TE2_ModMenu
     {internal string Id,Name;internal Registration Owner;internal readonly List<ModSetting> Settings=new List<ModSetting>();}
     internal static class ModSettingsCatalog
     {
+        internal static void PreserveDrafts(List<ModSettingsGroup> groups,IEnumerable<ModSetting> previous)
+        {
+            var entries=new Dictionary<ConfigEntryBase,ModSetting>();
+            foreach(var setting in previous)entries[setting.Entry]=setting;
+            foreach(var group in groups)for(int i=0;i<group.Settings.Count;i++)
+            {ModSetting draft;if(entries.TryGetValue(group.Settings[i].Entry,out draft))group.Settings[i]=draft;}
+        }
         internal static List<ModSettingsGroup> Read()
         {
             var groups=new List<ModSettingsGroup>();

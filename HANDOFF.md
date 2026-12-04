@@ -36,7 +36,7 @@
 
 | 项目 | 当前发行版本 | 说明 |
 | --- | --- | --- |
-| TE2_ModMenu | 1.9.1 | 菜单、键位、通用网络和启停服务 |
+| TE2_ModMenu | 1.9.3 | 配置内容边界修复及分辨率/父布局变化后的完整重排 |
 | TE2_Qol | 1.33.4 | 商人恢复以事件触发为主，仅缺额时每5个游戏分钟兜底 |
 | TE2_ChatCheat | 1.5.0 | 聊天 add 指令和统一 Start/Stop |
 | TE2_Lan | 1.3.2 | 中文入口“自定义”，一个目标地址/端口 |
@@ -320,3 +320,39 @@ LAN发行版本升1.3.3（程序集/Plugin/README/归属说明同步），现包
 
 用户授权将D:\Escapists2Mod当前源码提交并推送到git@github.com:zzbaw130/TE2-Mods.git，使用main分支和已有本地历史，不重建仓库、不强推。首次检查远端为空。源码、文档、必要测试、五份preview.jpg、上传脚本及十份公开VDF纳入Git；生成发行目录、ZIP、cache/work、工具二进制和构建缓存按既有规则忽略，历史中未发现DLL/EXE/ZIP或私钥路径。
 提交前23项上传脚本离线检查通过；没有运行真实SteamCMD、实机业务验证或安装游戏。上传脚本工作区已有用户填写的Steam账号名，仅在Git暂存内容中改为空默认值，工作区原配置保留，所以提交后该文件预计仍显示一处本地修改；不能把它误认为漏提交的上传功能，也不要将真实账号配置提交。后续优先环境变量或按同样规则只提交空默认值。推送结果与提交号以Git远端和当次最终回复为准。
+
+## 26. 恢复游戏内对外端点配置（2026-12-04，LAN1.3.4，仅本地构建不上传）
+
+用户明确要求将对外地址/端口加回游戏内ModMenu，默认自动，使用樱花FRP时由主机手填，从而无需另运行独立服务端；本轮明确先不上传Steam。只修改LAN配置包装、双语声明/说明、对应测试和LAN Update的本次changenote，不修改共享Photon核心、独立服务器程序/协议或ModMenu业务，不执行SteamCMD、Git推送、游戏安装或启动/关闭游戏。
+
+Plugin重新绑定Connection/AdvertiseAddress（string默认空）与AdvertisePort（int默认0，0..65535），沿用历史相同键和既有TE2_Lan.cfg，不迁移或清理个人配置。两项都通过现有配置事件合并重启、离房只读/校验、重连确认与Start/Stop清理；新增地址校验允许空/全空白自动、否则仅IPv4/裸域名，拒绝协议前缀/路径/带端口/IPv6，端口须0..65535。LanRuntime保留三参数Enable供现有入口兼容，并新增五参数重载，真实插件使用新重载调用已有PhotonLiteServer.Start(port,log,verbose,advertisedHost,advertisedPort)。手动地址去首尾空白；对外端点只用于本机内嵌服务端回传，不改变本机游戏的初次连接目标或监听端口。
+
+自动判断并不探测公网/FRP：地址为空时，既有核心优先使用收到玩家数据包的本机目的网卡地址，取不到则按到玩家的路由选本机地址；对外端口0使用本机监听Port，不发现公网映射。普通局域网/Radmin可保留默认；FRP主机连接127.0.0.1:5055，对外填节点域名/远程25055，frpc UDP远程25055映射本地5055；客机连接该节点域名:25055，对外空/0。原版进房重连会让主机也使用回传的公网入口，因此主机必须能访问穿透地址。双语字段标签/描述明确这些语义，文档补齐示例，清除手动设置即可恢复自动。
+
+版本升LAN1.3.4（DLL/Plugin/README/归属说明同步），独立Server保持1.0.4。正常Release构建0警告0错误并由现有targets自动更新release/steam/TE2_Lan及其TE2_LanServer子目录；核对实际发行DLL1.3.4.0、声明7项/两个新字段默认空和0、完整服务端部署仍存在且LAN包无.env。不生成ZIP、不安装游戏、不操作远端或原有被拒清理目录。
+
+必要验证：新增tests/TE2_Lan/Client --advertise，编译实际生产Plugin/LanRuntime/声明适配，21项定向检查通过：默认自动、重复Start订阅、官方无服务端启用、五参数转交、FRP首尾空白规范化/端口区分/一次合并重启/初次连接不被覆盖、重连确认、非法地址与端口、在线只读/错误离线解锁、清空恢复自动、切官方恢复设置与协议、Stop取消订阅、双语声明和真实发行DLL调用已有五参数Start的Cecil入口检查。测试构建0警告0错误。旧manifest数量/room-lock四字段断言同步，但未声称重跑完整旧客户端/UDP/业务大规模回归；没有SHA或游戏内/真实FRP双机实测。tests/README添加选择性入口。
+
+此前官方地区连接失败排查仍未定因：本机最新可读游戏日志停在12/4 06:40，加载LAN1.3.2且AutoLoad提示Steam未登录，没有对应截图的官方连接尝试；用户确认重开后直接官方也失败。独立work/TE2_Lan/official-probe用原版Photon SDK/资源内AppId完成global UDP/TCP与cn UDP地区查询和认证，以及asia/cn MasterServer连接/加密/认证，均返回0，未创建/加入房间，未使用Steam认证或输出Token。只能证明本机当时基本官方连通性正常，不能声称原游戏或Steam平台链路已修复。曾请求用户在本机复现后通知读取新日志，尚无该确认；本轮对外配置功能没有冒充解决此问题。
+
+## ModMenu配置内容边界修复与changelog规则（2026-12-04，1.9.2）
+
+用户明确仅修配置列表及说明区域超出底板，按初始分辨率处理，不修途中切分辨率、页签、行内控件、tooltip或其他疑点。本轮仅修改ModMenu及发布规则/说明。ModMenuPage在创建时完成一次Canvas布局，读取原生T17ScrollView.m_ViewPort（普通ScrollRect及原生父容器作为兼容回退）的可视边界，与页面及原生行范围交集计算列表和说明共同左右边界，避免直接复制未裁剪原生行宽。纵向保留原生应用按钮/行高间距并约束于页面内，说明区和列表互不重叠。两区域均转换为父页面归一化anchorMin/anchorMax并清零offset，而非固定像素位置；配置行、底部按钮、页签和其他模组UI行为不改。
+
+版本升1.9.2（Plugin及日志、SDK说明同步）。正式net35 Release构建0警告0错误；仅执行ModMenuChecks --layout-core的24项相关检查，覆盖1280/1920/2560/3840宽度、两种父pivot、越宽模板裁剪、说明对齐/不重叠及归一化锚点边界。Cecil读取实际Steam发行DLL确认BepInPlugin1.9.2，Configure有两处AnchorContent调用；核对声明、完整SDK、封面均保留。未启动游戏或进行真实2560x1440实机复测，不把离线几何检查当作截图故障实测消失。
+
+发行按当前规则仅更新release/steam/TE2_ModMenu（构建自动生成），不恢复已废止的Nexus/独立ZIP产物，不更新既有整合ZIP或其他模组发行目录。暂不安装，不运行AutoLoad同步，不执行SteamCMD上传。ModMenu Update VDF保留真实ID3850261406及路径，changenote写入最新版本1.9.2和双语修复说明；此前该字段为空，没有其他待合并说明。
+
+用户新增发布规则已写入AGENTS.md并同步docs/README-Release.md：每次生成/更新模组发行内容都必须维护changelog，沿用对应Update VDF的changenote，不另建重复发布元数据。仅保留最新待上传版本标题，累计自上次确认成功上传以来的全部改动；多次修改升版本但未上传时更新标题并保留/合并旧改动，构建、预览或上传失败不清空；确认上传成功后的下一轮才重新累计。首次使用Create时同步其changenote。版本在正文及DLL维护，不添加标准VDF不支持的version字段；本轮不改上传脚本，不改其他模组的待上传记录。
+
+## ModMenu动态分辨率适配（2026-12-04，1.9.3）
+
+用户提供游戏内修改分辨率后的截图：页签缺口横条和底部按钮与底板错位，要求重新考虑游戏中分辨率缩放。继承暂不安装/只做核心验证偏好。本轮仅ModMenu。原版QualityManager.SetResolution/SetFullScreen发Pre/PostScreenChangeEvent；Screen.SetResolution是异步的，ResolutionOptionItem另通知CameraManager刷新；T17AspectRatioFitter.Update根据Screen宽高比在1.8阈值切换HeightControlsWidth/WidthControlsHeight，再由Unity Canvas/RectTransform布局完成。不能在调用SetResolution后立刻假定最终几何已稳定。
+
+新增ModMenuLayoutWatcher附在各原生T17TabPanel，订阅/退出解绑PostScreenChangeEvent，接收OnRectTransformDimensionsChange和OnEnable通知，以LateUpdate等待原生Update/宽高比拟合后ForceUpdateCanvases并统一重排。比较缓存的Screen宽高只用于捕捉异步分辨率落地；无变化不扫描/重建UI。回调合并，刷新期间抑制自触发布局反馈；菜单隐藏期间变化在重新启用后处理。
+
+ModTab重新读取原生页签位置，更新新增齿轮页签并重建缺口分隔图形；ModMenuPage重新复制当前原生页面Rect布局、重取原生滑条行/可视区域/底部按钮边界，刷新行模板、列表、说明和三个底部按钮。底部按钮也采用相对页面锚点并限制在当前页面内。重建可见配置行复用旧ModSetting对象，保留未应用数值/文本/不完整输入，不Commit/Save；分组展开沿用原集合，恢复滚动比例和原选中配置项。重新Show也先刷新几何，避免隐藏页面保留旧布局。没有修改QoL/LAN等业务、联机协议或存档格式。
+
+版本升1.9.3，Plugin日志/SDK说明一致。正式net35 Release构建0警告0错误；仅ModMenuChecks --layout-core的37项相关检查通过：原布局裁剪/锚点、16:9到5:4/16:10/超宽再返回的按钮重算与边界/说明不重叠，以及真实ModSetting未应用文本、不完整数字草稿和原始配置值保留。Cecil读取Steam成品确认1.9.3、观察器回调、原生事件订阅/解绑和重建入口；保留SDK/声明/封面。未启动/关闭游戏，实际连续分辨率切换与截图问题仍待实机复测。
+
+更新release/steam/TE2_ModMenu；按累计规则Update VDF只保留最新1.9.3标题，保留1.9.2内容边界修复说明并追加动态重排双语说明。保留真实ID3850261406、Create/VDF其他元数据及所有其他模组待上传记录；未运行SteamCMD、AutoLoad同步，不安装，不生成废止ZIP或刷新整合包。

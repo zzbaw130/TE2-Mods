@@ -40,7 +40,7 @@ Create 的 ID 为 0 时提交 Create；非 0 时提交 Update，并仅将 Create
 }
 ```
 
-需要修改页面时在 Update 加入 title、description、previewfile 或 visibility；要保留网页值就省略对应字段，不要填空字符串。changenote 只写本次变更。脚本不复制其他字段、不自动注释、不生成临时 VDF；SteamCMD 可能重排提交文件或移除注释。标准 VDF 没有独立的语义化 version 字段，模组版本由 DLL 维护。
+需要修改页面时在 Update 加入 title、description、previewfile 或 visibility；要保留网页值就省略对应字段，不要填空字符串。每次更新发行内容都要更新changelog，统一维护在对应Update VDF的changenote：正文仅列最新待上传版本号，合并自上次成功上传以来的全部改动。连续修改多个版本但尚未上传时保留先前改动，只替换版本标题并追加/归并说明；构建、预览和失败上传不清空。确认成功上传后的下一轮才重新累计；首次发布选中Create时也同步其changenote。脚本不复制其他字段、不自动注释、不生成临时VDF。标准VDF没有独立语义化version字段，版本号写在changenote正文并与DLL一致，不新增重复元数据文件。
 
 ## 素材与双语描述
 

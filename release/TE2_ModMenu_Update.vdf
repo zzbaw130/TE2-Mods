@@ -3,5 +3,9 @@
   "appid" "641990"
   "publishedfileid" "3850261406"
   "contentfolder" "D:/Escapists2Mod/release/steam/TE2_ModMenu"
-  "changenote" ""
+  "changenote" "1.9.3
+Fix configuration rows and help text extending outside the menu panel. Both now follow the native visible area and parent-relative anchors.
+修复配置列表及说明文字超出底板的问题，按原生可视区域和父容器相对锚点布局。
+Reflow the menu after resolution, fullscreen or parent layout changes; realign tabs, panel cutout, controls and footer buttons while preserving unapplied settings, expanded groups and scrolling.
+修改分辨率、全屏状态或父容器布局后重新定位菜单、页签缺口、配置行和底部按钮，保留未应用设置、分组展开状态及滚动位置。"
 }

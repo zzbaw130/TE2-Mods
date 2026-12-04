@@ -3,6 +3,8 @@ namespace TE2_Lan
 {
     internal static class EndpointValidation
     {
+        internal static bool ValidAdvertiseAddress(string value)
+        { return string.IsNullOrEmpty(value) || value.Trim().Length == 0 || ValidAddress(value); }
         internal static bool ValidAddress(string value)
         {
             if (string.IsNullOrEmpty(value)) return false;

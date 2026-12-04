@@ -12,6 +12,7 @@ class Program
  static void Main(string[] args)
  {
   var root=args[0];
+  if(args.Contains("--advertise")){CheckAdvertise(root);Console.WriteLine(checks+" advertise checks passed. No game was launched.");return;}
   if(args.Contains("--room-lock")){CheckRoomLock(root);Console.WriteLine(checks+" room-lock checks passed. No game was launched.");return;}
   var plugin=new Plugin();Invoke(plugin,"Awake");
   plugin.FailurePopups.Value=true;
@@ -63,7 +64,7 @@ class Program
  {
   using var json=JsonDocument.Parse(File.ReadAllText(Path.Combine(root,"src/TE2_Lan/TE2_Lan.modmenu.json")));
   var fields=json.RootElement.GetProperty("settings").EnumerateArray().ToArray();
-  Check(fields.Length==5&&fields.All(x=>x.GetProperty("scope").GetString()=="local")&&fields.Single(x=>x.GetProperty("key").GetString()=="LanMode").GetProperty("visible").GetBoolean()==false&&fields.Single(x=>x.GetProperty("key").GetString()=="FailurePopups").GetProperty("default").GetBoolean(),"manifest uses local custom settings, hidden saved mode and default-on diagnostics");
+  Check(fields.Length==7&&fields.All(x=>x.GetProperty("scope").GetString()=="local")&&fields.Single(x=>x.GetProperty("key").GetString()=="LanMode").GetProperty("visible").GetBoolean()==false&&fields.Single(x=>x.GetProperty("key").GetString()=="FailurePopups").GetProperty("default").GetBoolean(),"manifest uses local custom settings, hidden saved mode and default-on diagnostics");
   using var game=AssemblyDefinition.ReadAssembly(Path.Combine(argsGame,"TheEscapists2_Data/Managed/Assembly-CSharp.dll"));
   using var mod=AssemblyDefinition.ReadAssembly(Path.Combine(root,"src/TE2_Lan/bin/Release/TE2_Lan.dll"));
   var plugin=mod.MainModule.Types.Single(t=>t.FullName=="TE2_Lan.Plugin");
@@ -144,7 +145,61 @@ class Program
     &&strings.GetProperty("Mod.Name").GetProperty("zh-CN").GetString()=="自定义联机"&&manifest.GetProperty("pluginId").GetString()=="TE2_Lan"
     &&manifest.GetProperty("configFile").GetString()=="TE2_Lan.cfg","Custom region/menu labels preserve the existing plugin and config identity");
    var connection=manifest.GetProperty("settings").EnumerateArray().Where(x=>x.GetProperty("section").GetString()=="Connection").Select(x=>x.GetProperty("key").GetString()).ToArray();
-   Check(connection.Length==2&&connection.Contains("ServerAddress")&&connection.Contains("ServerPort"),"client connection UI has exactly one server address and one port for LAN or public servers");
+   Check(connection.Length==4&&connection.Contains("ServerAddress")&&connection.Contains("ServerPort")&&connection.Contains("AdvertiseAddress")&&connection.Contains("AdvertisePort"),"client target and embedded server advertised endpoint have distinct settings");
+  }
+  finally{SetOnlineRoom(false);lifecycle.Stop();}
+ }
+ static void CheckAdvertise(string root)
+ {
+  var plugin=new Plugin();Invoke(plugin,"Awake");var lifecycle=(IModLifecycle)plugin;lifecycle.Start();lifecycle.Start();
+  var provider=new LanSettingsProvider(plugin);
+  var peer=PhotonNetwork.networkingPeer;peer.TransportProtocol=ConnectionProtocol.Tcp;peer.EncryptionMode=EncryptionMode.DatagramEncryption;
+  var settings=PhotonNetwork.PhotonServerSettings;settings.HostType=ServerSettings.HostingOption.BestRegion;settings.ServerAddress="";settings.Protocol=ConnectionProtocol.Tcp;
+  try
+  {
+   Check(plugin.AdvertiseAddress.Value==""&&plugin.AdvertisePort.Value==0,"default advertised endpoint is automatic address plus listening port");
+   Check(plugin.AdvertiseAddress.Subscribers==1&&plugin.AdvertisePort.Subscribers==1,"repeated Start subscribes new settings exactly once");
+   Check(!plugin.Runtime.Active&&!PhotonLiteServer.Running,"official mode does not start an embedded server for advertised settings");
+   plugin.SelectMode(true);
+   Check(string.IsNullOrEmpty(PhotonLiteServer.AdvertisedHost)&&PhotonLiteServer.AdvertisedPort==0&&PhotonLiteServer.ListenPort==5055,"blank and zero reach the backend's existing automatic-selection path");
+   int starts=PhotonLiteServer.Starts;
+   plugin.AdvertiseAddress.Value=" tunnel.example.com ";plugin.AdvertisePort.Value=25055;
+   var changes=new Dictionary<BepInEx.Configuration.ConfigEntryBase,object>{{plugin.AdvertiseAddress,plugin.AdvertiseAddress.Value},{plugin.AdvertisePort,25055}};
+   provider.Validate(changes);
+   Check(provider.Confirm(changes)!=null,"FRP endpoint edits use existing reconnect confirmation");
+   Invoke(plugin,"Update");
+   Check(PhotonLiteServer.Starts==starts+1&&PhotonLiteServer.AdvertisedHost=="tunnel.example.com"&&PhotonLiteServer.AdvertisedPort==25055&&PhotonLiteServer.ListenPort==5055,"one commit applies trimmed FRP address and remote port without changing listen port");
+   plugin.Runtime.Connect("game-version");
+   Check(PhotonNetwork.LastAddress=="127.0.0.1"&&PhotonNetwork.LastPort==5055,"game's initial target stays local while the server advertises the FRP endpoint");
+   foreach(string invalid in new[]{"https://tunnel.example.com","tunnel.example.com:25055","host/path","::1"})
+   {
+    bool rejected=false;try{provider.Validate(new Dictionary<BepInEx.Configuration.ConfigEntryBase,object>{{plugin.AdvertiseAddress,invalid}});}catch(ArgumentException){rejected=true;}
+    Check(rejected,"reject invalid advertised address "+invalid);
+   }
+   foreach(int invalid in new[]{-1,65536})
+   {
+    bool rejected=false;try{provider.Validate(new Dictionary<BepInEx.Configuration.ConfigEntryBase,object>{{plugin.AdvertisePort,invalid}});}catch(ArgumentException){rejected=true;}
+    Check(rejected,"reject advertised port "+invalid);
+   }
+   SetOnlineRoom(true);
+   bool locked=false;try{provider.Validate(changes);}catch(InvalidOperationException){locked=true;}
+   Check(locked&&provider.ReadOnly(plugin.AdvertiseAddress)&&provider.ReadOnly(plugin.AdvertisePort),"online room locks both advertised settings");
+   PhotonNetwork.offlineMode=true;provider.Validate(changes);
+   Check(!provider.ReadOnly(plugin.AdvertiseAddress)&&!provider.ReadOnly(plugin.AdvertisePort),"offline fallback unlocks advertised settings after a connection failure");
+   SetOnlineRoom(false);plugin.AdvertiseAddress.Value=" ";plugin.AdvertisePort.Value=0;Invoke(plugin,"Update");
+   Check(string.IsNullOrEmpty(PhotonLiteServer.AdvertisedHost)&&PhotonLiteServer.AdvertisedPort==0,"clearing manual endpoint restores automatic mode");
+   plugin.SelectMode(false);plugin.Runtime.RestorePeerProtocol();
+   Check(!PhotonLiteServer.Running&&settings.ServerAddress==""&&settings.HostType==ServerSettings.HostingOption.BestRegion&&settings.Protocol==ConnectionProtocol.Tcp&&peer.TransportProtocol==ConnectionProtocol.Tcp&&peer.EncryptionMode==EncryptionMode.DatagramEncryption,"switching to official mode restores captured settings and transport");
+   lifecycle.Stop();Check(plugin.AdvertiseAddress.Subscribers==0&&plugin.AdvertisePort.Subscribers==0,"Stop cleans up both advertised-setting subscriptions");
+   using var json=JsonDocument.Parse(File.ReadAllText(Path.Combine(root,"src/TE2_Lan/TE2_Lan.modmenu.json")));
+   var manifest=json.RootElement;var fields=manifest.GetProperty("settings").EnumerateArray().ToArray();
+   var outward=fields.Single(x=>x.GetProperty("key").GetString()=="AdvertiseAddress");var port=fields.Single(x=>x.GetProperty("key").GetString()=="AdvertisePort");
+   Check(fields.Length==7&&outward.GetProperty("default").GetString()==""&&port.GetProperty("default").GetInt32()==0&&port.GetProperty("min").GetInt32()==0&&port.GetProperty("max").GetInt32()==65535,"manifest declares local optional address and automatic-port defaults");
+   var strings=manifest.GetProperty("localization").GetProperty("strings");
+   Check(new[]{"AdvertiseAddress.Label","AdvertiseAddress.Description","AdvertisePort.Label","AdvertisePort.Description","Error.Advertise"}.All(k=>strings.GetProperty(k).TryGetProperty("en",out _)&&strings.GetProperty(k).TryGetProperty("zh-CN",out _)),"both menu languages explain advertised fields and validation");
+   using var dll=AssemblyDefinition.ReadAssembly(Path.Combine(root,"src/TE2_Lan/bin/Release/TE2_Lan.dll"));
+   var enable=dll.MainModule.Types.Single(t=>t.Name=="LanRuntime").Methods.Single(m=>m.Name=="Enable"&&m.Parameters.Count==5);
+   Check(enable.Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.DeclaringType.Name=="PhotonLiteServer"&&m.Name=="Start"&&m.Parameters.Count==5),"release DLL calls the existing five-parameter backend entry point");
   }
   finally{SetOnlineRoom(false);lifecycle.Stop();}
  }

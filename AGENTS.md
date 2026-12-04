@@ -1,6 +1,7 @@
 # 项目开发规则
 
 - 正式源码及 Codex 项目目录：D:\Escapists2Mod。先读 HANDOFF.md 和 git status，保留已有未提交工作。
+- 每次模组版本变动都必须形成可回退的本地Git提交：修改前确认当前基线已记录，完成本版本源码、changelog、必要文档和核心验证后，以模组名及版本号提交；不得只升DLL/发行目录而不记录源码。若开始时有历史未提交工作，先单独保存基线，再提交本次版本，避免混淆。生成产物、个人配置/日志/存档、缓存和凭据不入Git；本机上传账号保持仅工作区配置，索引中留空。仅在明确授权后推送远端，不用reset/清理覆盖未提交内容。
 - 游戏目录仅作原版依赖来源和 BepInEx 运行环境；构建与上传不安装 DLL、不启动/关闭游戏，不向游戏根目录写文件。
 - 游戏模组 Release 构建后由 src/Directory.Build.targets 自动更新 release/steam/<项目名>；TE2_Lan 构建自动附带 TE2_LanServer，服务端单独构建也更新 release/steam/TE2_Lan/TE2_LanServer，不生成同级服务端发行目录。部署模板位于 src/TE2_LanServer/Deployment，仅使用 compose.yaml 配置，不生成 .env。
 - BepInEx环境只随TE2_AutoLoad发布，不恢复release/steam/BepInEx或独立BepInEx.zip。AutoLoad Release构建从cache/BepInEx_x86_5.4.21.0.zip展开固定官方环境，缺失时下载、后续复用；缓存不入Git，不从实际游戏打包配置/日志/业务插件。发布前确认AutoLoad环境完整；首次安装仍由玩家手动复制发布目录中的加载器和BepInEx，不能靠工坊订阅引导未安装BepInEx的游戏。
@@ -21,7 +22,7 @@
 - 脚本开头STEAM_USERNAME全局变量默认空，可由用户填写账号名；优先全局变量、其次同名环境变量，均为空才询问。不得填写密码/验证码或代填真实账号；工具优先--steamcmd/STEAMCMD，其次本仓tools/steamcmd/steamcmd.exe、PATH，找不到再询问路径。选中所有VDF先完成本地检查，再仅启动一次SteamCMD，以一次+login、多个+workshop_build_item和一次+quit完成批量上传；每份Create写回的ID在结束或失败后分别同步到对应Update。单模组工作目录仍为work/<模组名>/upload，多模组固定work/CrossMod/steam-upload。SteamCMD继承Python当前终端的标准输入输出，不另开窗口；密码/Steam Guard由SteamCMD交互或缓存处理，不由Python接收或记录；VDF不含凭据，由用户维护，不自动创建模板。SteamCMD直接写回Create中的真实ID，脚本只同步到Update，不恢复旧ID或文案。
 - 发布逻辑的离线检查集中tests/CrossMod/Release，所有外部进程必须模拟；修改上传逻辑不自动升级业务模组、安装游戏DLL或运行真实发布。
 
-- Steam发布信息只在持久化VDF维护，不恢复重复填写ID/标题/介绍的命令行流程。changenote每次只写当次更新；标准VDF没有语义化version字段，实际版本以DLL为准，不擅自加入无效的version字段。
+- Steam发布信息只在持久化VDF维护，不恢复重复填写ID/标题/介绍的命令行流程。每次生成或更新模组发行内容，必须同步更新changelog（现有对应Update VDF的changenote）：只保留最新待上传版本号，累计记录自上次成功上传以来的全部改动；多次构建/升级但未上传时，更新版本号并合并旧改动，不因再次构建、预览或上传失败而清空。确认成功上传后，下一轮以该已上传版本为基线重新累计。首次发布使用Create时也同步对应changenote。标准VDF没有语义化version字段，实际版本以DLL为准，版本号写在changenote正文，不擅自加入无效的version字段或新增重复元数据文件。
 - 工坊只使用Create/Update双VDF：Create包含完整首次发布信息，其publishedfileid为唯一判断依据，0选Create，非0选Update并将真实ID同步到Update。Update默认仅appid/publishedfileid/contentfolder/changenote，用户自由添加每次要更新的其他字段，省略的标题/描述/封面/可见性不提交。移除旧的自动注释、恢复注释与原文合并逻辑，不新增临时上传VDF或第三份元数据。首次上传即使后续失败但已写回ID，也同步并保留，防止重复创建；不删除Create或将真实ID重置0。
 - 五个工坊模组的预览素材保存在各自src/<项目名>/preview.jpg并纳入Git，Release构建复制到模组发布根目录；Create指向发布图片，Update按需添加previewfile。根preview.jpg由Steam作为封面使用，AutoLoad不会将其同步到游戏；独立LanServer不新增工坊封面/VDF。用户提供的Create标题使用TE2 - <名称>，引用已构建的preview.jpg；脚本不补齐元数据。
 - description/changenote在VDF引号内使用真实换行与Steam BBCode，上传脚本保留原文；本地旧转义兼容不代表SteamCMD已实测支持反斜杠n。按实际结果区分未上传、上传成功及网页排版验证，不能把离线解析或SteamCMD本地写回说成平台排版验证。精确生成提示词和素材规则见docs/README-Previews.md。

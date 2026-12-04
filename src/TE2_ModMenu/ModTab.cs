@@ -143,6 +143,9 @@ namespace TE2_ModMenu
                 Pages[panel] = new Registration { Page = page, Button = button, Index = index,
                     Splitter = CreateSplitter(panel, panel.m_Buttons[optionsIndex], button, optionsIndex),
                     Heading = new HeadingStyle(panel.m_TabTitle) };
+                var watcher=panel.GetComponent<ModMenuLayoutWatcher>();
+                if(watcher==null)watcher=panel.gameObject.AddComponent<ModMenuLayoutWatcher>();
+                watcher.Panel=panel;page.LayoutWatcher=watcher;watcher.Request();
                 Plugin.Log.LogInfo("[modtab] registered native gear tab at index " + index + " in " + GetPath(panel.transform));
             }
             catch (Exception e) { Plugin.Log.LogError("[modtab] registration failed: " + e); }
@@ -190,12 +193,7 @@ namespace TE2_ModMenu
             button.OnButtonSelectEvent = new UnityEvent();
             var rect = go.transform as RectTransform;
             rect.SetParent(parent, false);
-            rect.anchorMin = new Vector2(0f, 1f);
-            rect.anchorMax = new Vector2(0f, 1f);
-            rect.pivot = new Vector2(0f, 1f);
-            rect.sizeDelta = sourceBounds.size;
-            rect.anchoredPosition = new Vector2(sourceBounds.xMax + gap - parent.rect.xMin,
-                sourceBounds.yMax - parent.rect.yMax);
+            PositionTab(button,source,sourceBounds,gap);
             var element = go.GetComponent<LayoutElement>();
             if (element == null) element = go.AddComponent<LayoutElement>();
             element.ignoreLayout = true;
@@ -203,6 +201,35 @@ namespace TE2_ModMenu
             go.SetActive(true);
             UnityEngine.Object.DestroyImmediate(staging);
             return button;
+        }
+
+        private static void PositionTab(T17Button button,T17Button source,Rect sourceBounds,float gap)
+        {
+            var parent=source.transform.parent as RectTransform;
+            var rect=button.transform as RectTransform;
+            rect.anchorMin = new Vector2(0f, 1f);
+            rect.anchorMax = new Vector2(0f, 1f);
+            rect.pivot = new Vector2(0f, 1f);
+            rect.sizeDelta = sourceBounds.size;
+            rect.anchoredPosition = new Vector2(sourceBounds.xMax + gap - parent.rect.xMin,
+                sourceBounds.yMax - parent.rect.yMax);
+        }
+
+        internal static void RefreshLayout(T17TabPanel panel)
+        {
+            Registration registered;
+            if(!Pages.TryGetValue(panel,out registered)||registered.Page==null||registered.Button==null)return;
+            int optionsIndex=-1;
+            for(int i=0;i<panel.m_MenuBodies.Length;i++)if(panel.m_MenuBodies[i] is OptionsSettingsMenu){optionsIndex=i;break;}
+            if(optionsIndex<0)return;
+            var source=panel.m_Buttons[optionsIndex];var parent=source.transform.parent as RectTransform;
+            Rect bounds=BoundsIn(parent,source.transform as RectTransform);
+            float gap=optionsIndex>0?Mathf.Max(0f,bounds.xMin-BoundsIn(parent,panel.m_Buttons[optionsIndex-1].transform as RectTransform).xMax):0f;
+            PositionTab(registered.Button,source,bounds,gap);
+            if(registered.Splitter!=null)UnityEngine.Object.DestroyImmediate(registered.Splitter);
+            registered.Splitter=CreateSplitter(panel,source,registered.Button,optionsIndex);
+            registered.Page.RefreshLayout(true);
+            AfterSwitch(panel);
         }
 
         internal static Rect BoundsIn(RectTransform root, RectTransform item)
