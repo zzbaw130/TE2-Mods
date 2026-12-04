@@ -35,6 +35,7 @@ namespace TE2_Qol
         private Rect _transitionItem,_transitionTip;
         private float _transitionPadding;
         private bool _hasTransition;
+        private int _layoutVersion=-1;
         private int _representationIndex;
         private InventoryItem _sourceSlot;
         internal Gamer TrackingGamer {get{return _menu!=null?_menu.CurrentGamer:null;}}
@@ -101,12 +102,15 @@ namespace TE2_Qol
             }
             Localization.OnLanguageChanged+=(Localization.LocalizationEvent)LanguageChanged;
             _ready=true;
+            _layoutVersion=QolLayoutRefresh.Version;
             Plugin.Log.LogInfo("[craft tooltip] ingredient names ready, native="+_frame+" font="+_fontSize);
             return true;
         }
         internal void SetRecipe(CraftManager.Recipe recipe)
         {
-            Clear();_recipe=recipe;if(recipe==null)return;
+            Clear();
+            if(_layoutVersion!=QolLayoutRefresh.Version)RefreshNativeGeometry();
+            _recipe=recipe;if(recipe==null)return;
             if(!Active.Contains(this))Active.Add(this);
             float height=0f;bool known=!recipe.m_bHidden||recipe.m_bDiscovered;
             for(int i=0;i<_labels.Length;i++)
@@ -227,7 +231,10 @@ namespace TE2_Qol
         }
         private void LateUpdate()
         {
-            if(!_ready)return;PositionAtRecipe();
+            if(!_ready)return;
+            if(QolLayoutRefresh.Pending)return;
+            if(_recipe!=null&&_layoutVersion!=QolLayoutRefresh.Version)RefreshGeometry();
+            PositionAtRecipe();
             var gamer=TrackingGamer;
             Vector2 pointer=ItemTooltipDetails.Pointer;
             if(UsesMouse())
@@ -242,6 +249,37 @@ namespace TE2_Qol
             }
             if(_recipe==null||!UsesMouse()||ContainsPointer(pointer))return;
             if(_menu!=null)Traverse.Create(_menu).Method("CloseToolTip",-1).GetValue();
+        }
+        private void RefreshNativeGeometry()
+        {
+            _nativeRect.CopyLayoutTo(_root);_tooltip.SetLocalScaleSplit();_frame=_root.rect;
+            for(int i=0;i<_slots.Length;i++)_icons[i]=NativeInventoryPanels.BoundsIn(_root,_slots[i].transform as RectTransform);
+            _footerBounds=NativeInventoryPanels.BoundsIn(_root,_footer);
+            foreach(var child in _children)if(child.State.Target!=null)
+            {child.Bounds=NativeInventoryPanels.BoundsIn(_root,child.State.Target);child.State=new RectState(child.State.Target);}
+            var surface=_root.Find("TE2_CraftingTooltipSurface");
+            if(surface!=null&&_nativeBackground!=null&&_icons.Length>0)
+            {
+                float bottom=NativeInventoryPanels.BoundsIn(_root,_reference.rectTransform).yMin;
+                if(_tooltip.m_CraftType!=null)bottom=Mathf.Min(bottom,NativeInventoryPanels.BoundsIn(_root,_tooltip.m_CraftType.rectTransform).yMin);
+                surface.GetComponent<CraftTooltipSurface>().Configure(_nativeBackground,
+                    new Vector4(_icons[0].xMin-_frame.xMin,_footerBounds.yMin-_frame.yMin,
+                        _frame.xMax-_icons[_icons.Length-1].xMax,_frame.yMax-bottom),_frame.width);
+            }
+            _layoutVersion=QolLayoutRefresh.Version;
+        }
+        internal void RefreshGeometry()
+        {
+            if(!_ready||_recipe==null)return;
+            var recipe=_recipe;var detail=_ingredientTooltip;_ingredientTooltip=null;
+            Clear();RefreshNativeGeometry();SetRecipe(recipe);_ingredientTooltip=detail;
+            if(detail!=null)detail.RefreshGeometry();
+        }
+        internal static void RefreshOpenGeometry()
+        {
+            foreach(var view in new List<CraftIngredientNames>(Active))
+                if(view!=null&&view.gameObject.activeInHierarchy&&view._layoutVersion!=QolLayoutRefresh.Version)
+                {try{view.RefreshGeometry();}catch(System.Exception e){Plugin.Log.LogWarning("[craft layout] "+e);}}
         }
         internal void RestoreParent()
         {

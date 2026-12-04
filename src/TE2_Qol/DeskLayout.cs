@@ -267,6 +267,14 @@ namespace TE2_Qol
             var root=FindRoot(desk);
             return root!=null && root.m_MainTabPanel!=null && root.m_CurrentInGameMenuType==InGameRootMenu.InGameMenuTypeToOpen.Desk && root.m_MainTabPanel.CurrentTabIndex==1;
         }
+        internal static void RefreshGeometry()
+        {
+            foreach(var pair in HiddenPages)
+            {
+                if(pair.Key==null||pair.Value==null)continue;
+                new RectState(pair.Key.transform as RectTransform).CopyLayoutTo(pair.Value.transform as RectTransform);
+            }
+        }
         internal static void Register(DeskMenu desk)
         {
             if(Secondary.Contains(desk))return;

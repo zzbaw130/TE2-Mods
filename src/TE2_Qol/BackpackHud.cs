@@ -15,6 +15,7 @@ namespace TE2_Qol
         private static readonly HashSet<int> Logged = new HashSet<int>();
         private sealed class Geometry
         {
+            internal RectState First,Second;
             internal Vector2 Origin,Pivot,Size;internal Vector3 Scale;internal float Step;
         }
         private static readonly Dictionary<int,Geometry> Geometries=new Dictionary<int,Geometry>();
@@ -32,7 +33,8 @@ namespace TE2_Qol
                 var first=(RectTransform)old[0].transform;
                 float step=old.Length>1?((RectTransform)old[1].transform).anchoredPosition.x-first.anchoredPosition.x:0;
                 if(step<=0)step=first.rect.width*first.localScale.x;
-                Geometries[id]=new Geometry{Origin=first.anchoredPosition,Pivot=first.pivot,Size=first.rect.size,Scale=first.localScale,Step=step};
+                Geometries[id]=new Geometry{Origin=first.anchoredPosition,Pivot=first.pivot,Size=first.rect.size,Scale=first.localScale,Step=step,
+                    First=new RectState(first),Second=old.Length>1?new RectState(old[1].transform as RectTransform):null};
             }
             SlotExpander.Expand(root.transform,VisibleSlots,"HUD.live");
             var all=root.GetComponentsInChildren<InventoryItem>(true);
@@ -108,6 +110,16 @@ namespace TE2_Qol
             UiFactory.WireNavigation(items, HudDisplayPolicy.Columns(container.m_MaxSize));
         }
 
+        internal static void RefreshGeometry(PlayerInventoryHUD hud)
+        {
+            Geometry g;if(!Geometries.TryGetValue(hud.GetInstanceID(),out g)||g.First.Target==null)return;
+            g.First.CopyLayoutTo(g.First.Target);if(g.Second!=null&&g.Second.Target!=null)g.Second.CopyLayoutTo(g.Second.Target);
+            var first=g.First.Target;g.Origin=first.anchoredPosition;g.Pivot=first.pivot;g.Size=first.rect.size;g.Scale=first.localScale;
+            g.Step=g.Second!=null&&g.Second.Target!=null?g.Second.Target.anchoredPosition.x-first.anchoredPosition.x:first.rect.width*first.localScale.x;
+            if(g.Step<=0f)g.Step=first.rect.width*first.localScale.x;
+            var items=Traverse.Create(hud).Field("m_ExpandItemList").GetValue<InventoryItem[]>();
+            if(items!=null&&items.Length>0)Layout(hud.GetInstanceID(),items);
+        }
         private static void Layout(int id, InventoryItem[] items)
         {
             var parent = items[0].transform.parent;

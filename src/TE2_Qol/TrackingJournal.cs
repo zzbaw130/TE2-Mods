@@ -20,6 +20,16 @@ namespace TE2_Qol
         private RectTransform _viewport,_content;
         private T17Text _description;
         private ScrollRect _scroll;
+        private Vector2 _descriptionSize;
+        internal void RefreshGeometry()
+        {
+            float scroll=_scroll!=null?_scroll.verticalNormalizedPosition:1f;
+            bool selected=_selected;Prepare();_selected=selected;
+            if(_viewport!=null&&_menu.m_QuestDescriptionText!=null)
+                new RectState(_menu.m_QuestDescriptionText.rectTransform).CopyLayoutTo(_viewport);
+            _descriptionSize=Vector2.zero;Refresh();
+            if(_scroll!=null){Canvas.ForceUpdateCanvases();_scroll.verticalNormalizedPosition=scroll;}
+        }
         internal void Stop()
         {
             if(_menu==null)return;
@@ -105,7 +115,8 @@ namespace TE2_Qol
             ShowDescription(true);
             if(_description==null)return;
             string value=tracker.Objective.Description;
-            if(_description.text==value)return;
+            if(_description.text==value&&_descriptionSize==_viewport.rect.size)return;
+            _descriptionSize=_viewport.rect.size;
             _description.SetNonLocalizedText(value,false);
             var settings=_description.GetGenerationSettings(new Vector2(_viewport.rect.width,0f));
             float height=_description.cachedTextGeneratorForLayout.GetPreferredHeight(value,settings)/_description.pixelsPerUnit;

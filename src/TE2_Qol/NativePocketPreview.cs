@@ -21,6 +21,13 @@ namespace TE2_Qol
         private ItemContainer _container;
         private BaseInventoryBehaviour _pack;
         private object[] _previousPackState;
+        internal void RefreshGeometry()
+        {
+            if(_menu==null||!gameObject.activeInHierarchy)return;
+            NpcTalkPages.MatchTabFrame(_menu);
+            foreach(var grid in _menu.GetComponentsInChildren<T17GridLayoutGroup>(true))grid.ForceRefresh();
+            LayoutRebuilder.ForceRebuildLayoutImmediate(_menu.transform as RectTransform);
+        }
         internal void BeforeShow(LootingMenu menu)
         {
             _menu=menu;var info=(GameMenuBehaviour.GameMenuInformation)Information.GetValue(menu);
@@ -89,6 +96,7 @@ namespace TE2_Qol
         private sealed class State
         {
             internal LootingMenu Preview;
+            internal LootingMenu Template;
             internal int NativeTabCount;
             internal NativePocketPreview Marker;
             internal readonly Dictionary<int,Sprite> Splitters=new Dictionary<int,Sprite>();
@@ -138,7 +146,7 @@ namespace TE2_Qol
                 go.name="TE2_NpcPocketPreview";go.transform.SetParent(template.transform.parent,false);go.transform.SetSiblingIndex(template.transform.GetSiblingIndex()+1);
                 CopyNativeLayout(template.transform,go.transform);
                 UnityEngine.Object.DestroyImmediate(staging);var marker=go.AddComponent<NativePocketPreview>();
-                state=new State{Preview=go.GetComponent<LootingMenu>(),Marker=marker,NativeTabCount=root.m_MainTabPanel.m_Buttons.Length};
+                state=new State{Preview=go.GetComponent<LootingMenu>(),Template=template,Marker=marker,NativeTabCount=root.m_MainTabPanel.m_Buttons.Length};
                 foreach(var group in root.m_InGameTabableMenuTypes.Values)RememberSplitters(state,group.m_Menus);
                 RootMenu.MenuList_Container self;
                 if(root.m_InGameTabableMenuTypes.TryGetValue(InGameRootMenu.InGameMenuTypeToOpen.MainSelf,out self))RememberSplitters(state,self.m_Menus);
@@ -180,7 +188,16 @@ namespace TE2_Qol
             if(rect!=null&&targetRect!=null)new RectState(rect).CopyLayoutTo(targetRect);
             var grid=source.GetComponent<T17GridLayoutGroup>();
             if(grid!=null)new GridState(grid).CopyTo(target.GetComponent<T17GridLayoutGroup>());
-            for(int i=0;i<source.childCount;i++)CopyNativeLayout(source.GetChild(i),target.GetChild(i));
+            for(int i=0;i<source.childCount;i++)
+            {var child=source.GetChild(i);var match=target.Find(child.name);if(match!=null)CopyNativeLayout(child,match);}
+        }
+        internal static void RefreshGeometry(InGameRootMenu root)
+        {
+            State state;if(!States.TryGetValue(root,out state)||state.Preview==null||state.Template==null)return;
+            CopyNativeLayout(state.Template.transform,state.Preview.transform);
+            var panel=root.m_MainTabPanel;
+            for(int i=state.NativeTabCount;i<panel.m_Buttons.Length;i++)ModTab.RepositionTab(panel,i);
+            state.Marker.RefreshGeometry();
         }
         private static void RememberSplitters(State state,List<BaseMenuBehaviour> pages)
         {

@@ -151,6 +151,8 @@ namespace TE2_Qol
                 if(Time.unscaledTime>=next){RetryAfter[menu]=Time.unscaledTime+1f;menu.RefreshAllSlotsWithCurrentContainer();}
             }
         }
+        internal static void RefreshGeometry(PlayerInventoryMenu menu)
+        {Panel panel;if(Panels.TryGetValue(menu,out panel))Reflow(panel,true);}
         internal static void ResetAll(PlayerInventoryMenu menu)
         {
             RetryAfter.Remove(menu);

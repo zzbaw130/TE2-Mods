@@ -5,6 +5,16 @@ namespace TE2_Qol
 {
  internal static class ModTab
  {
+        internal static void RepositionTab(T17TabPanel panel,int index)
+        {
+            if(index<1||index>=panel.m_Buttons.Length)return;
+            var previous=panel.m_Buttons[index-1];var parent=previous.transform.parent as RectTransform;
+            Rect area=BoundsIn(parent,previous.transform as RectTransform);
+            float gap=index>1?Mathf.Max(0f,area.xMin-BoundsIn(parent,panel.m_Buttons[index-2].transform as RectTransform).xMax):0f;
+            var rect=panel.m_Buttons[index].transform as RectTransform;
+            rect.anchorMin=rect.anchorMax=new Vector2(0,1);rect.pivot=new Vector2(0,1);
+            rect.sizeDelta=area.size;rect.anchoredPosition=new Vector2(area.xMax+gap-parent.rect.xMin,area.yMax-parent.rect.yMax);
+        }
         internal static T17Button CloneTab(T17TabPanel panel, T17Button source, int optionsIndex)
         {
             var parent = source.transform.parent as RectTransform;

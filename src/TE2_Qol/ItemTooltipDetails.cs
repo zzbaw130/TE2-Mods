@@ -13,6 +13,8 @@ namespace TE2_Qol
         private static Vector2 _claimPoint,_pointer;
         private static ItemTooltipDetails _claimedRoot;
         private T17ItemTooltip _tooltip;
+        private RectState _nativeRoot;
+        private int _layoutVersion=-1;
         private ItemTooltipFooter _footerLayout;
         private RectTransform _root,_footer,_viewport,_content,_bridge,_productViewport,_productContent,_scope;
         private Rect _frame,_typeArea,_footerArea,_transferAnchor;
@@ -79,6 +81,7 @@ namespace TE2_Qol
             if(_ready)return true;
             _tooltip=tooltip;_root=transform as RectTransform;_reference=tooltip.m_ItemType!=null?tooltip.m_ItemType:tooltip.m_ItemName;
             if(_reference==null||_root.rect.height<=0f||tooltip.m_PrimaryInputContainer==null)return false;
+            _nativeRoot=new RectState(_root);_layoutVersion=QolLayoutRefresh.Version;
             _frame=_root.rect;_typeArea=NativeInventoryPanels.BoundsIn(_root,_reference.rectTransform);
             Transform footer=tooltip.m_PrimaryInputContainer.transform;while(footer.parent!=_root&&footer.parent!=null)footer=footer.parent;
             _footer=footer as RectTransform;_footerArea=NativeInventoryPanels.BoundsIn(_root,_footer);
@@ -155,7 +158,7 @@ namespace TE2_Qol
         {
             if(!IsOwner(owner)||_item==null||_craftOwner!=null||!gameObject.activeInHierarchy
                 ||owner.GetLinkedItem()!=_nativeItem||ItemTooltipContext.Resolve(owner)!=_gamer
-                ||_ownerRect.rect!=_nativeOwnerBounds||!owner.transform.localToWorldMatrix.Equals(_nativeOwnerMatrix))return false;
+                ||(!QolLayoutRefresh.Pending&&(_ownerRect.rect!=_nativeOwnerBounds||!owner.transform.localToWorldMatrix.Equals(_nativeOwnerMatrix))))return false;
             var item=owner.GetItemDataForItem();
             if(item!=_item&&(item!=null||owner.LinkedItemDataID!=_item.m_ItemDataID))return false;
             var info=owner.m_TooltipInfo;var setup=owner.m_TooltipSetup;
@@ -167,7 +170,9 @@ namespace TE2_Qol
         private void BindCore(T17ItemTooltip tooltip,InventoryItem owner,ItemData item,Gamer gamer,ItemTooltipDetails parent,RectTransform anchor,CraftIngredientNames craft=null)
         {
             Suspended=false;if(!Initialize(tooltip))return;
-            CloseChild();RestoreLayout();_owner=owner;_item=item;_gamer=gamer;_parent=parent;_anchorRect=anchor;
+            CloseChild();RestoreLayout();
+            if(_layoutVersion!=QolLayoutRefresh.Version)RefreshNativeGeometry();
+            _owner=owner;_item=item;_gamer=gamer;_parent=parent;_anchorRect=anchor;
             _craftOwner=parent!=null?parent._craftOwner:craft;
             _ownerRect=owner.transform as RectTransform;_ownerCamera=EventCameraFor(_ownerRect);
             _anchorCamera=EventCameraFor(_anchorRect);
@@ -269,6 +274,59 @@ namespace TE2_Qol
                 _surface.gameObject.SetActive(true);_surface.raycastTarget=true;_background.enabled=false;
             }
             Position(safe);
+        }
+        private void RefreshNativeGeometry()
+        {
+            _nativeRoot.CopyLayoutTo(_root);_tooltip.SetLocalScaleSplit();
+            _frame=_root.rect;
+            Rect type=NativeInventoryPanels.BoundsIn(_root,_reference.rectTransform);
+            Rect title=NativeInventoryPanels.BoundsIn(_root,_tooltip.m_ItemName.rectTransform);
+            _footerArea=NativeInventoryPanels.BoundsIn(_root,_footer);
+            _footerLayout=new ItemTooltipFooter(_tooltip,_footer);
+            _reclaimedTypeHeight=Mathf.Max(0f,title.yMin-type.yMin);
+            _typeArea=new Rect(type.xMin,title.yMin,type.width,title.height);
+            _gap=Mathf.Max(0f,_frame.yMax-title.yMax);
+            foreach(var child in _children)if(child.State.Target!=null)
+            {child.Area=NativeInventoryPanels.BoundsIn(_root,child.State.Target);child.State=new RectState(child.State.Target);}
+            _layoutVersion=QolLayoutRefresh.Version;
+        }
+        private sealed class OpenLevel{internal int Item,Index=-1;internal bool Ingredient;internal float Scroll,Products;}
+        internal void RefreshGeometry()
+        {
+            if(_item==null||_owner==null||_parent!=null)return;
+            var path=new List<OpenLevel>();
+            for(var view=this;view!=null&&view._item!=null;view=view._child)
+            {
+                var level=new OpenLevel{Item=view._item.m_ItemDataID,Scroll=view._scroll.verticalNormalizedPosition,Products=view._productScroll.verticalNormalizedPosition};
+                if(view._parent!=null)
+                {
+                    level.Index=view._parent._products.FindIndex(p=>p.Link==view._parent._childLink);
+                    if(level.Index<0){level.Ingredient=true;level.Index=view._parent._ingredients.FindIndex(p=>p.Link==view._parent._childLink);}
+                }
+                path.Add(level);
+            }
+            var owner=_owner;var item=_item;var gamer=_gamer;var craft=_craftOwner;var anchor=_anchorRect;
+            if(craft==null)Bind(_tooltip,owner,item,gamer);else BindCore(_tooltip,owner,item,gamer,null,anchor,craft);
+            var current=this;
+            for(int i=0;i<path.Count&&current!=null;i++)
+            {
+                current._scroll.verticalNormalizedPosition=path[i].Scroll;
+                current._productScroll.verticalNormalizedPosition=path[i].Products;
+                if(i+1==path.Count)break;
+                ItemTooltipCard link=null;
+                var next=path[i+1];var cards=next.Ingredient?current._ingredients:current._products;
+                if(next.Index>=0&&next.Index<cards.Count&&cards[next.Index].Root.gameObject.activeSelf
+                    &&cards[next.Index].Link.Item!=null&&cards[next.Index].Link.Item.m_ItemDataID==next.Item)link=cards[next.Index].Link;
+                if(link==null)foreach(var card in current._products)if(card.Root.gameObject.activeSelf&&card.Link.Item!=null&&card.Link.Item.m_ItemDataID==path[i+1].Item){link=card.Link;break;}
+                if(link==null)foreach(var card in current._ingredients)if(card.Root.gameObject.activeSelf&&card.Link.Item!=null&&card.Link.Item.m_ItemDataID==path[i+1].Item){link=card.Link;break;}
+                if(link==null)break;current.OpenChild(link);current=current._child;
+            }
+        }
+        internal static void RefreshOpenGeometry()
+        {
+            foreach(var view in new List<ItemTooltipDetails>(Roots))
+                if(view!=null&&view.gameObject.activeInHierarchy&&view._layoutVersion!=QolLayoutRefresh.Version)
+                {try{view.RefreshGeometry();}catch(System.Exception e){Plugin.Log.LogWarning("[item layout] "+e);}}
         }
         private Product CreateCard(string name,Transform parent=null)
         {
@@ -505,7 +563,9 @@ namespace TE2_Qol
         private void LateUpdate()
         {
             if(_item==null)return;
+            if(QolLayoutRefresh.Pending)return;
             if(_parent!=null)return;
+            if(_layoutVersion!=QolLayoutRefresh.Version)RefreshGeometry();
             if(_owner==null||!_owner.isActiveAndEnabled){Close();return;}
             if(!UsesMouse()){CloseChild();return;}
             Vector2 pointer=CurrentPointer();

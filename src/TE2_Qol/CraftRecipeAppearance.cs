@@ -20,6 +20,12 @@ namespace TE2_Qol
             _overlay=UiFactory.Image(go,null,new Color32(198,232,185,255),false);
             go.SetActive(false);
         }
+        internal void RefreshGeometry()
+        {
+            var slot=GetComponent<InventoryItem>();
+            if(_overlay!=null&&slot!=null&&slot.m_ContentObject!=null)
+                new RectState(slot.m_ContentObject.rectTransform).CopyLayoutTo(_overlay.rectTransform);
+        }
         internal void SetEligible(bool eligible,T17EventSystem events)
         {
             _eligible=eligible;

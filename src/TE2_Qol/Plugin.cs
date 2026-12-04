@@ -95,6 +95,7 @@ bool save=Cfg.SaveOnConfigSet;Cfg.SaveOnConfigSet=false;
             ApplyPatches(typeof(InteractionTimingPatches));
             ApplyPatches(typeof(NpcInspectionPatches));ApplyPatches(typeof(NativeMapKeyPatches));
             ApplyPatches(typeof(VendorRecoveryPatches));
+            ApplyPatches(typeof(QolLayoutPatches));QolLayoutRefresh.Start();
             MultiplayerSession.Ensure();MultiplayerSession.ApplyContainers();
             foreach(var slot in LiveCapacity.SceneObjects<InventoryItem>())ItemTooltipPatches.InstallHitFilter(slot);
             LiveCapacity.RefreshInterfaces();
@@ -131,6 +132,7 @@ bool save=Cfg.SaveOnConfigSet;Cfg.SaveOnConfigSet=false;
         {
             if(!_cleanupNeeded)return;
             _running=false;
+            QolLayoutRefresh.Stop();
             InputFeatures.Shutdown();MultiTagInput.Shutdown();
             if(MapTagRegistration!=null){MapTagRegistration.Dispose();MapTagRegistration=null;}
             if(PointerRegistration!=null){PointerRegistration.Dispose();PointerRegistration=null;}
@@ -169,7 +171,7 @@ bool save=Cfg.SaveOnConfigSet;Cfg.SaveOnConfigSet=false;
             TE2_ModMenu.MenuApi.NotifyChanged(Id);
         }
         private string _stopFailure;
-        private void LateUpdate(){if(!_running||CoordinatedStop.Active)return;MultiTagStore.Flush();MultiplayerSession.Tick();ItemTrackingInput.Tick();GamePause.Enforce();PausedNetwork.Tick();VendorRecovery.Tick();}
+        private void LateUpdate(){if(!_running||CoordinatedStop.Active)return;QolLayoutRefresh.Tick();MultiTagStore.Flush();MultiplayerSession.Tick();ItemTrackingInput.Tick();GamePause.Enforce();PausedNetwork.Tick();VendorRecovery.Tick();}
         private void OnApplicationFocus(bool focused){Focused=focused;SelfMenuMovement.Focus(focused);GamePause.Focus(focused);}
         private void OnDestroy(){Cleanup();NetworkClockLifetime.Shutdown();}
         private void OnGUI(){if(_running)GamePause.Draw();}
