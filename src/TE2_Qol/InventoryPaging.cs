@@ -22,6 +22,8 @@ namespace TE2_Qol
             internal int LastCapacity;
             internal int TitleFont;
             internal string PlayerName,Language;
+            internal DeskSlotAppearance DeskAppearance;
+            internal readonly Dictionary<InventoryItem,DeskSlotAppearance> OriginalAppearance=new Dictionary<InventoryItem,DeskSlotAppearance>();
         }
         private static readonly Dictionary<PlayerInventoryMenu,Panel> Panels=new Dictionary<PlayerInventoryMenu,Panel>();
         private static readonly Dictionary<PlayerInventoryMenu,float> RetryAfter=new Dictionary<PlayerInventoryMenu,float>();
@@ -55,6 +57,8 @@ namespace TE2_Qol
             {
                 var shell=NativeInventoryPanels.Find(menu.transform);if(shell==null)return;
                 panel=new Panel {Menu=menu,Shell=shell};
+                var deskSlot=shell.DrawerList.GetComponentInChildren<InventoryItem>(true);
+                if(deskSlot!=null)panel.DeskAppearance=new DeskSlotAppearance(deskSlot);
                 var root=UiFactory.Node("QoL_BackpackPanel",menu.transform);root.AddComponent<LayoutElement>().ignoreLayout=true;
                 panel.Frame=root.transform as RectTransform;
                 panel.Background=shell.CloneBackground(root.transform).transform as RectTransform;
@@ -77,10 +81,12 @@ namespace TE2_Qol
             {
                 var item=all[i];if(item.transform.parent!=panel.Content)item.transform.SetParent(panel.Content,false);item.gameObject.SetActive(i<count);
                 if(i>=count)continue;
+                StyleSlot(panel,item);
                 var canvas=item.GetComponent<CanvasGroup>();if(canvas!=null){canvas.alpha=1f;canvas.blocksRaycasts=true;}
                 Fill(item,container.GetItem(i));Bind(panel,item,i+1,i);
             }
             if(hand.transform.parent!=panel.HandHost)hand.transform.SetParent(panel.HandHost,false);hand.gameObject.SetActive(true);
+            StyleSlot(panel,hand);
             Fill(hand,panel.Player!=null?panel.Player.GetEquippedItem():null);Bind(panel,hand,0,-1);
             if(panel.Player!=null)
             {
@@ -93,6 +99,12 @@ namespace TE2_Qol
                 var nav=hand.InteractableElement.navigation;nav.mode=Navigation.Mode.Explicit;
                 nav.selectOnDown=panel.Items.Length>0?panel.Items[0].InteractableElement:null;hand.InteractableElement.navigation=nav;
             }
+        }
+        private static void StyleSlot(Panel panel,InventoryItem slot)
+        {
+            if(panel.DeskAppearance==null||panel.OriginalAppearance.ContainsKey(slot))return;
+            panel.OriginalAppearance[slot]=new DeskSlotAppearance(slot);
+            panel.DeskAppearance.ApplyTo(slot);
         }
         private static void Fill(InventoryItem slot,Item item)
         {
@@ -159,6 +171,7 @@ namespace TE2_Qol
             RetryAfter.Remove(menu);
             Panel p;if(!Panels.TryGetValue(menu,out p))return;
             p.Shell.RestorePosition();
+            foreach(var skin in p.OriginalAppearance.Values)skin.Restore();
             foreach(var slot in menu.GetComponentsInChildren<InventoryItem>(true))slot.transform.SetParent(menu.transform,false);
             if(p.Frame!=null)UnityEngine.Object.DestroyImmediate(p.Frame.gameObject);
             if(p.HandHost!=null)UnityEngine.Object.DestroyImmediate(p.HandHost.gameObject);

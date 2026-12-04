@@ -12,9 +12,10 @@ namespace TE2_Qol
         {
             left=right=0f;
             if(panelWidth<=0f||viewport.width<=0f)return false;
-            float space=(viewport.width-2f*panelWidth)/3f;
+            // 中间占两份，两侧各一份，整体仍以视区中心对称。
+            float space=(viewport.width-2f*panelWidth)/4f;
             if(space<Math.Max(0f,minimumSpace))return false;
-            left=viewport.xMin+space;right=left+panelWidth+space;
+            left=viewport.xMin+space;right=left+panelWidth+2f*space;
             return true;
         }
         internal static Rect AlignTwoRows(Rect available,float leftBottom,int capacity,float inset,float captionInset,float captionHeight,float nativeCell,float gap)

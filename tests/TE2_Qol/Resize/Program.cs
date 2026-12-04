@@ -18,9 +18,9 @@ static class Program
                 Check(!fits,"insufficient width retains native left panel and uses remaining right space");
             else
             {
-                float space=(size.x-2*width)/3f;
-                Check(fits&&Math.Abs(start-viewport.xMin-space)<.01f,"equal-width pair fits current viewport "+size);
-                Check(Math.Abs(end-start-width-space)<.01f&&Math.Abs(viewport.xMax-end-width-space)<.01f,"all three spaces are equal "+size);
+                float space=(size.x-2*width)/4f;
+                Check(fits&&Math.Abs(start-viewport.xMin-space)<.01f,"weighted equal-width pair fits current viewport "+size);
+                Check(Math.Abs(end-start-width-2*space)<.01f&&Math.Abs(viewport.xMax-end-width-space)<.01f,"middle space is twice each outer space "+size);
             }
         }
         float pairLeft,pairRight;
@@ -57,6 +57,11 @@ static class Program
             Check(!calls.Any(m=>new[]{"set_sizeDelta","set_localScale","set_anchorMin","set_anchorMax"}.Contains(m.Name)),"pair positioning does not resize native left panel");
             var reset=assembly.MainModule.Types.Single(t=>t.Name=="InventoryPaging").Methods.Single(m=>m.Name=="ResetAll");
             Check(reset.Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.Name=="RestorePosition"),"leaving expanded inventory restores native menu position");
+            Check(reset.Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.DeclaringType.Name=="DeskSlotAppearance"&&m.Name=="Restore"),"native inventory restores original HUD slot appearance");
+            var skin=assembly.MainModule.Types.Single(t=>t.Name=="DeskSlotAppearance").Methods.Single(m=>m.Name=="ApplyTo");
+            var skinCalls=skin.Body.Instructions.Where(i=>i.Operand is MethodReference).Select(i=>(MethodReference)i.Operand).ToList();
+            Check(skinCalls.Any(m=>m.Name=="set_sprite")&&skinCalls.Any(m=>m.Name=="set_spriteState")&&skinCalls.Any(m=>m.Name=="CopyLayoutTo"),"backpack adopts desk border, button sprites and internal anchors");
+            Check(!skinCalls.Any(m=>new[]{"SetItem","SetItemContentImage","SetIndexOfRepresentation","add_OnItemSelected"}.Contains(m.Name)),"shared appearance never overwrites backpack item bindings");
         }
         Console.WriteLine(count+" focused storage layout checks passed (geometry/IL; no Unity runtime).");
     }

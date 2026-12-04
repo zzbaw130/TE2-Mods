@@ -3,13 +3,15 @@
   "appid" "641990"
   "publishedfileid" "3850262117"
   "contentfolder" "D:/Escapists2Mod/release/steam/TE2_Qol"
-  "changenote" "1.33.8
+  "changenote" "1.33.9
 Refresh QoL windows after resolution, fullscreen and parent-layout changes. Visible windows update after native layout settles; hidden windows refresh on their first display. Reflow backpack/HUD, desk pages, NPC pocket tabs, crafting and item tooltips, and tracking journal while preserving UI state.
 修改分辨率、全屏状态或父布局后及时刷新QoL界面；已打开窗口等待原生布局稳定后重排，隐藏窗口首次打开即更新。覆盖背包与HUD、工作台、NPC口袋页签、制作及物品多级提示、追踪日志，并保留界面状态。
 Reuse valid window layouts on ordinary reopen. Reflow only on first display or actual layout invalidation; filter unchanged geometry and avoid refreshing unrelated clean windows.
 优化界面刷新开销：普通再次打开直接复用有效布局，只有首次显示或真实布局失效才重排；过滤重复尺寸通知，避免刷新其他未失效窗口。
 Keep desk cells independent of the backpack at low resolutions. Scale backpack cells and spacing together within the remaining area; align panels only when native-sized cells fit without shrinking the desk.
 修复低分辨率下工作台格子过小及间距过大的问题：左侧独立保留原生尺寸，原版容量无法对齐时恢复原生布局；右侧背包在剩余空间内同比缩放格子与间距，仅在完整原生格子可容纳且无需压缩左侧时对齐。
-Use equal-width panels with equal outer and middle spacing when the player viewport fits both native panels. Otherwise preserve the native left panel and scale the backpack within the remaining space.
-双面板空间足够时左右等宽，屏幕两侧及中间均使用(ws-2×wp)/3间距；放不下时恢复左侧原生位置与尺寸，右侧按剩余空间缩放。"
+Use equal-width panels when the player viewport fits both native panels, with the middle gap twice each outer margin. Otherwise preserve the native left panel and scale the backpack within the remaining space.
+双面板空间足够时左右等宽，留白按中间2份、左右各1份分配：外边距=(ws-2×wp)/4，中间间距为其两倍；放不下时恢复左侧原生位置与尺寸，右侧按剩余空间缩放。
+Match backpack slot borders, state sprites and internal icon/durability layout to native desk slots while preserving backpack controls; restore the original HUD appearance when returning to native inventory.
+右侧背包格子复用原生工作台的边框、状态皮肤及图标/耐久文字内部布局，避免等宽面板中的格子视觉大小不一致；保留背包交互，回到原生背包时恢复原HUD外观。"
 }

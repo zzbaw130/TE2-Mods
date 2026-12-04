@@ -12,7 +12,7 @@
 | TE2_Qol/Pause | PauseChecks.csproj | 仅保留当前PauseState的权威、修订、过期/非法载荷校验 |
 | TE2_Qol/Native | 3个verify-*.ps1 | NPC页签、提示布局、只读追踪原生接口检查 |
 | TE2_Qol/Vendors | VendorRecoveryChecks.csproj | 商人恢复控制器的房主补齐、原生限制、客机延迟恢复及过期取消 |
-| TE2_Qol/Resize | QolResizeChecks.csproj | 初次显示/隐藏失效调度、分辨率往返的背包/工作台边界、刷新依赖顺序和纯界面入口检查；--storage-layout 仅检查双面板等宽等间距/窄屏回退、格子间距缩放及条件对齐 |
+| TE2_Qol/Resize | QolResizeChecks.csproj | 初次显示/隐藏失效调度、分辨率往返的背包/工作台边界、刷新依赖顺序和纯界面入口检查；--storage-layout 仅检查双面板等宽/留白中间2两侧各1/窄屏回退、原生工作台格子外观及恢复、格子间距缩放及条件对齐 |
 | TE2_Lan/Client | LanChecks.csproj | 客户端生命周期、离线配置锁、连接诊断 |
 | TE2_Lan/Transport | PhotonLanChecks.csproj | 源码归属LAN的共享Photon后端；不是另一份后端实现 |
 | TE2_LanServer | LanServerChecks.csproj | 独立服务器入口、自定义类型、初始化与真实UDP |
