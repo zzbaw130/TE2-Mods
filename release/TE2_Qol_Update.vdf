@@ -3,7 +3,9 @@
   "appid" "641990"
   "publishedfileid" "3850262117"
   "contentfolder" "D:/Escapists2Mod/release/steam/TE2_Qol"
-  "changenote" "1.33.5
+  "changenote" "1.33.6
 Refresh QoL windows after resolution, fullscreen and parent-layout changes. Visible windows update after native layout settles; hidden windows refresh on their first display. Reflow backpack/HUD, desk pages, NPC pocket tabs, crafting and item tooltips, and tracking journal while preserving UI state.
-修改分辨率、全屏状态或父布局后及时刷新QoL界面；已打开窗口等待原生布局稳定后重排，隐藏窗口首次打开即更新。覆盖背包与HUD、工作台、NPC口袋页签、制作及物品多级提示、追踪日志，并保留界面状态。"
+修改分辨率、全屏状态或父布局后及时刷新QoL界面；已打开窗口等待原生布局稳定后重排，隐藏窗口首次打开即更新。覆盖背包与HUD、工作台、NPC口袋页签、制作及物品多级提示、追踪日志，并保留界面状态。
+Reuse valid window layouts on ordinary reopen. Reflow only on first display or actual layout invalidation; filter unchanged geometry and avoid refreshing unrelated clean windows.
+优化界面刷新开销：普通再次打开直接复用有效布局，只有首次显示或真实布局失效才重排；过滤重复尺寸通知，避免刷新其他未失效窗口。"
 }

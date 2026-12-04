@@ -18,6 +18,15 @@ static class Program
         Check(!gate.NeedsRefresh(3,true),"second reopen is not needed");
         gate.Invalidate();Check(gate.NeedsRefresh(3,true),"parent geometry can invalidate at same screen size");gate.Complete(3);
         Check(gate.NeedsRefresh(4,true),"later resolution reflows again");
+        var cached=new LayoutRefreshGate();var bounds=new Rect(-400,-300,800,600);var parent=new Rect(-600,-400,1200,800);
+        Check(!cached.Observe(bounds,parent)&&cached.NeedsRefresh(1,true),"first geometry capture needs one layout without global invalidation");cached.Complete(1);
+        for(int reopen=0;reopen<3;reopen++)
+            Check(!cached.Observe(bounds,parent)&&!cached.NeedsRefresh(1,true),"ordinary reopen reuses cached layout "+reopen);
+        var resizedParent=new Rect(-700,-400,1400,800);
+        Check(cached.Observe(bounds,resizedParent)&&!cached.NeedsRefresh(1,false),"hidden parent change is retained without rendering hidden window");
+        Check(cached.NeedsRefresh(1,true),"changed hidden window reflows on first display");cached.Complete(1);
+        Check(!cached.Observe(bounds,resizedParent)&&!cached.NeedsRefresh(1,true),"duplicate dimensions callback does not invalidate clean cache");
+        Check(!cached.Observe(new Rect(bounds.x+.001f,bounds.y,bounds.width,bounds.height),resizedParent)&&!cached.NeedsRefresh(1,true),"subpixel rounding does not trigger layout churn");
         foreach(var size in new[]{new Vector2(2560,1440),new Vector2(1280,1024),new Vector2(3440,1440),new Vector2(2560,1440)})
         {
             var area=new Rect(20,30,size.x*.3f,size.y*.55f);
@@ -33,12 +42,16 @@ static class Program
             var calls=tick.Body.Instructions.Where(i=>i.Operand is MethodReference).Select(i=>(MethodReference)i.Operand).ToList();
             int views=calls.FindIndex(m=>m.Name=="Refresh"),craft=calls.FindIndex(m=>m.DeclaringType.Name=="CraftIngredientNames"&&m.Name=="RefreshOpenGeometry"),items=calls.FindIndex(m=>m.DeclaringType.Name=="ItemTooltipDetails"&&m.Name=="RefreshOpenGeometry");
             Check(calls.FindIndex(m=>m.Name=="Sort")<views,"parent pages are ordered before dependent inventory/desk layouts");
+            Check(calls.FindIndex(m=>m.Name=="RemoveAll")>=0&&calls.FindIndex(m=>m.Name=="RemoveAll")<calls.FindIndex(m=>m.Name=="Sort"),"clean windows filtered before expensive layout dispatch");
             Check(views>=0&&craft>views&&items>craft,"native window anchors refresh before craft and nested item tooltips");
             foreach(var name in new[]{"Start","Stop"})
             {
                 var method=refresh.Methods.Single(m=>m.Name==name);
                 Check(method.Body.Instructions.Any(i=>i.Operand is MethodReference r&&r.Name==(name=="Start"?"add_PostScreenChangeEvent":"remove_PostScreenChangeEvent")),"native resize subscription lifetime "+name);
             }
+            var watcher=assembly.MainModule.Types.Single(t=>t.Name=="QolLayoutWatcher");
+            Check(!watcher.Methods.Single(m=>m.Name=="OnEnable").Body.Instructions.Any(i=>i.Operand is MethodReference r&&r.Name=="Invalidate"),"reopening never unconditionally invalidates layout");
+            Check(!refresh.Methods.Single(m=>m.Name=="Watch").Body.Instructions.Any(i=>i.Operand is MethodReference r&&new[]{"Invalidate","Changed"}.Contains(r.Name)),"Show hook only probes current cache");
             var dispatch=refresh.Methods.Single(m=>m.Name=="Reflow");
             var forbidden=new[]{"ItemManager","Vendor","VendorManager","PlayerInteraction"};
             Check(!dispatch.Body.Instructions.Any(i=>i.Operand is MethodReference r&&(forbidden.Contains(r.DeclaringType.Name)||r.Name.Contains("RPC")||r.Name=="PopulateWithItemContainer")),"resize dispatcher does not enter gameplay/network operations");

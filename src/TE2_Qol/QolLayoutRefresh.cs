@@ -7,40 +7,51 @@ namespace TE2_Qol
     internal static class QolLayoutRefresh
     {
         internal static int Version{get;private set;}
+        internal static int TooltipVersion{get;private set;}
         internal static bool Refreshing;
         internal static bool Pending{get{return _pending;}}
         private static bool _active;
         private static bool _pending;
+        private static bool _geometryPending;
         private static readonly List<QolLayoutWatcher> Views=new List<QolLayoutWatcher>();
         private static int _width,_height;
         internal static void Start()
         {
             if(_active)return;_active=true;
-            _width=Screen.width;_height=Screen.height;Version++;
+            _width=Screen.width;_height=Screen.height;Version++;TooltipVersion++;
             QualityManager.PostScreenChangeEvent+=Changed;
             foreach(var menu in LiveCapacity.SceneObjects<BaseMenuBehaviour>())Watch(menu);
             foreach(var hud in LiveCapacity.SceneObjects<PlayerInventoryHUD>())Watch(hud);
         }
-        internal static void Stop(){if(_active)QualityManager.PostScreenChangeEvent-=Changed;_active=false;_pending=false;Views.Clear();}
-        internal static void Changed(){if(_active&&!Refreshing)_pending=true;}
-        internal static void Register(QolLayoutWatcher view){if(!Views.Contains(view))Views.Add(view);if(_active)_pending=true;}
+        internal static void Stop(){if(_active)QualityManager.PostScreenChangeEvent-=Changed;_active=false;_pending=_geometryPending=false;Views.Clear();}
+        internal static void Changed(){if(_active&&!Refreshing){_pending=true;_geometryPending=true;}}
+        internal static void Wake(){if(_active)_pending=true;}
+        internal static void Register(QolLayoutWatcher view){if(!Views.Contains(view))Views.Add(view);view.CheckGeometry(true);}
         internal static void Unregister(QolLayoutWatcher view){Views.Remove(view);}
         internal static void Tick()
         {
             if(!_active)return;
             if(_width!=Screen.width||_height!=Screen.height)
-            {_width=Screen.width;_height=Screen.height;_pending=true;}
+            {_width=Screen.width;_height=Screen.height;_pending=_geometryPending=true;}
             if(!_pending)return;
             Refreshing=true;
             try
             {
-                Canvas.ForceUpdateCanvases();_pending=false;Version++;
+                Canvas.ForceUpdateCanvases();_pending=false;
+                bool geometryChanged=_geometryPending;_geometryPending=false;
+                if(geometryChanged)Version++;
                 var views=new List<QolLayoutWatcher>(Views);
+                foreach(var view in views)if(view!=null)view.CheckGeometry(false);
+                views.RemoveAll(view=>view==null||!view.NeedsRefresh());
                 views.Sort((a,b)=>Priority(a!=null?a.Target:null).CompareTo(Priority(b!=null?b.Target:null)));
                 foreach(var view in views)if(view!=null)view.Refresh();
                 // Dependent anchors must be final before rebuilding their tooltip trees.
-                CraftIngredientNames.RefreshOpenGeometry();
-                ItemTooltipDetails.RefreshOpenGeometry();
+                if(geometryChanged||views.Count>0)
+                {
+                    TooltipVersion++;
+                    CraftIngredientNames.RefreshOpenGeometry();
+                    ItemTooltipDetails.RefreshOpenGeometry();
+                }
             }
             catch(System.Exception e){_pending=false;Plugin.Log.LogWarning("[qol layout batch] "+e);}
             finally{Refreshing=false;}
@@ -60,7 +71,7 @@ namespace TE2_Qol
                 ||target is InGameRootMenu||target is PlayerInventoryHUD))return;
             var watcher=target.GetComponent<QolLayoutWatcher>();
             if(watcher==null)watcher=target.gameObject.AddComponent<QolLayoutWatcher>();
-            watcher.Target=target;watcher.Invalidate();Changed();
+            watcher.Target=target;watcher.CheckGeometry(true);
         }
         internal static void Reflow(Component target)
         {
@@ -81,21 +92,29 @@ namespace TE2_Qol
     {
         internal Component Target;
         private readonly LayoutRefreshGate _gate=new LayoutRefreshGate();
-        private void OnEnable(){_gate.Invalidate();QolLayoutRefresh.Register(this);}
+        private void OnEnable(){QolLayoutRefresh.Register(this);}
         private void OnDisable(){QolLayoutRefresh.Unregister(this);}
         private void OnDestroy(){QolLayoutRefresh.Unregister(this);}
         private void OnRectTransformDimensionsChange()
         {
             if(QolLayoutRefresh.Refreshing)return;
-            _gate.Invalidate();QolLayoutRefresh.Changed();
+            CheckGeometry(true);
         }
-        internal void Invalidate(){_gate.Invalidate();}
+        internal bool NeedsRefresh(){return Target!=null&&_gate.NeedsRefresh(QolLayoutRefresh.Version,gameObject.activeInHierarchy);}
+        internal void CheckGeometry(bool notify)
+        {
+            if(Target==null)return;
+            var rect=Target.transform as RectTransform;if(rect==null)return;
+            var parent=rect.parent as RectTransform;
+            bool changed=_gate.Observe(rect.rect,parent!=null?parent.rect:rect.rect);
+            if(notify&&changed)QolLayoutRefresh.Changed();
+            if(notify&&NeedsRefresh())QolLayoutRefresh.Wake();
+        }
         internal void Refresh()
         {
-            if(Target==null||!_gate.NeedsRefresh(QolLayoutRefresh.Version,gameObject.activeInHierarchy))return;
-            try{QolLayoutRefresh.Reflow(Target);}
-            catch(System.Exception e){Plugin.Log.LogWarning("[qol layout] "+e);}
-            finally{_gate.Complete(QolLayoutRefresh.Version);}
+            if(!NeedsRefresh())return;
+            try{QolLayoutRefresh.Reflow(Target);CheckGeometry(false);_gate.Complete(QolLayoutRefresh.Version);}
+            catch(System.Exception e){_gate.Invalidate();Plugin.Log.LogWarning("[qol layout] "+e);}
         }
     }
     internal static class QolLayoutPatches

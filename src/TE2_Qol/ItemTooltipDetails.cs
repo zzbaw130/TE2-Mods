@@ -81,7 +81,7 @@ namespace TE2_Qol
             if(_ready)return true;
             _tooltip=tooltip;_root=transform as RectTransform;_reference=tooltip.m_ItemType!=null?tooltip.m_ItemType:tooltip.m_ItemName;
             if(_reference==null||_root.rect.height<=0f||tooltip.m_PrimaryInputContainer==null)return false;
-            _nativeRoot=new RectState(_root);_layoutVersion=QolLayoutRefresh.Version;
+            _nativeRoot=new RectState(_root);_layoutVersion=QolLayoutRefresh.TooltipVersion;
             _frame=_root.rect;_typeArea=NativeInventoryPanels.BoundsIn(_root,_reference.rectTransform);
             Transform footer=tooltip.m_PrimaryInputContainer.transform;while(footer.parent!=_root&&footer.parent!=null)footer=footer.parent;
             _footer=footer as RectTransform;_footerArea=NativeInventoryPanels.BoundsIn(_root,_footer);
@@ -171,7 +171,7 @@ namespace TE2_Qol
         {
             Suspended=false;if(!Initialize(tooltip))return;
             CloseChild();RestoreLayout();
-            if(_layoutVersion!=QolLayoutRefresh.Version)RefreshNativeGeometry();
+            if(_layoutVersion!=QolLayoutRefresh.TooltipVersion)RefreshNativeGeometry();
             _owner=owner;_item=item;_gamer=gamer;_parent=parent;_anchorRect=anchor;
             _craftOwner=parent!=null?parent._craftOwner:craft;
             _ownerRect=owner.transform as RectTransform;_ownerCamera=EventCameraFor(_ownerRect);
@@ -288,7 +288,7 @@ namespace TE2_Qol
             _gap=Mathf.Max(0f,_frame.yMax-title.yMax);
             foreach(var child in _children)if(child.State.Target!=null)
             {child.Area=NativeInventoryPanels.BoundsIn(_root,child.State.Target);child.State=new RectState(child.State.Target);}
-            _layoutVersion=QolLayoutRefresh.Version;
+            _layoutVersion=QolLayoutRefresh.TooltipVersion;
         }
         private sealed class OpenLevel{internal int Item,Index=-1;internal bool Ingredient;internal float Scroll,Products;}
         internal void RefreshGeometry()
@@ -325,7 +325,7 @@ namespace TE2_Qol
         internal static void RefreshOpenGeometry()
         {
             foreach(var view in new List<ItemTooltipDetails>(Roots))
-                if(view!=null&&view.gameObject.activeInHierarchy&&view._layoutVersion!=QolLayoutRefresh.Version)
+                if(view!=null&&view.gameObject.activeInHierarchy&&view._layoutVersion!=QolLayoutRefresh.TooltipVersion)
                 {try{view.RefreshGeometry();}catch(System.Exception e){Plugin.Log.LogWarning("[item layout] "+e);}}
         }
         private Product CreateCard(string name,Transform parent=null)
@@ -565,7 +565,7 @@ namespace TE2_Qol
             if(_item==null)return;
             if(QolLayoutRefresh.Pending)return;
             if(_parent!=null)return;
-            if(_layoutVersion!=QolLayoutRefresh.Version)RefreshGeometry();
+            if(_layoutVersion!=QolLayoutRefresh.TooltipVersion)RefreshGeometry();
             if(_owner==null||!_owner.isActiveAndEnabled){Close();return;}
             if(!UsesMouse()){CloseChild();return;}
             Vector2 pointer=CurrentPointer();

@@ -102,14 +102,14 @@ namespace TE2_Qol
             }
             Localization.OnLanguageChanged+=(Localization.LocalizationEvent)LanguageChanged;
             _ready=true;
-            _layoutVersion=QolLayoutRefresh.Version;
+            _layoutVersion=QolLayoutRefresh.TooltipVersion;
             Plugin.Log.LogInfo("[craft tooltip] ingredient names ready, native="+_frame+" font="+_fontSize);
             return true;
         }
         internal void SetRecipe(CraftManager.Recipe recipe)
         {
             Clear();
-            if(_layoutVersion!=QolLayoutRefresh.Version)RefreshNativeGeometry();
+            if(_layoutVersion!=QolLayoutRefresh.TooltipVersion)RefreshNativeGeometry();
             _recipe=recipe;if(recipe==null)return;
             if(!Active.Contains(this))Active.Add(this);
             float height=0f;bool known=!recipe.m_bHidden||recipe.m_bDiscovered;
@@ -233,7 +233,7 @@ namespace TE2_Qol
         {
             if(!_ready)return;
             if(QolLayoutRefresh.Pending)return;
-            if(_recipe!=null&&_layoutVersion!=QolLayoutRefresh.Version)RefreshGeometry();
+            if(_recipe!=null&&_layoutVersion!=QolLayoutRefresh.TooltipVersion)RefreshGeometry();
             PositionAtRecipe();
             var gamer=TrackingGamer;
             Vector2 pointer=ItemTooltipDetails.Pointer;
@@ -266,7 +266,7 @@ namespace TE2_Qol
                     new Vector4(_icons[0].xMin-_frame.xMin,_footerBounds.yMin-_frame.yMin,
                         _frame.xMax-_icons[_icons.Length-1].xMax,_frame.yMax-bottom),_frame.width);
             }
-            _layoutVersion=QolLayoutRefresh.Version;
+            _layoutVersion=QolLayoutRefresh.TooltipVersion;
         }
         internal void RefreshGeometry()
         {
@@ -278,7 +278,7 @@ namespace TE2_Qol
         internal static void RefreshOpenGeometry()
         {
             foreach(var view in new List<CraftIngredientNames>(Active))
-                if(view!=null&&view.gameObject.activeInHierarchy&&view._layoutVersion!=QolLayoutRefresh.Version)
+                if(view!=null&&view.gameObject.activeInHierarchy&&view._layoutVersion!=QolLayoutRefresh.TooltipVersion)
                 {try{view.RefreshGeometry();}catch(System.Exception e){Plugin.Log.LogWarning("[craft layout] "+e);}}
         }
         internal void RestoreParent()
