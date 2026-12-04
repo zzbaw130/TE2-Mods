@@ -12,10 +12,10 @@ namespace TE2_Qol
         {
             left=right=0f;
             if(panelWidth<=0f||viewport.width<=0f)return false;
-            // 中间占两份，两侧各一份，整体仍以视区中心对称。
-            float space=(viewport.width-2f*panelWidth)/4f;
+            // 左右各两份，中间一份，整体仍以视区中心对称。
+            float space=(viewport.width-2f*panelWidth)/5f;
             if(space<Math.Max(0f,minimumSpace))return false;
-            left=viewport.xMin+space;right=left+panelWidth+2f*space;
+            left=viewport.xMin+2f*space;right=left+panelWidth+space;
             return true;
         }
         internal static Rect AlignTwoRows(Rect available,float leftBottom,int capacity,float inset,float captionInset,float captionHeight,float nativeCell,float gap)
@@ -41,6 +41,8 @@ namespace TE2_Qol
             r.AvailableRows=Math.Max(1,(int)Math.Floor((r.Viewport.height+r.Gap)/(r.Cell+r.Gap)));
             float height = r.Rows*(r.Cell+r.Gap)-r.Gap;
             r.Viewport = new Rect(r.Viewport.xMin,r.Viewport.yMax-height,r.Viewport.width,height);
+            // 可用区域是上限；底板始终按当前行数收紧，不能沿用三行时的空白高度。
+            r.Frame=Rect.MinMaxRect(frame.xMin,r.Viewport.yMin-inset,frame.xMax,frame.yMax);
             float width = Columns*r.Cell+(Columns-1)*r.Gap;
             r.Hand = new Rect(r.Viewport.xMin+(r.Viewport.width-width)*0.5f,frame.yMax+r.Gap,r.Cell,r.Cell);
             return r;

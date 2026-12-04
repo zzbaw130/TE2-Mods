@@ -18,9 +18,9 @@ static class Program
                 Check(!fits,"insufficient width retains native left panel and uses remaining right space");
             else
             {
-                float space=(size.x-2*width)/4f;
-                Check(fits&&Math.Abs(start-viewport.xMin-space)<.01f,"weighted equal-width pair fits current viewport "+size);
-                Check(Math.Abs(end-start-width-2*space)<.01f&&Math.Abs(viewport.xMax-end-width-space)<.01f,"middle space is twice each outer space "+size);
+                float space=(size.x-2*width)/5f;
+                Check(fits&&Math.Abs(start-viewport.xMin-2*space)<.01f,"weighted equal-width pair fits current viewport "+size);
+                Check(Math.Abs(end-start-width-space)<.01f&&Math.Abs(viewport.xMax-end-width-2*space)<.01f,"each outer margin is twice middle space "+size);
             }
         }
         float pairLeft,pairRight;
@@ -28,6 +28,19 @@ static class Program
         Check(BackpackLayout.TryPair(new Rect(640,0,640,720),300,8,out pairLeft,out pairRight)&&pairLeft>=640&&pairRight+300<=1280,"pair stays within an offset player viewport");
         const float cell=122,gap=8;
         var frame=new Rect(0,0,772,660);var nativeCell=new Vector2(cell,cell);var nativeGap=new Vector2(gap,gap);
+        var spacious=DeskPageLayout.Calculate(frame,36,nativeCell,nativeGap,6,12,48,32);
+        Check(spacious.Cell==cell&&Math.Abs(spacious.DrawerHeader.yMin-spacious.DrawerGrid.yMax-48)<.01f,"custom desk retains native label clearance and full cell size");
+        Check(Math.Abs(spacious.DrawerGrid.yMin-spacious.HiddenHeader.yMax-32)<.01f&&Math.Abs(spacious.HiddenHeader.yMin-spacious.HiddenGrid.yMax-48)<.01f,"hidden section retains native section and label spacing");
+        var matching=DeskPageLayout.AlignCombined(frame,36,nativeCell,nativeGap,cell,nativeGap,6,12,spacious.HiddenGrid.yMin,48,32);
+        Check(matching.Aligned&&Math.Abs(matching.HiddenGrid.yMin-spacious.HiddenGrid.yMin)<.01f,"aligned desk retains native gutter proportions");
+        var constrained=DeskPageLayout.AlignCombined(frame,36,nativeCell,nativeGap,cell,nativeGap,6,12,180,48,32);
+        Check(!constrained.Aligned&&constrained.Cell==cell&&Math.Abs(constrained.DrawerHeader.yMin-constrained.DrawerGrid.yMax-48)<.01f,"alignment cannot consume native label clearance");
+        var capacityArea=new Rect(800,0,820,660);
+        var three=BackpackLayout.Calculate(capacityArea,12,12,36,18,cell,gap);
+        var two=BackpackLayout.Calculate(capacityArea,12,12,36,12,cell,gap);
+        var threeAgain=BackpackLayout.Calculate(capacityArea,12,12,36,18,cell,gap);
+        Check(two.Rows==2&&three.Rows==3&&Math.Abs(three.Frame.height-two.Frame.height-cell-gap)<.01f,"18 to 12 slots immediately removes exactly one background row");
+        Check(Math.Abs(two.Viewport.yMin-two.Frame.yMin-12)<.01f&&threeAgain.Frame==three.Frame&&Inside(capacityArea,two.Frame),"background hugs two rows and restores three rows without stale height");
         var narrow=new Rect(800,0,400,660);
         var bag=BackpackLayout.Calculate(narrow,12,12,36,12,cell,gap);
         Check(bag.Cell<cell&&bag.Gap<gap&&Inside(narrow,bag.Viewport),"narrow backpack fits remaining space");

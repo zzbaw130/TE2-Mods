@@ -10,8 +10,10 @@ Reuse valid window layouts on ordinary reopen. Reflow only on first display or a
 优化界面刷新开销：普通再次打开直接复用有效布局，只有首次显示或真实布局失效才重排；过滤重复尺寸通知，避免刷新其他未失效窗口。
 Keep desk cells independent of the backpack at low resolutions. Scale backpack cells and spacing together within the remaining area; align panels only when native-sized cells fit without shrinking the desk.
 修复低分辨率下工作台格子过小及间距过大的问题：左侧独立保留原生尺寸，原版容量无法对齐时恢复原生布局；右侧背包在剩余空间内同比缩放格子与间距，仅在完整原生格子可容纳且无需压缩左侧时对齐。
-Use equal-width panels when the player viewport fits both native panels, with the middle gap twice each outer margin. Otherwise preserve the native left panel and scale the backpack within the remaining space.
-双面板空间足够时左右等宽，留白按中间2份、左右各1份分配：外边距=(ws-2×wp)/4，中间间距为其两倍；放不下时恢复左侧原生位置与尺寸，右侧按剩余空间缩放。
+Use equal-width panels when the player viewport fits both native panels, with each outer margin twice the middle gap. Otherwise preserve the native left panel and scale the backpack within the remaining space.
+双面板空间足够时左右等宽，留白按左2、中间1、右2分配：中间间距=(ws-2×wp)/5，两侧外边距为其两倍；放不下时恢复左侧原生位置与尺寸，右侧按剩余空间缩放。
 Match backpack slot borders, state sprites and internal icon/durability layout to native desk slots while preserving backpack controls; restore the original HUD appearance when returning to native inventory.
-右侧背包格子复用原生工作台的边框、状态皮肤及图标/耐久文字内部布局，避免等宽面板中的格子视觉大小不一致；保留背包交互，回到原生背包时恢复原HUD外观。"
+右侧背包格子复用原生工作台的边框、状态皮肤及图标/耐久文字内部布局，避免等宽面板中的格子视觉大小不一致；保留背包交互，回到原生背包时恢复原HUD外观。
+Preserve native desk label and section spacing in custom layouts. Fit the backpack background to its current row count immediately when capacity changes.
+自定义工作台复用原生标签下方和分区之间的留白；背包背景按当前实际行数收紧，容量切换时立即更新底板高度。"
 }

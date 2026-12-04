@@ -14,6 +14,7 @@ namespace TE2_Qol
             internal readonly Dictionary<Selectable,Navigation> Navigation=new Dictionary<Selectable,Navigation>();
             internal InventoryItem[] Drawer,Hidden;
             internal Vector2 Cell,Gap;
+            internal Vector2 Gutters;
             internal Rect Header,Title,Area;
             internal Sprite Splitter;
             internal Selectable Top,Left,Right,Bottom;
@@ -65,6 +66,10 @@ namespace TE2_Qol
             Rect header=NativeInventoryPanels.BoundsIn(root,desk.m_DrawerParent.transform.Find("Backer") as RectTransform);
             Rect title=NativeInventoryPanels.BoundsIn(root,desk.m_DrawerParent.transform.Find("Title") as RectTransform);
             Rect bottom=NativeInventoryPanels.BoundsIn(root,desk.m_HiddenCompartementParent.transform.Find("ItemList") as RectTransform);
+            Rect drawerGrid=NativeInventoryPanels.BoundsIn(root,grid.transform as RectTransform);
+            Rect hiddenHeader=NativeInventoryPanels.BoundsIn(root,desk.m_HiddenCompartementParent.transform.Find("Backer") as RectTransform);
+            s.Gutters=new Vector2((Mathf.Max(0f,header.yMin-drawerGrid.yMax)+Mathf.Max(0f,hiddenHeader.yMin-bottom.yMax))*.5f,
+                Mathf.Max(0f,drawerGrid.yMin-hiddenHeader.yMax))/root.rect.height;
             s.Header=Normalized(header,root.rect);s.Title=Normalized(title,root.rect);
             s.Area=Normalized(Rect.MinMaxRect(header.xMin,bottom.yMin,header.xMax,header.yMin-grid.spacing.y),root.rect);
             var splitter=desk.transform.Find("TabSplitter");if(splitter!=null)s.Splitter=splitter.GetComponent<T17Image>().sprite;
@@ -169,10 +174,11 @@ namespace TE2_Qol
             int drawer=Plugin.DrawerCapacity(),concealed=CanViewHidden(desk)?Plugin.HiddenCapacity():0;
             int shownDrawer=hidden?0:drawer,shownHidden=splitPages&&!hidden?0:concealed;
             var root=desk.transform as RectTransform;Rect header=Expanded(s.Header,root.rect),area=Expanded(s.Area,root.rect);
-            var layout=DeskPageLayout.Calculate(Rect.MinMaxRect(header.xMin,area.yMin,header.xMax,header.yMax),header.height,s.Cell,s.Gap,shownDrawer,shownHidden);
+            var gutters=s.Gutters*root.rect.height;
+            var layout=DeskPageLayout.Calculate(Rect.MinMaxRect(header.xMin,area.yMin,header.xMax,header.yMax),header.height,s.Cell,s.Gap,shownDrawer,shownHidden,gutters.x,gutters.y);
             Rect last;float bagCell;Vector2 bagGap;
             if(!splitPages&&AlignsBackpack()&&InventoryPaging.TryGrid(Information(desk).m_PlayerInventoryMenu,root,out last,out bagCell,out bagGap))
-                layout=DeskPageLayout.AlignCombined(Rect.MinMaxRect(header.xMin,area.yMin,header.xMax,header.yMax),header.height,s.Cell,s.Gap,bagCell,bagGap,shownDrawer,shownHidden,last.yMin);
+                layout=DeskPageLayout.AlignCombined(Rect.MinMaxRect(header.xMin,area.yMin,header.xMax,header.yMax),header.height,s.Cell,s.Gap,bagCell,bagGap,shownDrawer,shownHidden,last.yMin,gutters.x,gutters.y);
             if(CapacityPolicy.NativeDesk(drawer,concealed)&&!layout.Aligned)
             {Restore(desk);DeskTitleText.Restore(desk);return;}
             if(shownDrawer>0)LayoutSection(desk,desk.m_DrawerParent,s,layout.DrawerHeader,layout.DrawerGrid,layout.Cell,layout.Gap);
