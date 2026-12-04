@@ -96,7 +96,7 @@ namespace TE2_Qol
             }
             if (!found) top = left.center.y;
             Rect area=Rect.MinMaxRect(left.xMax + space, safe.yMin + space, safe.xMax - space, top - space);
-            return BackpackLayout.AlignTwoRows(area,left.yMin,Plugin.BackpackCapacity());
+            return BackpackLayout.AlignTwoRows(area,left.yMin,Plugin.BackpackCapacity(),HorizontalInset,CaptionTopInset,CaptionHeight,NativeCell,NativeGap);
         }
         internal GameObject CloneBackground(Transform parent)
         {

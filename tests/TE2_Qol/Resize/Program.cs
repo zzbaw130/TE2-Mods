@@ -7,8 +7,35 @@ static class Program
     static int count;
     static void Check(bool condition,string message){if(!condition)throw new Exception(message);count++;}
     static bool Inside(Rect outer,Rect inner){return inner.xMin>=outer.xMin-.01f&&inner.xMax<=outer.xMax+.01f&&inner.yMin>=outer.yMin-.01f&&inner.yMax<=outer.yMax+.01f;}
-    static void Main()
+    static void StorageLayout()
     {
+        const float cell=122,gap=8;
+        var frame=new Rect(0,0,772,660);var nativeCell=new Vector2(cell,cell);var nativeGap=new Vector2(gap,gap);
+        var narrow=new Rect(800,0,400,660);
+        var bag=BackpackLayout.Calculate(narrow,12,12,36,12,cell,gap);
+        Check(bag.Cell<cell&&bag.Gap<gap&&Inside(narrow,bag.Viewport),"narrow backpack fits remaining space");
+        Check(Math.Abs(bag.Cell/cell-bag.Gap/gap)<.0001f,"backpack cells and gaps scale proportionally");
+        Check(Math.Abs(6*bag.Cell+5*bag.Gap-bag.Viewport.width)<.01f,"six narrow columns fill available width without extra spacing");
+        var unaligned=BackpackLayout.AlignTwoRows(narrow,150,12,12,12,36,cell,gap);
+        Check(unaligned==narrow,"narrow backpack retains independent bottom");
+        var wide=new Rect(800,0,820,660);
+        Check(BackpackLayout.AlignTwoRows(wide,150,12,12,12,36,cell,gap).yMin==150,"native-sized backpack may align bottom");
+        Check(BackpackLayout.AlignTwoRows(wide,450,12,12,12,36,cell,gap)==wide,"height-constrained backpack does not force alignment");
+        foreach(var counts in new[]{new[]{6,12},new[]{12,6}})
+        {
+            var left=DeskPageLayout.AlignCombined(frame,36,nativeCell,nativeGap,bag.Cell,new Vector2(bag.Gap,bag.Gap),counts[0],counts[1],100);
+            Check(!left.Aligned&&left.Cell==cell&&left.Gap==nativeGap,"narrow backpack leaves native desk cells/gaps independent");
+            Check(Inside(frame,left.DrawerGrid)&&Inside(frame,left.HiddenGrid),"independent desk rows stay within native panel");
+            var aligned=DeskPageLayout.AlignCombined(frame,36,nativeCell,nativeGap,cell,nativeGap,counts[0],counts[1],100);
+            Check(aligned.Aligned&&aligned.Cell==cell&&aligned.Gap==nativeGap&&Math.Abs(aligned.HiddenGrid.yMin-100)<.01f,"roomy layout aligns without changing native cells/gaps");
+            var shortAlign=DeskPageLayout.AlignCombined(frame,36,nativeCell,nativeGap,cell,nativeGap,counts[0],counts[1],350);
+            Check(!shortAlign.Aligned&&shortAlign.Cell==cell,"alignment cannot shrink desk to meet backpack bottom");
+        }
+        Console.WriteLine(count+" focused storage layout checks passed (geometry; no Unity runtime).");
+    }
+    static void Main(string[] args)
+    {
+        if(args.Contains("--storage-layout")){StorageLayout();return;}
         var gate=new LayoutRefreshGate();
         Check(gate.NeedsRefresh(1,true),"first display reflows");gate.Complete(1);
         Check(!gate.NeedsRefresh(1,true),"unchanged view stays idle");

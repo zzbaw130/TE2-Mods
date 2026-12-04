@@ -7,18 +7,20 @@ namespace TE2_Qol
         internal Rect DrawerHeader,DrawerGrid,HiddenHeader,HiddenGrid;
         internal float Cell;
         internal Vector2 Gap;
-        internal static DeskPageLayout AlignCombined(Rect frame,float headerHeight,float cell,Vector2 rowGap,int drawer,int hidden,float bottom)
+        internal bool Aligned;
+        internal static DeskPageLayout AlignCombined(Rect frame,float headerHeight,Vector2 nativeCell,Vector2 nativeGap,float bagCell,Vector2 rowGap,int drawer,int hidden,float bottom)
         {
+            var original=Calculate(frame,headerHeight,nativeCell,nativeGap,drawer,hidden);
             int a=(drawer+CapacityPolicy.Columns-1)/CapacityPolicy.Columns,b=(hidden+CapacityPolicy.Columns-1)/CapacityPolicy.Columns;
-            if(a==0||b==0||a+b!=3||bottom>=frame.yMax)return Calculate(frame,headerHeight,new Vector2(cell,cell),rowGap,drawer,hidden);
-            var r=new DeskPageLayout();r.Cell=Math.Min(cell,frame.width/CapacityPolicy.Columns);
+            // 右侧缩小时不能带着左侧缩小；对齐也不能挤压左侧原生格子或间距。
+            if(a==0||b==0||a+b!=3||bottom>=frame.yMax||bagCell<nativeCell.x-.01f||original.Cell<nativeCell.x-.01f)return original;
+            var r=new DeskPageLayout{Cell=original.Cell,Gap=new Vector2(nativeGap.x,rowGap.y)};
             bottom=Math.Max(frame.yMin,bottom);
             float available=frame.yMax-bottom;
             float content=3*r.Cell+rowGap.y+2*headerHeight;
-            if(content>available){r.Cell=Math.Min(r.Cell,(available-rowGap.y-2*headerHeight)/3f);content=3*r.Cell+rowGap.y+2*headerHeight;}
-            if(r.Cell<=0)return Calculate(frame,headerHeight,new Vector2(cell,cell),rowGap,drawer,hidden);
+            if(content+3*nativeGap.y>available)return original;
             float space=(available-content)/3f;
-            r.Gap=new Vector2(Math.Max(0f,(frame.width-CapacityPolicy.Columns*r.Cell)/(CapacityPolicy.Columns-1)),rowGap.y);
+            r.Aligned=true;
             float top=frame.yMax;
             r.DrawerHeader=new Rect(frame.xMin,top-headerHeight,frame.width,headerHeight);top-=headerHeight+space;
             float height=a*r.Cell+(a-1)*r.Gap.y;

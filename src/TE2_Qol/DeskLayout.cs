@@ -172,7 +172,9 @@ namespace TE2_Qol
             var layout=DeskPageLayout.Calculate(Rect.MinMaxRect(header.xMin,area.yMin,header.xMax,header.yMax),header.height,s.Cell,s.Gap,shownDrawer,shownHidden);
             Rect last;float bagCell;Vector2 bagGap;
             if(!splitPages&&AlignsBackpack()&&InventoryPaging.TryGrid(Information(desk).m_PlayerInventoryMenu,root,out last,out bagCell,out bagGap))
-                layout=DeskPageLayout.AlignCombined(Rect.MinMaxRect(header.xMin,area.yMin,header.xMax,header.yMax),header.height,bagCell,bagGap,shownDrawer,shownHidden,last.yMin);
+                layout=DeskPageLayout.AlignCombined(Rect.MinMaxRect(header.xMin,area.yMin,header.xMax,header.yMax),header.height,s.Cell,s.Gap,bagCell,bagGap,shownDrawer,shownHidden,last.yMin);
+            if(CapacityPolicy.NativeDesk(drawer,concealed)&&!layout.Aligned)
+            {Restore(desk);DeskTitleText.Restore(desk);return;}
             if(shownDrawer>0)LayoutSection(desk,desk.m_DrawerParent,s,layout.DrawerHeader,layout.DrawerGrid,layout.Cell,layout.Gap);
             if(shownHidden>0)LayoutSection(desk,desk.m_HiddenCompartementParent,s,layout.HiddenHeader,layout.HiddenGrid,layout.Cell,layout.Gap);
             desk.m_DrawerParent.SetActive(shownDrawer>0);desk.m_HiddenCompartementParent.SetActive(shownHidden>0);

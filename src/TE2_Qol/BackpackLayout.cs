@@ -6,12 +6,15 @@ namespace TE2_Qol
     {
         internal const int Columns = CapacityPolicy.Columns;
         internal Rect Frame, Title, Viewport, Hand;
-        internal float Cell;
+        internal float Cell, Gap;
         internal int Rows, AvailableRows;
-        internal static Rect AlignTwoRows(Rect available,float leftBottom,int capacity)
+        internal static Rect AlignTwoRows(Rect available,float leftBottom,int capacity,float inset,float captionInset,float captionHeight,float nativeCell,float gap)
         {
             if(capacity==Columns*2 && leftBottom>available.yMin && leftBottom<available.yMax)
-                return Rect.MinMaxRect(available.xMin,leftBottom,available.xMax,available.yMax);
+            {
+                var aligned=Rect.MinMaxRect(available.xMin,leftBottom,available.xMax,available.yMax);
+                if(Calculate(aligned,inset,captionInset,captionHeight,capacity,nativeCell,gap).Cell>=nativeCell-.01f)return aligned;
+            }
             return available;
         }
         internal static BackpackLayout Calculate(Rect frame, float inset, float captionInset, float captionHeight,
@@ -20,15 +23,16 @@ namespace TE2_Qol
             var r = new BackpackLayout { Frame = frame };
             r.Title = new Rect(frame.xMin+inset, frame.yMax-captionInset-captionHeight, frame.width-inset*2f, captionHeight);
             r.Viewport = Rect.MinMaxRect(frame.xMin+inset,frame.yMin+inset,frame.xMax-inset,r.Title.yMin-gap);
-            r.Cell = Math.Min(nativeCell,(r.Viewport.width-(Columns-1)*gap)/Columns);
-            r.AvailableRows = Math.Max(1,(int)Math.Floor((r.Viewport.height+gap)/(r.Cell+gap)));
             r.Rows = Math.Max(1,(capacity+Columns-1)/Columns);
-            // 使用实际行数分配可用高度，不建立滚动容器。
-            if (r.Rows > r.AvailableRows) r.Cell = Math.Min(r.Cell,(r.Viewport.height-(r.Rows-1)*gap)/r.Rows);
-            float height = r.Rows*(r.Cell+gap)-gap;
+            // 与原生网格一致：单元格和间距使用同一个缩放系数。
+            float scale=Math.Min(1f,r.Viewport.width/(Columns*nativeCell+(Columns-1)*gap));
+            scale=Math.Min(scale,r.Viewport.height/(r.Rows*nativeCell+(r.Rows-1)*gap));
+            r.Cell=nativeCell*scale;r.Gap=gap*scale;
+            r.AvailableRows=Math.Max(1,(int)Math.Floor((r.Viewport.height+r.Gap)/(r.Cell+r.Gap)));
+            float height = r.Rows*(r.Cell+r.Gap)-r.Gap;
             r.Viewport = new Rect(r.Viewport.xMin,r.Viewport.yMax-height,r.Viewport.width,height);
-            float width = Columns*r.Cell+(Columns-1)*gap;
-            r.Hand = new Rect(r.Viewport.xMin+(r.Viewport.width-width)*0.5f,frame.yMax+gap,r.Cell,r.Cell);
+            float width = Columns*r.Cell+(Columns-1)*r.Gap;
+            r.Hand = new Rect(r.Viewport.xMin+(r.Viewport.width-width)*0.5f,frame.yMax+r.Gap,r.Cell,r.Cell);
             return r;
         }
     }

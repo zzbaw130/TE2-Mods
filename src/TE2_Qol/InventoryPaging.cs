@@ -125,7 +125,7 @@ namespace TE2_Qol
             hand.offsetMin=Vector2.zero;hand.offsetMax=Vector2.zero;
             p.Title.SetNonLocalizedText(QolText.Owned("HUD.Tutorial.UseInventoryHeader",name));
             NativeTypography.Fit(p.Title,p.TitleFont,false);
-            p.Grid.cellSize=new Vector2(l.Cell,l.Cell);p.Grid.spacing=new Vector2(p.Shell.NativeGap,p.Shell.NativeGap);
+            p.Grid.cellSize=new Vector2(l.Cell,l.Cell);p.Grid.spacing=new Vector2(l.Gap,l.Gap);
             p.Grid.ForceRefresh();LayoutRebuilder.ForceRebuildLayoutImmediate(p.Content);
             p.Area=area;p.LastCapacity=p.Items.Length;p.PlayerName=name;p.Language=QolText.Language;
             DeskLayout.BackpackChanged(p.Menu);
@@ -138,7 +138,8 @@ namespace TE2_Qol
             var first=NativeInventoryPanels.BoundsIn(space,p.Items[0].transform as RectTransform);
             var second=NativeInventoryPanels.BoundsIn(space,p.Items[SlotsPerPage].transform as RectTransform);
             last=NativeInventoryPanels.BoundsIn(space,p.Items[(p.Items.Length-1)/SlotsPerPage*SlotsPerPage].transform as RectTransform);
-            cell=first.height;gap=new Vector2(p.Shell.NativeGap,Mathf.Max(0f,first.yMin-second.yMax));
+            var next=NativeInventoryPanels.BoundsIn(space,p.Items[1].transform as RectTransform);
+            cell=first.height;gap=new Vector2(Mathf.Max(0f,next.xMin-first.xMax),Mathf.Max(0f,first.yMin-second.yMax));
             return cell>0f;
         }
         internal static void Tick(PlayerInventoryMenu menu)
