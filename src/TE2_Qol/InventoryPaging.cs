@@ -158,6 +158,7 @@ namespace TE2_Qol
         {
             RetryAfter.Remove(menu);
             Panel p;if(!Panels.TryGetValue(menu,out p))return;
+            p.Shell.RestorePosition();
             foreach(var slot in menu.GetComponentsInChildren<InventoryItem>(true))slot.transform.SetParent(menu.transform,false);
             if(p.Frame!=null)UnityEngine.Object.DestroyImmediate(p.Frame.gameObject);
             if(p.HandHost!=null)UnityEngine.Object.DestroyImmediate(p.HandHost.gameObject);

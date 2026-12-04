@@ -9,6 +9,23 @@ static class Program
     static bool Inside(Rect outer,Rect inner){return inner.xMin>=outer.xMin-.01f&&inner.xMax<=outer.xMax+.01f&&inner.yMin>=outer.yMin-.01f&&inner.yMax<=outer.yMax+.01f;}
     static void StorageLayout()
     {
+        foreach(var size in new[]{new Vector2(1280,720),new Vector2(1280,800),new Vector2(1024,768),new Vector2(3440,1440),new Vector2(1280,800)})
+        {
+            float scale=size.y/1080f,width=828f*scale,start,end;
+            var viewport=new Rect(37,0,size.x,size.y);
+            bool fits=BackpackLayout.TryPair(viewport,width,8*scale,out start,out end);
+            if(size.x==1024)
+                Check(!fits,"insufficient width retains native left panel and uses remaining right space");
+            else
+            {
+                float space=(size.x-2*width)/3f;
+                Check(fits&&Math.Abs(start-viewport.xMin-space)<.01f,"equal-width pair fits current viewport "+size);
+                Check(Math.Abs(end-start-width-space)<.01f&&Math.Abs(viewport.xMax-end-width-space)<.01f,"all three spaces are equal "+size);
+            }
+        }
+        float pairLeft,pairRight;
+        Check(!BackpackLayout.TryPair(new Rect(0,0,1000,800),500,8,out pairLeft,out pairRight),"no touching panels when minimum spacing cannot fit");
+        Check(BackpackLayout.TryPair(new Rect(640,0,640,720),300,8,out pairLeft,out pairRight)&&pairLeft>=640&&pairRight+300<=1280,"pair stays within an offset player viewport");
         const float cell=122,gap=8;
         var frame=new Rect(0,0,772,660);var nativeCell=new Vector2(cell,cell);var nativeGap=new Vector2(gap,gap);
         var narrow=new Rect(800,0,400,660);
@@ -31,7 +48,17 @@ static class Program
             var shortAlign=DeskPageLayout.AlignCombined(frame,36,nativeCell,nativeGap,cell,nativeGap,counts[0],counts[1],350);
             Check(!shortAlign.Aligned&&shortAlign.Cell==cell,"alignment cannot shrink desk to meet backpack bottom");
         }
-        Console.WriteLine(count+" focused storage layout checks passed (geometry; no Unity runtime).");
+        using(var assembly=AssemblyDefinition.ReadAssembly(Path.Combine(TestPaths.RepoRoot,"src","TE2_Qol","bin","Release","TE2_Qol.dll")))
+        {
+            var shell=assembly.MainModule.Types.Single(t=>t.Name=="NativeInventoryPanels");
+            var position=shell.Methods.Single(m=>m.Name=="PositionPair");
+            var calls=position.Body.Instructions.Where(i=>i.Operand is MethodReference).Select(i=>(MethodReference)i.Operand).ToList();
+            Check(calls.Any(m=>m.Name=="TryPair")&&calls.Any(m=>m.Name=="set_anchoredPosition"),"native left panel uses pair formula to move");
+            Check(!calls.Any(m=>new[]{"set_sizeDelta","set_localScale","set_anchorMin","set_anchorMax"}.Contains(m.Name)),"pair positioning does not resize native left panel");
+            var reset=assembly.MainModule.Types.Single(t=>t.Name=="InventoryPaging").Methods.Single(m=>m.Name=="ResetAll");
+            Check(reset.Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.Name=="RestorePosition"),"leaving expanded inventory restores native menu position");
+        }
+        Console.WriteLine(count+" focused storage layout checks passed (geometry/IL; no Unity runtime).");
     }
     static void Main(string[] args)
     {

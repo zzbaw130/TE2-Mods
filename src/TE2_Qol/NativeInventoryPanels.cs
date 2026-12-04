@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.UI;
 namespace TE2_Qol
 {
-    // 只复制皮肤引用；原版左侧矩形、页签与所有页面始终不变。
+    // 左侧仅平移整个菜单；保留原生尺寸和内部布局，恢复原生背包时还原位置。
     internal sealed class NativeInventoryPanels
     {
         internal RectTransform MenuPanel, MainPanel, SafeZone;
@@ -21,6 +21,8 @@ namespace TE2_Qol
         private Transform _hudScope,_menuScope;
         private bool _needsHudBinding;
         private float _nextHudBinding;
+        private float _nativeMenuX;
+        private bool _pairPositioned;
         internal static NativeInventoryPanels Find(Transform scope)
         {
             RectTransform menu = null, main = null;
@@ -38,6 +40,7 @@ namespace TE2_Qol
                 HiddenList = body.Find("Desk/Hidden Compartment/ItemList") as RectTransform,
                 Splitter = body.Find("Desk/TabSplitter") as RectTransform };
             result.NativeGrid = result.DrawerList.GetComponent<T17GridLayoutGroup>();
+            result._nativeMenuX=menu.anchoredPosition.x;
             result.NativeCell = result.NativeGrid.cellSize.x;
             result.NativeGap = result.NativeGrid.spacing.x;
             Rect frame = BoundsIn(main, b as RectTransform), title = BoundsIn(main, result.Caption.transform as RectTransform);
@@ -76,10 +79,36 @@ namespace TE2_Qol
                 }
             }
         }
+        private bool PositionPair()
+        {
+            var viewport=SafeZone.parent as RectTransform;
+            if(viewport==null){RestorePosition();return false;}
+            Rect left=BoundsIn(viewport,Background.rectTransform);
+            float start,end;
+            float minimumSpace=NativeGap*left.width/Background.rectTransform.rect.width;
+            if(!BackpackLayout.TryPair(viewport.rect,left.width,minimumSpace,out start,out end))
+            {RestorePosition();return false;}
+            float delta=start-left.xMin;
+            if(Mathf.Abs(delta)>.01f)
+            {
+                var parent=MenuPanel.parent;
+                Vector3 offset=parent.InverseTransformVector(viewport.TransformVector(new Vector3(delta,0f,0f)));
+                var position=MenuPanel.anchoredPosition;position.x+=offset.x;MenuPanel.anchoredPosition=position;
+                _pairPositioned=true;
+            }
+            return true;
+        }
+        internal void RestorePosition()
+        {
+            if(!_pairPositioned||MenuPanel==null)return;
+            var position=MenuPanel.anchoredPosition;position.x=_nativeMenuX;MenuPanel.anchoredPosition=position;
+            _pairPositioned=false;
+        }
         internal Rect BackpackArea(RectTransform root)
         {
             // 只在 HUD 尚未准备好或被替换时重绑；正常每帧只读取已缓存控件的几何信息。
             if((_stars.Count==0||_needsHudBinding)&&Time.unscaledTime>=_nextHudBinding)BindHud(_hudPlayer,true);
+            bool paired=PositionPair();
             Rect left = BoundsIn(root, Background.transform as RectTransform), safe = BoundsIn(root, SafeZone);
             float inset = HorizontalInset * left.width / (Background.transform as RectTransform).rect.width;
             float space = inset - NativeGap;
@@ -96,6 +125,13 @@ namespace TE2_Qol
             }
             if (!found) top = left.center.y;
             Rect area=Rect.MinMaxRect(left.xMax + space, safe.yMin + space, safe.xMax - space, top - space);
+            if(paired)
+            {
+                Rect viewport=BoundsIn(root,SafeZone.parent as RectTransform);
+                float start,end;
+                if(BackpackLayout.TryPair(viewport,left.width,0f,out start,out end))
+                    area=Rect.MinMaxRect(end,area.yMin,end+left.width,area.yMax);
+            }
             return BackpackLayout.AlignTwoRows(area,left.yMin,Plugin.BackpackCapacity(),HorizontalInset,CaptionTopInset,CaptionHeight,NativeCell,NativeGap);
         }
         internal GameObject CloneBackground(Transform parent)

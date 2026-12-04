@@ -8,6 +8,15 @@ namespace TE2_Qol
         internal Rect Frame, Title, Viewport, Hand;
         internal float Cell, Gap;
         internal int Rows, AvailableRows;
+        internal static bool TryPair(Rect viewport,float panelWidth,float minimumSpace,out float left,out float right)
+        {
+            left=right=0f;
+            if(panelWidth<=0f||viewport.width<=0f)return false;
+            float space=(viewport.width-2f*panelWidth)/3f;
+            if(space<Math.Max(0f,minimumSpace))return false;
+            left=viewport.xMin+space;right=left+panelWidth+space;
+            return true;
+        }
         internal static Rect AlignTwoRows(Rect available,float leftBottom,int capacity,float inset,float captionInset,float captionHeight,float nativeCell,float gap)
         {
             if(capacity==Columns*2 && leftBottom>available.yMin && leftBottom<available.yMax)
