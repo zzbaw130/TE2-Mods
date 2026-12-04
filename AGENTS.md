@@ -23,6 +23,7 @@
 - 发布逻辑的离线检查集中tests/CrossMod/Release，所有外部进程必须模拟；修改上传逻辑不自动升级业务模组、安装游戏DLL或运行真实发布。
 
 - Steam发布信息只在持久化VDF维护，不恢复重复填写ID/标题/介绍的命令行流程。每次生成或更新模组发行内容，必须同步更新changelog（现有对应Update VDF的changenote）：只保留最新待上传版本号，累计记录自上次成功上传以来的全部改动；多次构建/升级但未上传时，更新版本号并合并旧改动，不因再次构建、预览或上传失败而清空。确认成功上传后，下一轮以该已上传版本为基线重新累计。首次发布使用Create时也同步对应changenote。标准VDF没有语义化version字段，实际版本以DLL为准，版本号写在changenote正文，不擅自加入无效的version字段或新增重复元数据文件。
+- changelog仅用简短中文，统一采用“版本号：简要改动”的格式。围绕玩家可感知的变化概括，同类修改归并，例如“优化不同分辨率下背包与工作台的显示”；不写英文对照、技术实现、验证过程或逐轮修复细节。仍累计全部未上传改动，但可合并为一句或少量简短说明，不重复列历史版本号。此规则仅针对changelog，不改变工坊description的双语要求。
 - 工坊只使用Create/Update双VDF：Create包含完整首次发布信息，其publishedfileid为唯一判断依据，0选Create，非0选Update并将真实ID同步到Update。Update默认仅appid/publishedfileid/contentfolder/changenote，用户自由添加每次要更新的其他字段，省略的标题/描述/封面/可见性不提交。移除旧的自动注释、恢复注释与原文合并逻辑，不新增临时上传VDF或第三份元数据。首次上传即使后续失败但已写回ID，也同步并保留，防止重复创建；不删除Create或将真实ID重置0。
 - 五个工坊模组的预览素材保存在各自src/<项目名>/preview.jpg并纳入Git，Release构建复制到模组发布根目录；Create指向发布图片，Update按需添加previewfile。根preview.jpg由Steam作为封面使用，AutoLoad不会将其同步到游戏；独立LanServer不新增工坊封面/VDF。用户提供的Create标题使用TE2 - <名称>，引用已构建的preview.jpg；脚本不补齐元数据。
 - description/changenote在VDF引号内使用真实换行与Steam BBCode，上传脚本保留原文；本地旧转义兼容不代表SteamCMD已实测支持反斜杠n。按实际结果区分未上传、上传成功及网页排版验证，不能把离线解析或SteamCMD本地写回说成平台排版验证。精确生成提示词和素材规则见docs/README-Previews.md。

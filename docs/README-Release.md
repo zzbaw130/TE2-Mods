@@ -42,6 +42,8 @@ Create 的 ID 为 0 时提交 Create；非 0 时提交 Update，并仅将 Create
 
 需要修改页面时在 Update 加入 title、description、previewfile 或 visibility；要保留网页值就省略对应字段，不要填空字符串。每次更新发行内容都要更新changelog，统一维护在对应Update VDF的changenote：正文仅列最新待上传版本号，合并自上次成功上传以来的全部改动。连续修改多个版本但尚未上传时保留先前改动，只替换版本标题并追加/归并说明；构建、预览和失败上传不清空。确认成功上传后的下一轮才重新累计；首次发布选中Create时也同步其changenote。脚本不复制其他字段、不自动注释、不生成临时VDF。标准VDF没有独立语义化version字段，版本号写在changenote正文并与DLL一致，不新增重复元数据文件。
 
+changelog统一采用“版本号：简要改动”，只写简短中文，概括玩家感知的变化；同类改动合并，不写英文对照、实现细节、测试过程或逐轮修复记录。例如：`1.33.9：优化不同分辨率下背包与工作台的显示。` 未上传改动仍全部归并保留，仅列最新版本号；工坊description继续按既有双语规则维护。
+
 ## 素材与双语描述
 
 预览图在 `src/<项目名>/preview.jpg`，Release 构建复制到 Steam 包根目录，由 VDF 的 previewfile 引用。素材规则见 [预览图说明](README-Previews.md)。
