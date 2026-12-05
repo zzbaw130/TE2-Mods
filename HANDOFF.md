@@ -573,3 +573,10 @@ MapControls.NativeButton在当前输入为手柄时直接返回原版Rewired.Pla
 正式Release构建0警告0错误；Sources --input-prompts 51项、Resize --map-footer 24项，共75项相关离线检查通过。新增Sources直接编译生产钩子，替换Unity对象生命期边界，执行托管null、非null引用但Unity对象已销毁、日志对应的前端标签原生提前返回、已销毁地图标签、有效主菜单正常执行、有效键鼠/手柄地图适配、共享标签恢复、prefix后销毁而postfix跳过等11项回归。未把替身验证写作Unity启动/地图实测通过。
 
 检测到游戏进程仍在运行，已请求用户正常退出后安装修复包；未代为结束或启动游戏。文档和累计简短中文changelog同步更新，未改配置身份、速度或尺度。安装状态以后续记录为准。
+
+
+## 安装主菜单修复后的 QoL 1.36.1（2026-12-05）
+
+用户明确告知游戏已退出并要求安装修复后的QoL1.36.1，暂不上传。确认无TheEscapists2进程；从当前release/steam包安装QoL的DLL、声明、说明共3个文件，仅覆盖游戏BepInEx/plugins/TE2_Qol。安装前核对发行DLL与最新Release构建逐字节一致，Cecil确认MapLegendPatches.Before/After的首个方法调用均为UnityEngine.Object.op_Equality，包含3340899的已销毁文本保护；安装后3个文件逐字节与发行源一致，实际游戏BepInPlugin为1.36.1。ModMenu1.13.0未改动。
+
+安装前后BepInEx/config全部7个现有文件路径/字节一致。未启动/关闭游戏、修改存档、上传、AutoLoad同步或推送；本轮只做安装与成品核对，不把安装成功写成启动或手柄实测通过，等用户重启游戏反馈。
