@@ -580,3 +580,14 @@ MapControls.NativeButton在当前输入为手柄时直接返回原版Rewired.Pla
 用户明确告知游戏已退出并要求安装修复后的QoL1.36.1，暂不上传。确认无TheEscapists2进程；从当前release/steam包安装QoL的DLL、声明、说明共3个文件，仅覆盖游戏BepInEx/plugins/TE2_Qol。安装前核对发行DLL与最新Release构建逐字节一致，Cecil确认MapLegendPatches.Before/After的首个方法调用均为UnityEngine.Object.op_Equality，包含3340899的已销毁文本保护；安装后3个文件逐字节与发行源一致，实际游戏BepInPlugin为1.36.1。ModMenu1.13.0未改动。
 
 安装前后BepInEx/config全部7个现有文件路径/字节一致。未启动/关闭游戏、修改存档、上传、AutoLoad同步或推送；本轮只做安装与成品核对，不把安装成功写成启动或手柄实测通过，等用户重启游戏反馈。
+
+
+## ModMenu 1.13.0：混合模式手柄 A 加入第二名玩家的调查（2026-12-05）
+
+用户反馈已经选择键鼠+手柄，进入关卡按A仍加入第二名本地玩家，询问哪里改动。基线e070135；保持ModMenu1.13.0和QoL1.36.1，不上传/推送；release/upload_steam.py个人差异保留不读取/暂存。用户补充手柄在启动前已连接，按键开始界面用键鼠进入。当前游戏已经退出，BepInEx日志确认Player 1的HUD曾被创建，但不包含Rewired玩家/设备归属证据。
+
+只读核对GlobalSave：按原版加密算法在内存中解密，仅读取Settings:ControlOption，值为0（KeyboardAndPad），没有写回存档或输出其他设置；读取XInput得当前仅slot0连接，不能据此断言没有虚拟设备。源码确认原版PCControlOptionItem.OnApply -> SetPCKeyboardMode控制归属，混合模式把一个手柄移给hasMouse玩家；GlobalStart.CheckForDropInPlayer -> Platform.CheckForAPress读取Start -> T17NetworkManager.RequestSplitscreenPlayer触发本地加入。不能仅凭现有日志确定是设备归属、错误类别映射还是其他输入来源。
+
+git blame确认相关历史改动：1c49299（ModMenu1.10.0）在ControllerControlsPatches.UnifiedPanel统一ShowPCPanel到ShowDesktopPanel；手柄临时映射与类别缓存位于BindingRuntime。近期QoL地图缩放/底栏修复没有调用SetPCKeyboardMode、AddController或RequestSplitscreenPlayer；但尚未证明ModMenu映射缓存就是此次根因，也不应把“未直接修改加入方法”当作排除间接影响的证据。
+
+新增只读InputOwnershipPatches，注册在KeyboardRuntime：模式切换prefix/postfix及Platform.CheckForAPress返回非null时记录[input ownership]，包含当前模式、primary/local的Rewired ID、各玩家手柄ID和硬件名、激活Start类别（标记临时/原生）以及Start实际输入源。不改设备所有权、配置、动作映射或原生加入返回值，不吞按键/禁止本地合作；不逐帧构造日志，捕获诊断自身异常避免打断原版。SDK说明和累计中文changelog同步；正式ModMenu Release构建0警告0错误。本轮是诊断，尚未确认/修复误加入的根因；需要下一次启动后复现并读取新日志。安装结果见后续记录。
