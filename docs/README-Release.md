@@ -70,6 +70,6 @@ SteamCMD直接继承Python所在终端的标准输入、输出和错误流，不
 
 离线验证：`python -B tests/CrossMod/Release/test_release.py -v`。23 项检查全部模拟 SteamCMD，覆盖用户名配置优先级、多选分隔/去重/顺序、批量单进程单次登录/缺失VDF整体拒绝/失败后逐项同步ID、交互选择/默认预览/取消/无效输入重试、账号与工具路径提示、文件/ID缺失报错、Create/Update选择、首次写回及失败后保留ID、可选字段与多行/BOM/CRLF保留、重复准备不改字节、凭据隔离及继承终端输入输出；不打包或实际上传。
 
-AutoLoad 于 2026-12-04 已私密上传，日志确认成功，真实 ID 为 [3850215322](https://steamcommunity.com/sharedfiles/filedetails/?id=3850215322)，两份 VDF 已保留该 ID。其他四个模组仍是 ID 0 的未上传草稿。本轮没有实际上传或安装；真实 Steam 启动链和最终网页排版尚未验证。新上传、公开可见性和其他模组发布都需用户当次授权。
+AutoLoad 于 2026-12-04 已私密上传，日志确认成功，真实 ID 为 [3850215322](https://steamcommunity.com/sharedfiles/filedetails/?id=3850215322)，两份 VDF 已保留该 ID。ModMenu 1.14.0（ID 3850261406）与 QoL 1.37.0（ID 3850262117）已于 2026-12-06 更新成功，SteamCMD 均确认提交成功。各模组后续按真实 VDF ID 选择更新，发布基线记于 HANDOFF.md；真实订阅启动链、当前网页排版和可见性尚未验证。新上传、公开可见性和其他模组发布都需用户当次授权。
 
 参考：[SteamCMD 工坊 VDF 规范](https://partner.steamgames.com/doc/features/workshop/implementation#SteamCmd_Integration)。

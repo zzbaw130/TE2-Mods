@@ -32,7 +32,7 @@
 - description/changenote在VDF引号内使用真实换行与Steam BBCode，上传脚本保留原文；本地旧转义兼容不代表SteamCMD已实测支持反斜杠n。按实际结果区分未上传、上传成功及网页排版验证，不能把离线解析或SteamCMD本地写回说成平台排版验证。精确生成提示词和素材规则见docs/README-Previews.md。
 - 现有和后续新增工坊模组的description统一英中双语：英文先写[h1]Description[/h1]、[h1]Features[/h1]、[h1]Installation and Uninstallation[/h1]，英文结尾后空三行（四个换行符）再写中文[h1]说明[/h1]、[h1]特性[/h1]、[h1]安装与卸载[/h1]。两种语言信息对应、保持简洁，尽量覆盖实际游玩改善；不宣传SDK、协议、缓存或内部实现，不罗列开发细节。必要的前置依赖、启用方式、房主权限和安全卸载步骤应保留，不能为简洁省略首次手动安装或扩容存档收尾要求。
 - 发布状态按实际结果记录：离线准备不等于已上传，私密上传也不等于公开发布或实机验证。仅上传用户明确指定的平台/包/可见性，不能把一次AutoLoad私密上传授权扩大到其他模组；成功后保留SteamCMD写回的真实ID，不回填0，不提交账号、密码或验证码。
-- AutoLoad已于2026-12-04首次按私密设置上传，真实publishedfileid为3850215322，持久化在release/TE2_AutoLoad_Create.vdf，Update已同步同一ID；后续选择Update，不重复创建。其他四个游戏模组仍为未发布草稿。SteamCMD日志已确认上传OK，真实Steam启动链及作者网页的最终描述排版仍未验证；此前一次授权不扩大到新上传、公开发布或其他模组。
+- AutoLoad已于2026-12-04首次按私密设置上传，真实publishedfileid为3850215322，持久化在release/TE2_AutoLoad_Create.vdf，Update已同步同一ID；后续选择Update，不重复创建。ModMenu 1.14.0与QoL 1.37.0已于2026-12-06按用户当次授权更新成功，真实ID以各自VDF为准；每次成功发布基线记录在HANDOFF.md，后续changenote仅累计该基线之后的改动。SteamCMD成功不代表真实订阅启动链、网页排版或公开可见性已验证；此前授权不扩大到未指定模组、可见性或下一次上传。
 
 - AutoLoad两个来源共用已有installed.xml/originals，不扩展运行文件；来源读取失败、Steam未登录或切换目标未下载完成时停止同步并保留原安装，不静默切换到其他来源。真实Steam初始化不得用于普通离线测试；用tests/TE2_AutoLoad --sources隔离替身验证。
 - AutoLoad按包内BepInEx/patchers/TE2_AutoLoad.dll识别自身前置，在待下载/来源切换检查之前跳过整个包、记录Ignored且不登记托管；不依赖标题、工坊ID或DLL版本，不仅跳过core后安装剩余文件。可识别的自身待更新包不得阻止其他模组同步；普通包的core/patchers/config保护不放开。相关BootstrapChecks使用实际release合包和Steam替身，禁止调用真实SDK。
