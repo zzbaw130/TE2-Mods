@@ -6,7 +6,7 @@ using HarmonyLib;
 using UnityEngine;
 namespace TE2_Qol
 {
-    [BepInDependency(TE2_ModMenu.MenuApi.PluginId,"1.11.0")]
+    [BepInDependency(TE2_ModMenu.MenuApi.PluginId,"1.12.0")]
     [BepInPlugin(Id,"TE2_Qol",SessionFrame.Version)]
     public class Plugin:BaseUnityPlugin,TE2_ModMenu.IModLifecycle
     {
@@ -72,7 +72,7 @@ bool save=Cfg.SaveOnConfigSet;Cfg.SaveOnConfigSet=false;
             _harmony=new Harmony(Id+".runtime");
             QolRuntimeCleanup.CaptureExisting();
             PointerRegistration=TE2_ModMenu.KeyboardApi.RegisterPointerFilter(this,"SmartStorage",0,StorageUiAccess.Primary);
-            MapTagRegistration=TE2_ModMenu.KeyboardApi.RegisterInputInheritance(this,"MapTag",TE2_ModMenu.KeyboardPage.Map,TE2_ModMenu.KeyboardPage.Game,new[]{"Tag"},delegate{return true;},delegate(InGameRootMenu root){return Focused;});
+            MapTagRegistration=TE2_ModMenu.InputApi.RegisterInputInheritance(this,"MapTag",TE2_ModMenu.InputPage.Map,TE2_ModMenu.InputPage.Game,new[]{"Tag"},delegate{return true;},delegate(InGameRootMenu root){return Focused;});
             ApplyPatches(typeof(MultiTagPatches));ApplyPatches(typeof(MapTagPatches));
             InputFeatures.Initialize(this,_menu);
             MultiplayerSession.Initialize(restoreOnline);

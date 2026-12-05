@@ -21,15 +21,17 @@ namespace UnityEngine
         private void Attach(Component component){component.gameObject=this;_components[component.GetType()]=component;}
         public T AddComponent<T>() where T:Component,new(){var c=new T();Attach(c);return c;}
         public T GetComponent<T>() where T:class=>_components.Values.OfType<T>().FirstOrDefault();
+        public T GetComponentInParent<T>() where T:class=>GetComponent<T>()??transform.Parent?.gameObject.GetComponentInParent<T>();
         public T[] GetComponentsInChildren<T>() where T:class=>_components.Values.OfType<T>().Concat(transform.Children.SelectMany(c=>c.gameObject.GetComponentsInChildren<T>())).ToArray();
         public void SetActive(bool active){activeInHierarchy=active;}
     }
     public class Transform:Component
     {
-        public List<Transform> Children=new();
-        public void SetParent(Transform parent,bool worldPositionStays){parent.Children.Add(this);}
+        public List<Transform> Children=new();public Transform Parent;
+        public void SetParent(Transform parent,bool worldPositionStays){Parent=parent;parent.Children.Add(this);}
     }
-    public class RectTransform:Transform {public Vector2 anchorMin,anchorMax,pivot,anchoredPosition,sizeDelta;}
+    public class RectTransform:Transform {public Vector2 anchorMin,anchorMax,pivot,anchoredPosition,sizeDelta,offsetMin,offsetMax;}
+    public struct Color {public float r,g,b,a;public Color(float r,float g,float b,float a){this.r=r;this.g=g;this.b=b;this.a=a;}}
     public struct Rect {public float width,height;public Rect(float width,float height){this.width=width;this.height=height;}}
     public class Sprite {public Rect rect;}
     public enum TextAnchor {MiddleRight}

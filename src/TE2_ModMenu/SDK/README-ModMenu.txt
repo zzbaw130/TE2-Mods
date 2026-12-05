@@ -1,8 +1,8 @@
-TE2_ModMenu 1.11.0 —— 模组配置、统一输入、动态提示、配置迁移与生命周期 SDK
+TE2_ModMenu 1.12.0 —— 模组配置、统一输入、动态提示、配置迁移与生命周期 SDK
 
 接入与构建
 需要 BepInEx 5.4.21 x86、游戏原版程序集；目标 net35 / C# 7.3 / Unity 5.5。
-业务模组依赖 [BepInDependency(MenuApi.PluginId,"1.11.0")]，自己的 DLL 和 名称.modmenu.json 放在同一目录；每个模组独立声明。
+业务模组依赖 [BepInDependency(MenuApi.PluginId,"1.12.0")]，自己的 DLL 和 名称.modmenu.json 放在同一目录；每个模组独立声明。
 Awake 中调用 var menu=MenuApi.Load(this,"ExampleMod.modmenu.json")；menu.Get<float>("Gameplay","Rate") 返回菜单使用的同一个 ConfigEntry<float>。
 统一声明负责配置、绑定与显示；游戏业务、玩家归属、房主权限、物品状态仍由模组检查。
 完整可编译示例在 SDK/ExampleMod：Plugin.cs、ExampleMod.modmenu.json，以及独立展示复杂转换的 MigrationExample.cs。
@@ -116,6 +116,15 @@ Transform 跨键时仍以已有目标优先；原地改同一个键可转换单�
 QoL 当前只移除三个已废弃布局项；ModMenu 绑定文件清理旧默认预设标记、归并旧分类记录，保留显式改键及全部手柄档案。既有未识别配置不会凭空清理。
 
 设置声明
+通用手柄设置交互（1.12.0）：开发者使用 settings 声明即可自动获得这些能力，不需另写手柄配置页。
+上下选择模组组头，原生确认键（Xbox默认A）展开/折叠，再上下逐项选择。组头右侧启停按钮使用左右导航到达，不插入纵向配置序列。
+每一行有明确高亮；在数值、布尔、枚举/choices项上，左摇杆或十字键左右直接改变待应用值，遵循步长、范围和只读权限；开关左关右开，按住不反复翻转；点击应用才保存。
+字符串/快捷键等文本项仍使用原生键盘输入框，确认进入编辑；鼠标的输入框、滑条、加减按钮继续有效。
+鼠标指向一行后切为手柄，按动作身份保留对应行，第一下上下移动或确认照常处理，不跳回列表顶部，也不先触发旧设备的改键弹窗。
+角色移动和地图平移分别合并为“移动”，锁定该硬件原生角色移动的左摇杆轴，保留反转/校准，不能改绑或清空。不会把键鼠移动一起锁定。
+历史手柄移动覆盖不再应用，但不删除其他键位记录或重置其他设备；游戏原生档案/存档映射仍不改写。无原生轴可解析的设备保留其现有原生映射，不猜物理轴编号。
+改键弹窗使用普通显示文字，确认/清空/取消各占独立按钮位置，关闭时还原共享原生弹窗的字体、位置、导航和本地化状态。
+
 settings 的 section/key/type/default 必填且不可重复。type 支持 bool/int/float/double/string/shortcut 及本程序集完整枚举名。
 min/max 同时提供；step 为以 min 为起点的正步长。choices 为非空数组，不与 min/max 混用。默认、原版、推荐值应满足范围和步长。
 original/recommended 用于界面预设按钮，省略时使用 default；预设只改变当前展开组的待应用值，应用才保存。
@@ -143,6 +152,11 @@ menu.IsEnabled、menu.SetEnabled(bool)、MenuApi.IsEnabled(pluginId)/SetEnabled(
 默认用原 cfg 的 [ModMenu]/Enabled 保存偏好；可传现有本地 ConfigEntry<bool> 给 SetLifecycle 复用并自动隐藏。业务自行保护 Update、取消长按/协程和释放事件，自己的 Harmony 只 UnpatchSelf。
 
 复用原版输入与指针
+InputApi.RegisterInputInheritance(owner,id,targetPage,sourcePage,actionNames,enabled,available)（1.12.0）统一继承原生动作：参数页面为 InputPage，返回 IDisposable；键鼠和所有所属手柄共同生效，各自沿用原配置。
+例如地图业务借用游戏 Tag：InputApi.RegisterInputInheritance(this,"MapTag",InputPage.Map,InputPage.Game,new[]{"Tag"},()=>true,root=>Focused)。模组 Stop/卸载时 Dispose，业务自行管理启用谓词和实际标记逻辑。
+仅激活被请求的原生动作，不启用同类别的攻击等无关操作；停用/退出目标页面时恢复原始映射和启用状态。它不会自动把鼠标位置转换为手柄光标，也不会代业务拦截原版动作。
+SDK/ExampleMod.AttachMapTagInputs 给出可编译调用示例，未默认启用，调用者须拥有相应业务且保存/释放返回句柄。
+KeyboardApi.RegisterInputInheritance 继续保持原来的键鼠继承范围；旧业务无需更改，只有需要手柄继承的功能改用 InputApi 入口。不要为同一个功能同时注册两份。
 KeyboardApi.GetActionInput(player,actionName,ControllerType) 返回 MappedActionInput {Held,Pulse}；按钮 Pulse 仅按下帧为 1，相对轴保留变化量，禁用/解绑不响应，重复映射不叠加。
 KeyboardApi.GetButtonExcept(player,actionName,excludedDevice) 在接管某类设备业务后保留其他设备路径；不会自动替换游戏业务函数。
 ButtonReleaseGate 每个消费方各持一份；Read(player,action) 按原生映射只交付一次松开，或 Step(down,held,up) 接受其他来源。失焦/关闭页面时 Reset。

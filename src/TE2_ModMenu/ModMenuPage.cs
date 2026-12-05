@@ -63,6 +63,9 @@ namespace TE2_ModMenu
         private ModSetting _hovered;
         private readonly List<EditorRow> _rows = new List<EditorRow>();
         private readonly List<EditorGroup> _groups = new List<EditorGroup>();
+        private readonly MenuFocusMemory _focusMemory=new MenuFocusMemory();
+        private Rewired.Joystick _controller;
+        private bool _controllerReady;
         private static readonly HashSet<string> ExpandedGroups = new HashSet<string>();
         private sealed class EditorGroup
         {
@@ -286,6 +289,9 @@ namespace TE2_ModMenu
                 BuildRows();
                 SetStatus("修改后点击“应用”立即生效。");
                 BindGamer(gamer);
+                _controller=ControllerDevices.Current(gamer.m_RewiredPlayer);
+                _controllerReady=false;
+                if(_controller!=null&&m_TopSelectable!=null)CachedEventSystem.SetSelectedGameObject(m_TopSelectable.gameObject);
             }
             catch (Exception e)
             {
@@ -363,6 +369,20 @@ namespace TE2_ModMenu
         private void Edited() { SetStatus(HasPendingChanges()?"有未应用的修改。":"修改后点击“应用”立即生效。"); }
 
         private static readonly List<ModMenuPage> Pages=new List<ModMenuPage>();
+        internal static void PrepareController(T17RewiredStandaloneInputModule module,T17EventSystem events)
+        {
+            if(events==null||events.AssignedGamer==null||T17DialogBoxManager.HasDialogsForGamer(events.AssignedGamer))return;
+            foreach(var page in Pages){
+                if(page==null||!page.gameObject.activeInHierarchy||page.CurrentGamer!=events.AssignedGamer)continue;
+                var next=ControllerDevices.Current(events.AssignedGamer.m_RewiredPlayer);bool changed=next!=page._controller;page._controller=next;if(next==null)continue;
+                var selected=events.currentSelectedGameObject;var input=selected!=null?selected.GetComponent<InputField>():null;if(input!=null&&input.isFocused)continue;
+                if(changed||!page._controllerReady||selected==null){var target=page._focusMemory.Last;
+                    if(target==null||!target.activeInHierarchy)target=page.m_TopSelectable!=null?page.m_TopSelectable.gameObject:null;
+                    MenuFocusMemory.Handoff(module,events,target);
+                    page._controllerReady=true;
+                }
+            }
+        }
         protected override void Awake(){base.Awake();Pages.Add(this);}
         protected override void OnDestroy(){Pages.Remove(this);base.OnDestroy();}
         internal static void RefreshProvider(string id)
@@ -384,6 +404,7 @@ namespace TE2_ModMenu
             var previous=new List<ModSetting>();
             if(preserveDrafts)foreach(var row in _rows)previous.Add(row.Setting);
             _hovered=null;
+            _focusMemory.Last=null;
             _rows.Clear();_groups.Clear();
             while (_content.childCount > 0) UnityEngine.Object.DestroyImmediate(_content.GetChild(0).gameObject);
             var groups = ModSettingsCatalog.Read();
@@ -419,6 +440,7 @@ namespace TE2_ModMenu
             SetRowRect(group.Rect,0f,height);
             var image=UiFactory.Image(go,null,new Color(_textColor.r,_textColor.g,_textColor.b,.08f),true);
             group.Button=UiFactory.Button(go,image,null);
+            go.AddComponent<MenuFocusTarget>().Configure(_focusMemory,group.Rect,CachedEventSystem,true);
             var title=UiFactory.Node("Title",go.transform);
             var text=UiFactory.Text(title,_font,settings.Name,28,_textColor,TextAnchor.MiddleLeft);
             var rect=title.transform as RectTransform;rect.anchorMin=Vector2.zero;rect.anchorMax=Vector2.one;rect.offsetMin=new Vector2(gap,0);rect.offsetMax=new Vector2(-height*4,0);
@@ -429,6 +451,7 @@ namespace TE2_ModMenu
             rect=toggle.transform as RectTransform;rect.anchorMin=new Vector2(1,0);rect.anchorMax=Vector2.one;rect.pivot=new Vector2(1,.5f);rect.sizeDelta=new Vector2(height*3,0);rect.anchoredPosition=new Vector2(-height,0);
             var background=UiFactory.Image(toggle,null,new Color(_textColor.r,_textColor.g,_textColor.b,.12f),true);
             group.Toggle=UiFactory.Button(toggle,background,null);
+            toggle.AddComponent<MenuFocusTarget>().Configure(_focusMemory,rect,CachedEventSystem,true);
             group.ToggleText=UiFactory.Text(UiFactory.Node("Label",toggle.transform),_font,string.Empty,text.fontSize,_textColor);
             group.ToggleText.resizeTextForBestFit=true;group.ToggleText.resizeTextMinSize=text.fontSize/2;group.ToggleText.resizeTextMaxSize=text.fontSize;
             group.Toggle.onClick.AddListener(delegate{ToggleMod(group);});
@@ -488,7 +511,7 @@ namespace TE2_ModMenu
         {
             var available=new List<Selectable>();var editors=new Dictionary<Selectable,EditorRow>();
             foreach(var group in _groups)
-            {available.Add(group.Button);if(group.Toggle!=null&&group.Toggle.interactable)available.Add(group.Toggle);foreach(var row in group.Rows)if(row.RowRect.gameObject.activeSelf&&!row.Setting.Locked){available.Add(row.First);editors[row.First]=row;}}
+            {available.Add(group.Button);foreach(var row in group.Rows)if(row.RowRect.gameObject.activeSelf&&!row.Setting.Locked){available.Add(row.First);editors[row.First]=row;}}
             for (int i = 0; i < available.Count; i++)
             {
                 var selectable=available[i];EditorRow row;
@@ -496,6 +519,10 @@ namespace TE2_ModMenu
                 Selectable below = i + 1 < available.Count ? available[i + 1] : _apply;
                 if(editors.TryGetValue(selectable,out row))row.Wire(above,below);
                 else{var headerNav=selectable.navigation;headerNav.mode=Navigation.Mode.Explicit;headerNav.selectOnUp=above;headerNav.selectOnDown=below;headerNav.selectOnLeft=null;headerNav.selectOnRight=null;selectable.navigation=headerNav;}
+            }
+            foreach(var group in _groups){
+                var header=group.Button.navigation;header.selectOnRight=group.Toggle.interactable?group.Toggle:null;group.Button.navigation=header;
+                var toggle=header;toggle.selectOnLeft=group.Button;toggle.selectOnRight=null;group.Toggle.navigation=toggle;
             }
             m_TopSelectable = available.Count > 0 ? available[0] : _apply;
             m_BottomSelectable = _apply; m_LeftSelectable = m_TopSelectable; m_RightSelectable = _apply;
@@ -576,8 +603,9 @@ namespace TE2_ModMenu
             private readonly T17StatsSlider _stats;
             private readonly T17Button _minus, _plus;
             private T17InputField _input;
+            private T17Button _focus;
             private bool _refreshing;
-            internal Selectable First { get { return _input != null ? (Selectable)_input : _minus; } }
+            internal Selectable First { get { return _focus; } }
 
             internal EditorRow(ModMenuPage page, GameObject go, ModSetting setting)
             {
@@ -658,6 +686,16 @@ namespace TE2_ModMenu
                 Place(hintGo.transform as RectTransform,Rect.MinMaxRect(rowBounds.xMin,rowBounds.yMin,controlLeft,rowBounds.yMax));
                 UiFactory.Image(hintGo,null,Color.clear,true);
                 var hint=hintGo.AddComponent<SettingHintTarget>();hint.Page=page;hint.Setting=setting;
+                _focus=UiFactory.Button(hintGo,hintGo.GetComponent<T17Image>(),null);
+                var focus=hintGo.AddComponent<MenuFocusTarget>();focus.Configure(page._focusMemory,_rect,page.CachedEventSystem,true);
+                focus.Selected=delegate(bool selected){page.HoverSetting(setting,selected);if(selected)page.Reveal(_rect);};
+                focus.Adjust=delegate(int direction){if(setting.Numeric||setting.Choices!=null){setting.AdjustWithController(direction);Refresh();page.Edited();}};
+                _focus.onClick.AddListener(delegate{
+                    if(setting.Locked)return;
+                    if(_input!=null){page.CachedEventSystem.SetSelectedGameObject(_input.gameObject);_input.ActivateInputField();}
+                    else{setting.Move(1);Refresh();page.Edited();}
+                });
+                go.AddComponent<MenuFocusPointer>().Target=focus;
                 Refresh();
             }
 
@@ -675,6 +713,7 @@ namespace TE2_ModMenu
                 try
                 {
                     _minus.interactable=!Setting.Locked;_plus.interactable=!Setting.Locked;
+                    if(_focus!=null)_focus.interactable=!Setting.Locked;
                     _stats.m_VisibleSlider.interactable=Setting.Numeric&&!Setting.Locked;
                     if(_input!=null)_input.interactable=!Setting.Locked;
                     _stats.SetValue(Mathf.RoundToInt(Setting.Fraction * 100f));
@@ -686,6 +725,8 @@ namespace TE2_ModMenu
 
             internal void Wire(Selectable above, Selectable below)
             {
+                var rowNav=_focus.navigation;rowNav.mode=Navigation.Mode.Explicit;rowNav.selectOnUp=above;rowNav.selectOnDown=below;
+                rowNav.selectOnLeft=rowNav.selectOnRight=null;_focus.navigation=rowNav;
                 if (_input != null)
                 {
                     var inputNav = _input.navigation; inputNav.mode = Navigation.Mode.Explicit;

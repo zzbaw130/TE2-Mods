@@ -5,7 +5,7 @@ using TE2_ModMenu;
 namespace ExampleMod
 {
  [BepInPlugin("ExampleMod","ExampleMod","1.0.0")]
- [BepInDependency(MenuApi.PluginId,"1.11.0")]
+ [BepInDependency(MenuApi.PluginId,"1.12.0")]
  public sealed class Plugin:BaseUnityPlugin
  {
   internal static ConfigEntry<float> Rate;internal static ConfigEntry<bool> ShowHints;internal static MenuConfig Menu;
@@ -22,6 +22,10 @@ namespace ExampleMod
   // with that UI's owning player; the framework handles devices and input gates.
   public static float ReadPreviewAxis(Rewired.Player player)
   {return InputApi.Read(player,"ExampleMod","PreviewAxis").Value;}
+  // Optional: call only if your map feature owns the native Tag behavior.
+  // Keep the handle and Dispose it in Stop. Not enabled by this demo.
+  public IDisposable AttachMapTagInputs()
+  {return InputApi.RegisterInputInheritance(this,"MapTag",InputPage.Map,InputPage.Game,new[]{"Tag"},()=>true,root=>true);}
   // A separate object avoids Unity automatically calling a MonoBehaviour.Start method.
   private sealed class Runtime:IModLifecycle
   {

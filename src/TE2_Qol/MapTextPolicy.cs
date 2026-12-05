@@ -23,7 +23,8 @@ namespace TE2_Qol
                 +"  [IN=UpAFloor] [IN=DownAFloor] "+translate("Map.Floor")
                 +"  [IN=mod:com.trisoil.esc2tweaks/ToggleNpcNames] "+translate("Map.Names")
                 +"  [IN=mod:com.trisoil.esc2tweaks/ToggleLandmarks] "+translate("Map.Places")
-                +"  [IN=Tag] "+translate("Map.Tag");
+                +"  [IN=mod:com.trisoil.esc2tweaks/ToggleFocusedNpcName] "+translate("Map.CurrentNpc")
+                +"  [IN=Tag] "+translate("Map.Tag")+translate("Map.TagHold");
         }
     }
 }

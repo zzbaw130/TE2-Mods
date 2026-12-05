@@ -96,6 +96,7 @@ namespace TE2_Qol
             {_pressed=false;return;}
             if(InputApi.Read(_gamer.m_RewiredPlayer,Plugin.Id,"ToggleNpcNames").Down)_names.ToggleAll();
             if(InputApi.Read(_gamer.m_RewiredPlayer,Plugin.Id,"ToggleLandmarks").Down)_placesVisible=!_placesVisible;
+            if(InputApi.Read(_gamer.m_RewiredPlayer,Plugin.Id,"ToggleFocusedNpcName").Down&&MapCursor.Available(_gamer))_names.Toggle(HitNpc(MapCursor.Position(_map,_gamer,EventCamera)));
             if(!_gamer.m_RewiredPlayer.controllers.hasMouse||_gamer.m_RewiredPlayer.controllers.Mouse==null)return;
             Vector2 pointer=_gamer.m_RewiredPlayer.controllers.Mouse.screenPosition;
             bool inside=RectTransformUtility.RectangleContainsScreenPoint(_map.m_ActiveRawImage.rectTransform,pointer,EventCamera);

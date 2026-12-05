@@ -25,7 +25,7 @@ namespace TE2_ModMenu
         internal void Apply(){foreach(var entry in _pending)ControllerBindingStore.Set(entry.Key,entry.Value);_pending.Clear();}
         private string Raw(ControllerBindingTarget target){string raw;return _pending.TryGetValue(target.Id,out raw)?raw:ControllerBindingStore.Raw(target.Id);}
         private ControllerBinding Read(ControllerBindingTarget target)
-        {ControllerBinding binding;if(target.DefaultBinding!=null)return ControllerBinding.TryParse(Raw(target),out binding)?binding:target.DefaultBinding;return ControllerBindingStore.Read(Raw(target),target.Original,target.Factory);}
+        {ControllerBinding binding;if(target.Original!=null&&ControllerMovement.Locked(ReInput.mapping.GetAction(target.Original.actionId).name))return target.DefaultBinding;if(target.DefaultBinding!=null)return ControllerBinding.TryParse(Raw(target),out binding)?binding:target.DefaultBinding;return ControllerBindingStore.Read(Raw(target),target.Original,target.Factory);}
         private void Queue(Row row,string raw)
         {foreach(var value in ControllerBindingRows.Assign(row,raw)){if(value.Value==ControllerBindingStore.Raw(value.Key))_pending.Remove(value.Key);else _pending[value.Key]=value.Value;}Display(row);}
 
@@ -34,6 +34,7 @@ namespace TE2_ModMenu
             _menu=menu;_player=menu.CurrentGamer.m_RewiredPlayer;_joystick=joystick;_context=context;_rows.Clear();_conflicts.Clear();
             foreach(var row in ControllerBindingRows.Build<Row>(_player,joystick,context,BindingRuntime.Originals(_player))){
                 _conflicts.Add(row);
+                if(row.Locked){row.Name="移动";if(row.Visible)_rows.Add(row);continue;}
                 string localized;Localization.Get(("Text.RewiredAction."+row.Action).Replace(" ",string.Empty),out localized,Localization.GameSupportedLanguages.Unset);
                 row.Name=BindingDescriptions.Caption(row.Action,localized,row.Pole==Pole.Positive,row.FullAxis);
                 if(string.IsNullOrEmpty(row.Name)||!row.Visible)continue;
@@ -53,10 +54,18 @@ namespace TE2_ModMenu
         internal void Populate(Func<string,string,UnityEngine.Events.UnityAction,T17Text> add)
         {
             if(_rows.Count==0){add("此手柄没有可编辑的原版映射","请确认手柄已分配给当前玩家。",null);return;}
-            foreach(var item in _rows){var row=item;row.Text=add(row.Name,string.Empty,delegate{Edit(row);});Display(row);}
+            foreach(var item in _rows){var row=item;row.Text=add(row.Name,row.Locked?"左摇杆（固定）":string.Empty,row.Locked?(UnityEngine.Events.UnityAction)null:delegate{Edit(row);});BindingEditor.Identify(row.Text,row.Action,row.Pole,row.FullAxis);if(row.Locked)DisplayMovement(row);else Display(row);}
+        }
+        private void DisplayMovement(Row row)
+        {
+            if(row.Text==null||row.Targets.Count==0)return;var binding=row.Targets[0].DefaultBinding;
+            var icon=binding!=null&&binding.Bound?TextIconManager.GetIconData(_joystick.hardwareTypeGuid,binding.Element,binding.Range,row.Text.fontSize):null;
+            if(icon==null||icon.Sprite==null)return;
+            ControllerBindingValue.Show(row.Text,new List<ControllerBindingValue.Part>{new ControllerBindingValue.Part{Glyph=icon.Sprite,Text="左摇杆"},new ControllerBindingValue.Part{Text="（固定）"}});
+            BindingEditor.FitRow(row.Text);
         }
         internal void Defaults()
-        {foreach(var row in _rows)foreach(var target in row.Targets)if(target.Scope==_context){if(ControllerBindingStore.Raw(target.Id)=="native")_pending.Remove(target.Id);else _pending[target.Id]="native";}foreach(var row in _rows)Display(row);}
+        {foreach(var row in _rows)if(!row.Locked)foreach(var target in row.Targets)if(target.Scope==_context){if(ControllerBindingStore.Raw(target.Id)=="native")_pending.Remove(target.Id);else _pending[target.Id]="native";}foreach(var row in _rows)if(!row.Locked)Display(row);}
         private string Label(ControllerBinding binding)
         {
             if(!binding.Bound)return "未绑定";
@@ -83,6 +92,7 @@ namespace TE2_ModMenu
             _dialog=T17DialogBoxManager.GetDialog(false,_menu.CurrentGamePlayer,false);
             _dialog.SetGamerForEventSystem(_menu.CurrentGamer,_menu.CachedEventSystem);
             _dialog.Initialize(true,true,true,"设置手柄按键",row.Name+"：仅修改当前玩家的 "+_joystick.name+"。", "重新绑定","清空","取消",T17DialogBox.Symbols.Keybinding,false,false,ErrorDialogHandler.Type.None);
+            BindingDialogView.Configure(_dialog,"设置手柄按键",row.Name+"：仅修改当前玩家的 "+_joystick.name+"。","重新绑定","清空","取消");
             _dialog.OnConfirm=delegate(T17DialogBox d){BeginCapture();};
             _dialog.OnDecline=delegate(T17DialogBox d){Queue(_editing,ControllerBinding.Empty().Serialize());Close();};
             _dialog.OnCancel=delegate(T17DialogBox d){Close();};_dialog.OnUpdate=CheckConnected;_dialog.Show();
@@ -103,6 +113,7 @@ namespace TE2_ModMenu
         {
             var original=Read(_editing.Targets[0]);_capture=new ControllerInputCapture(_joystick,_editing.FullAxis,original.Invert);_deadline=Time.realtimeSinceStartup+12;_frame=Time.frameCount;
             _dialog.Initialize(false,false,false,"设置手柄按键",_editing.Name+"：先松开按键和摇杆，再"+(_editing.FullAxis?"推动要绑定的摇杆轴":"按下手柄按键或推动摇杆")+"。只接受此手柄输入；12秒无操作自动取消。",string.Empty,string.Empty,string.Empty,T17DialogBox.Symbols.Keybinding,false,false,ErrorDialogHandler.Type.None);
+            BindingDialogView.Configure(_dialog,"设置手柄按键",_editing.Name+"：先松开按键和摇杆，再"+(_editing.FullAxis?"推动要绑定的摇杆轴":"按下手柄按键或推动摇杆")+"。只接受此手柄输入；12秒无操作自动取消。",null,null,null);
             _dialog.OnConfirm=null;_dialog.OnDecline=null;_dialog.OnCancel=null;_dialog.OnUpdate=Poll;BindingCaptureLock.Begin(_joystick);_dialog.Show();
         }
         private static bool NativeShared(Row a,Row b)
@@ -125,6 +136,7 @@ namespace TE2_ModMenu
         private void Conflict(T17DialogBox dialog,string name)
         {
             dialog.Initialize(false,false,false,"按键冲突","活动界面已由“"+name+"”使用该输入，请松开后选择其他输入。12秒无操作自动取消。",string.Empty,string.Empty,string.Empty,T17DialogBox.Symbols.Warning,false,false,ErrorDialogHandler.Type.None);
+            BindingDialogView.Configure(dialog,"按键冲突","活动界面已由“"+name+"”使用该输入，请松开后选择其他输入。12秒无操作自动取消。",null,null,null);
             dialog.OnUpdate=Poll;_capture=new ControllerInputCapture(_joystick,_editing.FullAxis,Read(_editing.Targets[0]).Invert);_frame=Time.frameCount;_deadline=Time.realtimeSinceStartup+12;
         }
         internal void Close()

@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace BepInEx
 {
-    public class BaseUnityPlugin {public Info Info=new();}
+    public class BaseUnityPlugin {public Info Info=new();public bool isActiveAndEnabled=true;}
     public class Info {public Metadata Metadata=new();}
     public class Metadata {public string GUID="fixture",Name="Fixture";}
 }
@@ -16,7 +16,15 @@ namespace BepInEx.Configuration
 }
 namespace UnityEngine.EventSystems
 {
-    public class PointerEventData {public PointerEventData(T17EventSystem events){}public Vector2 position;}
+    public class BaseEventData {public bool Used;public void Use(){Used=true;}}
+    public enum MoveDirection {Left,Right,Up,Down,None}
+    public class AxisEventData:BaseEventData {public MoveDirection moveDir;}
+    public interface IPointerEnterHandler {void OnPointerEnter(PointerEventData data);}
+    public interface IPointerExitHandler {void OnPointerExit(PointerEventData data);}
+    public interface ISelectHandler {void OnSelect(BaseEventData data);}
+    public interface IDeselectHandler {void OnDeselect(BaseEventData data);}
+    public interface IMoveHandler {void OnMove(AxisEventData data);}
+    public class PointerEventData:BaseEventData {public PointerEventData(T17EventSystem events){}public Vector2 position;public GameObject pointerEnter;}
     public struct RaycastResult {public GameObject gameObject;}
 }
 public class GlobalStart
@@ -35,6 +43,11 @@ public class T17EventSystemsManager
 }
 namespace TE2_ModMenu
 {
+    internal static class UiFactory {
+        internal static GameObject Node(string name,Transform parent){var node=new GameObject(name);node.transform.SetParent(parent,false);return node;}
+        internal static UnityEngine.UI.Image Image(GameObject go,Sprite sprite,Color color,bool raycast){var image=go.AddComponent<UnityEngine.UI.Image>();image.sprite=sprite;image.raycastTarget=raycast;return image;}
+    }
+    internal static class LifecycleControl {internal static bool Enabled(string id)=>true;}
     public enum KeyboardPage {Game,Map,Minigame,Self,Interaction,Pause}
     public static class KeyboardApi {public static bool IsContext(Rewired.Player p,KeyboardPage page)=>BindingRuntime.Context(p)==ExternalBindings.Context(page);}
     internal class ExternalBinding

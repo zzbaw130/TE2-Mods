@@ -50,6 +50,13 @@ namespace TE2_ModMenu
         internal static ExternalBinding Find(string fullId){return ExternalBindings.All.Find(delegate(ExternalBinding action){return action.Id==fullId;});}
         public static bool IsContext(Rewired.Player player,InputPage page){return KeyboardApi.IsContext(player,(KeyboardPage)page);}
         public static bool IsController(Rewired.Player player){return ControllerDevices.Current(player)!=null;}
+        /// <summary>Inherit native actions and saved mappings on keyboard/mouse and controllers. Dispose when the feature stops.</summary>
+        public static IDisposable RegisterInputInheritance(BaseUnityPlugin owner,string id,InputPage target,InputPage source,string[] actions,Func<bool> enabled,Func<InGameRootMenu,bool> available)
+        {
+            if(owner==null||enabled==null)throw new ArgumentNullException("owner/enabled");
+            return InputInheritance.Register(owner.Info.Metadata.GUID+"/"+ExternalBindings.Identifier(id),ExternalBindings.Context((KeyboardPage)target),ExternalBindings.Context((KeyboardPage)source),actions,
+                delegate{return owner!=null&&owner.isActiveAndEnabled&&LifecycleControl.Enabled(owner.Info.Metadata.GUID)&&enabled();},available,true);
+        }
         /// <summary>Topmost mouse UI hit or the owning controller player's selected object. Business code resolves its own component/ownership.</summary>
         public static GameObject GetUiTarget(Rewired.Player player)
         {

@@ -14,6 +14,7 @@ namespace TE2_ModMenu
             internal Func<bool> Enabled;
             internal Func<InGameRootMenu,bool> Available;
             internal bool Warned;
+            internal bool Controllers;
             public void Dispose(){if(All.Remove(this))Generation++;}
             internal bool Configured()
             {
@@ -33,7 +34,7 @@ namespace TE2_ModMenu
         }
         private static readonly List<Registration> All=new List<Registration>();
         private static int Generation;
-        internal static IDisposable Register(string id,string target,string source,string[] actions,Func<bool> enabled,Func<InGameRootMenu,bool> available)
+        internal static IDisposable Register(string id,string target,string source,string[] actions,Func<bool> enabled,Func<InGameRootMenu,bool> available,bool controllers=false)
         {
             if(!BindingPolicy.Play(target)||!BindingPolicy.Play(source)||target==source)throw new ArgumentException("Use two distinct playable contexts.");
             if(actions==null||actions.Length==0||enabled==null||available==null)throw new ArgumentException("Actions and activation predicates are required.");
@@ -44,7 +45,7 @@ namespace TE2_ModMenu
                 if(other.Target==target&&other.Source!=source)foreach(string action in names)
                     if(other.Actions.Contains(action))throw new InvalidOperationException("Conflicting inheritance source for "+action);
             }
-            var entry=new Registration{Id=id,Target=target,Source=source,Actions=names,Enabled=enabled,Available=available};
+            var entry=new Registration{Id=id,Target=target,Source=source,Actions=names,Enabled=enabled,Available=available,Controllers=controllers};
             All.Add(entry);Generation++;return entry;
         }
         internal static bool Configured(string context,string category,string action)
@@ -64,13 +65,13 @@ namespace TE2_ModMenu
                 if(changed){var old=_active;_active=_pending;_pending=old;_generation=Generation;Revision++;}
                 _pending.Clear();
             }
-            internal bool Source(string category,string action,out string source)
-            {foreach(var entry in _active)if(entry.Matches(category,action)){source=entry.Source;return true;}source=null;return false;}
-            internal bool ContainsMap(ControllerMap map,string category)
+            internal bool Source(string category,string action,out string source,bool controller=false)
+            {foreach(var entry in _active)if((!controller||entry.Controllers)&&entry.Matches(category,action)){source=entry.Source;return true;}source=null;return false;}
+            internal bool ContainsMap(ControllerMap map,string category,bool controller=false)
             {
                 if(_active.Count==0)return false;
                 foreach(var element in map.GetElementMaps())
-                {var action=ReInput.mapping.GetAction(element.actionId);string source;if(action!=null&&Source(category,action.name,out source))return true;}
+                {var action=ReInput.mapping.GetAction(element.actionId);string source;if(action!=null&&Source(category,action.name,out source,controller))return true;}
                 return false;
             }
         }

@@ -80,6 +80,8 @@ namespace TE2_ModMenu
             if(Choices!=null&&Choices.Length>0){int i=Array.IndexOf(Choices,Pending);Pending=Choices[(Math.Max(0,i)+direction+Choices.Length)%Choices.Length];}
             else if(Numeric)SetNumber(Convert.ToDouble(Pending,CultureInfo.InvariantCulture)+direction*Step);
         }
+        internal void AdjustWithController(int direction)
+        {if(Entry.SettingType==typeof(bool))Stage(direction>0);else Move(direction);}
         internal void SetNumber(double value)
         {
             if(Locked)return;if(!Manifest.Finite(value))throw new ArgumentException("数值必须有限。");

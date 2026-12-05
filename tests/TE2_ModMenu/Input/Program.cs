@@ -110,4 +110,5 @@ Check(!KeyboardFocusPolicy.UiAction("UI_Close","UI_Horizontal","UI_Vertical","UI
 ControllerChecks.Run(Check);
 BindingViewChecks.Run(Check);
 UnifiedInputChecks.Run(Check);
+ControllerInteractionChecks.Run(Check);
 Console.WriteLine(passed+" grouped binding, controller and runtime checks passed.");

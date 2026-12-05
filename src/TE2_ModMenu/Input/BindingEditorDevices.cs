@@ -8,9 +8,11 @@ namespace TE2_ModMenu
     internal sealed partial class BindingEditor
     {
         private readonly ControllerBindingEditor _controllerEditor=new ControllerBindingEditor();
+        private readonly MenuFocusMemory _focusMemory=new MenuFocusMemory();
         private static readonly List<BindingEditor> ActiveEditors=new List<BindingEditor>();
         private Joystick _joystick;private Rewired.Player _devicePlayer;private bool _deviceInitialized;
         private readonly List<T17Button> _viewRows=new List<T17Button>();private int _deviceSwitchFrame=-1;
+        private bool _unavailableFocus;
         private bool SelectDevice()
         {
             if(_menu==null||_menu.CurrentGamer==null||!ReInput.isReady)return false;
@@ -35,12 +37,17 @@ namespace TE2_ModMenu
             DeviceTick();
         }
         private void OnEnable(){if(!ActiveEditors.Contains(this))ActiveEditors.Add(this);}
-        internal static bool BeforeUi(T17EventSystem events)
+        internal static bool BeforeUi(T17RewiredStandaloneInputModule module)
         {
             if(BindingCaptureLock.Blocked)return false;
+            var events=module.GetComponent<T17EventSystem>();
             foreach(var editor in ActiveEditors)
                 if(editor._menu!=null&&events!=null&&editor._menu.CurrentGamer==events.AssignedGamer
-                    &&(editor.DeviceTick()||editor._deviceSwitchFrame==Time.frameCount))return false;
+                    &&(editor.DeviceTick()||editor._deviceSwitchFrame==Time.frameCount)){
+                        if(editor._joystick!=null)MenuFocusMemory.Handoff(module,events,events.currentSelectedGameObject);
+                        if(editor._joystick!=null&&editor._unavailableFocus&&editor._devicePlayer.GetButtonDown("UI_Submit"))return false;
+                    }
+            ModMenuPage.PrepareController(module,events);
             return true;
         }
     }
@@ -55,7 +62,7 @@ namespace TE2_ModMenu
         [HarmonyPrefix,HarmonyPatch(typeof(T17RewiredStandaloneInputModule),"Process")]
         private static bool CaptureUi(T17RewiredStandaloneInputModule __instance)
         {
-            return BindingEditor.BeforeUi(__instance.GetComponent<T17EventSystem>());
+            return BindingEditor.BeforeUi(__instance);
         }
         [HarmonyPrefix,HarmonyPatch(typeof(BaseMenuBehaviour),"Update")]
         private static bool CaptureCancel(){return !BindingCaptureLock.Blocked;}

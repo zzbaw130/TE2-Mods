@@ -75,8 +75,16 @@ namespace TE2_ModMenu
                 foreach(var original in maps)
                 {
                     if(original.controllerType==ControllerType.Joystick){
-                        if(!original.enabled)continue;
+                        var nativeCategory=ReInput.mapping.GetMapCategory(original.categoryId);if(nativeCategory==null)continue;
+                        bool controllerInherited=state.Inheritance.ContainsMap(original,nativeCategory.name,true);
+                        if(!original.enabled&&!controllerInherited)continue;
                         var controllerCopy=ControllerBindingStore.Apply(input,original,context);
+                        if(controllerInherited&&!original.enabled){
+                            if(controllerCopy==null)controllerCopy=NativeMapFactory.Clone(original);
+                            foreach(var element in new List<ActionElementMap>(controllerCopy.GetElementMaps())){var action=ReInput.mapping.GetAction(element.actionId);string source;
+                                if(action==null||!state.Inheritance.Source(nativeCategory.name,action.name,out source,true))controllerCopy.DeleteElementMap(element.id);
+                            }
+                        }
                         if(controllerCopy!=null){Temporary.Add(controllerCopy);state.Maps.Add(new Applied{Original=original,Copy=controllerCopy,Enabled=original.enabled,ControllerId=original.controllerId,Joystick=ReInput.controllers.GetJoystick(original.controllerId)});}
                         continue;
                     }

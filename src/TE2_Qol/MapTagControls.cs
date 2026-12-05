@@ -39,7 +39,7 @@ namespace TE2_Qol
             gamer=(Gamer)GamerField.GetValue(_map);floor=(FloorManager.Floor)FloorField.GetValue(_map);
             if(!MultiTagStore.Enabled||!Plugin.Focused||!_map.gameObject.activeInHierarchy||_map.m_ActiveRawImage==null||floor==null
                 ||gamer==null||!gamer.IsLocal()||gamer.m_PlayerObject==null||gamer.m_RewiredPlayer==null
-                ||gamer.m_RewiredPlayer.controllers.Mouse==null||!gamer.m_RewiredPlayer.controllers.hasMouse
+                ||!MapCursor.Available(gamer)
                 ||!KeyboardApi.IsContext(gamer.m_RewiredPlayer,KeyboardPage.Map)||T17DialogBoxManager.HasDialogsForGamer(gamer))return false;
             var manager=T17EventSystemsManager.Instance;var events=manager!=null?manager.GetEventSystemForGamer(gamer):null;
             var selected=events!=null?events.currentSelectedGameObject:null;var field=selected!=null?selected.GetComponent<InputField>():null;
@@ -74,7 +74,7 @@ namespace TE2_Qol
                 if(action!=null)foreach(var map in gamer.m_RewiredPlayer.controllers.maps.GetAllMaps())if(map.enabled)foreach(var element in map.GetElementMaps())if(element.actionId==action.id)bindings.Add(map.controllerType+":"+element.keyCode+"/"+element.elementIdentifierName);
                 Plugin.Log.LogInfo("[map tag] active bindings="+(bindings.Count==0?"none":string.Join(",",bindings.ToArray()))+" state="+T17EventSystem.GetStateForRewiredPlayer(gamer.m_RewiredPlayer));
             }
-            var pin=HitOwnTag(gamer,floor,gamer.m_RewiredPlayer.controllers.Mouse.screenPosition);
+            var pin=HitOwnTag(gamer,floor,MapCursor.Position(_map,gamer,Camera));
             if(pin!=null)labels.HoveredTagPin=pin.m_PinID;
         }
         private bool OverControl(Gamer gamer,Vector2 position)
@@ -105,12 +105,12 @@ namespace TE2_Qol
             int rows,columns;floors.GetTileSystemBounds(floor,FloorManager.TileSystem_Type.TileSystem_Ground,out rows,out columns);
             return row>0&&row<rows&&column>0&&column<columns;
         }
-        internal void ToggleAtPointer()
+        internal void ToggleAtCursor()
         {
             Gamer gamer;FloorManager.Floor floor;if(!Context(out gamer,out floor))return;
             var player=gamer.m_PlayerObject;TagManager manager;Tag[] pool;
             if(!MultiTagStore.Ready(player,out manager,out pool))return;
-            Vector2 pointer=gamer.m_RewiredPlayer.controllers.Mouse.screenPosition;
+            Vector2 pointer=MapCursor.Position(_map,gamer,Camera);
             var selected=HitOwnTag(gamer,floor,pointer);int row,column;
             if(selected!=null)
             {

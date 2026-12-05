@@ -3,7 +3,7 @@ namespace UnityEngine {
  public enum KeyCode {None=0,Escape=27,Backspace=8,C=99,H=104,J=106,X=120,V=118,Space=32,Z=122,A=97,D=100,S=115,W=119,Q=113,E=101,R=114,G=103,Tab=9,PageUp=280,PageDown=281,LeftShift=304,RightShift=303,LeftControl=306,RightControl=305,LeftAlt=308,RightAlt=307,LeftCommand=310,RightCommand=309,Mouse0=323,Mouse1,Mouse2,Mouse3,Mouse4,Mouse5,Mouse6,JoystickButton0=330,Joystick1Button0=350}
  public static class Input {public static bool anyKey=>Keys.Count>0;public static Vector2 mouseScrollDelta;public static HashSet<KeyCode> Keys=new HashSet<KeyCode>();public static bool GetKey(KeyCode k){return Keys.Contains(k);}public static bool GetKeyDown(KeyCode k){return GetKey(k);}public static bool GetKeyUp(KeyCode k){return false;}}
  public static class Time {public static int frameCount;}
- public struct Vector2 {public float x,y;public Vector2(float x,float y){this.x=x;this.y=y;}}
+ public struct Vector2 {public float x,y;public static Vector2 zero=>new(0,0);public static Vector2 one=>new(1,1);public Vector2(float x,float y){this.x=x;this.y=y;}}
  public partial class GameObject {public bool activeInHierarchy=true;}
 }
 namespace BepInEx.Configuration {
@@ -13,7 +13,7 @@ namespace BepInEx.Configuration {
 namespace HarmonyLib {
  [AttributeUsage(AttributeTargets.Class|AttributeTargets.Method,AllowMultiple=true)]public class HarmonyPatch:Attribute {public HarmonyPatch(){}public HarmonyPatch(Type t,string n){}}
  public class HarmonyPrefix:Attribute{}public class HarmonyPostfix:Attribute{}public class HarmonyFinalizer:Attribute{}public class HarmonyTargetMethod:Attribute{}public class HarmonyTargetMethods:Attribute{}
- public static class AccessTools {public static PropertyInfo Property(Type t,string n){return t.GetProperty(n);}public static FieldInfo Field(Type t,string n){return t.GetField(n,BindingFlags.Static|BindingFlags.Public|BindingFlags.NonPublic);}}
+ public static class AccessTools {public static PropertyInfo Property(Type t,string n){return t.GetProperty(n);}public static FieldInfo Field(Type t,string n){return t.GetField(n,BindingFlags.Instance|BindingFlags.Static|BindingFlags.Public|BindingFlags.NonPublic);}public static MethodInfo Method(Type t,string n)=>t.GetMethod(n,BindingFlags.Instance|BindingFlags.Static|BindingFlags.Public|BindingFlags.NonPublic);}
 }
 namespace Rewired {
  public enum ControllerType{Keyboard,Mouse,Joystick}public enum Pole{Positive,Negative}public enum AxisRange{Positive,Full,Negative}public enum InputActionType{Button,Axis}public enum ControllerElementType{Button,Axis}
@@ -59,7 +59,7 @@ public class CraftingMenu:Page{}public class JournalMenu:Page{}public class Char
 public class InGameRootMenu {public enum InGameMenuTypeToOpen{MainSelf,Desk,Inmate}public InGameMenuTypeToOpen m_CurrentInGameMenuType;public UnityEngine.GameObject gameObject=new UnityEngine.GameObject();public Page Current=new CraftingMenu();public Page GetCurrentOpenMenu(){return Current;}}
 public class T17EventSystem {public enum InputCateogryStates{Disabled,MainFrontend,Frontend,InGame,InGameMouseOnHUD,InGameMenu,InGamePaused,InGameMainMap,Dialogbox,MiniGames,InputField,PlayerSelect,Assignment,LevelEditor,Cutscenes}public static InputCateogryStates State;public UnityEngine.GameObject currentSelectedGameObject;public readonly List<UnityEngine.EventSystems.RaycastResult> Hits=new();public void RaycastAll(UnityEngine.EventSystems.PointerEventData data,List<UnityEngine.EventSystems.RaycastResult> hits){hits.AddRange(Hits);}public int SelectionCalls;public void SetSelectedGameObject(UnityEngine.GameObject go){SelectionCalls++;currentSelectedGameObject=go;}public Gamer AssignedGamer;public static InputCateogryStates GetStateForRewiredPlayer(Rewired.Player input){return State;}}
 public class T17TabPanel {public Gamer CurrentGamer;}
-public class T17RewiredStandaloneInputModule {public static List<T17Text> m_TextToRefresh=new();public static void ForceTextRefresh(){}public T GetComponent<T>() where T:new(){return new T();}}
+public class T17RewiredStandaloneInputModule {public UnityEngine.GameObject m_LastMouseHoveredObject,m_LastControllerSelected;public T17EventSystem Events;public int ConfigUpdates;private void UpdateActiveConfig(){ConfigUpdates++;Events.SetSelectedGameObject(null);Events.SetSelectedGameObject(m_LastMouseHoveredObject);}public static List<T17Text> m_TextToRefresh=new();public static void ForceTextRefresh(){}public T GetComponent<T>() where T:new(){return new T();}}
 public static class Localization {private static string m_LastTranslatedInput;public static void SetCache(string value){m_LastTranslatedInput=value;}public static string Cache(){return m_LastTranslatedInput;}public static string GetPCInputTranslation(string s){return s;}}
 namespace TE2_ModMenu {
  internal static class KeyboardRuntime {public static bool Focused=true;public static LogSink Log=new LogSink();}internal class LogSink {public void LogError(object s){throw new Exception(s.ToString());}}

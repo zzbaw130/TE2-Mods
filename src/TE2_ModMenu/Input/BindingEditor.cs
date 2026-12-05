@@ -76,7 +76,9 @@ namespace TE2_ModMenu
         {
             if(_menu.m_DesktopPanelScrollView==null||!_menu.m_DesktopPanelScrollView.HasPerformedFirstTimeInitialise())return;
             int focus=-1;var events=_menu.CachedEventSystem;
-            if(events!=null)for(int i=0;i<_viewRows.Count;i++)if(_viewRows[i]!=null&&_viewRows[i].gameObject==events.currentSelectedGameObject){focus=i;break;}
+            var previous=_focusMemory.Last!=null?_focusMemory.Last:events!=null?events.currentSelectedGameObject:null;
+            var identity=previous!=null?previous.GetComponent<KeyboardBindingRow>():null;string action=identity!=null?identity.Action:null;Pole pole=identity!=null?identity.Pole:Pole.Positive;
+            for(int i=0;i<_viewRows.Count;i++)if(_viewRows[i]!=null&&_viewRows[i].gameObject==previous){focus=i;break;}
             SelectDevice();if(_joystick!=null&&focus<0)focus=0;
             if(focus>=0&&events!=null)events.SetSelectedGameObject(null);
             _viewRows.Clear();
@@ -93,8 +95,10 @@ namespace TE2_ModMenu
                 Add("按键设置","点击改键，删除或退格键清空，Esc取消。通用按键在游戏界面设置。",null);
                 BuildRows(BindingRuntime.Originals(_menu.CurrentGamer.m_RewiredPlayer));
                 // Keep native cached selection indices and visual order aligned.
-                foreach(var entry in _rows){var row=entry;row.Text=Add(row.Name,string.Empty,delegate{Edit(row);});Display(row);}
+                foreach(var entry in _rows){var row=entry;row.Text=Add(row.Name,string.Empty,delegate{Edit(row);});Identify(row.Text,row.Action,row.Pole,row.Analog);Display(row);}
             }
+            int matched=BindingListNavigation.FindFocus(_viewRows,action,pole,-1);_unavailableFocus=action!=null&&matched<0;
+            if(matched>=0)focus=matched;
             BindingListNavigation.Rebuild(_menu,_viewRows,focus);
         }
         private void BuildRows(List<ControllerMap> maps)
@@ -178,6 +182,8 @@ namespace TE2_ModMenu
             var go=UnityEngine.Object.Instantiate(_menu.m_ControlsRemapEntryPrefab);go.name="KeyboardTweak_Binding";
             var entry=go.GetComponent<ControlsRemapEntry>();entry.enabled=false;var marker=go.AddComponent<KeyboardBindingRow>();
             var rowButton=go.GetComponent<T17Button>();if(rowButton!=null){rowButton.interactable=click!=null;if(click!=null)_viewRows.Add(rowButton);}
+            marker.Action=title;
+            if(rowButton!=null&&click!=null)go.AddComponent<MenuFocusTarget>().Configure(_focusMemory,(RectTransform)go.transform,_menu.CachedEventSystem,false);
             var label=entry.ControlMapAction;var text=entry.ControlMapInput;
             foreach(var button in go.GetComponentsInChildren<Button>(true)){button.onClick=new Button.ButtonClickedEvent();if(click!=null)button.onClick.AddListener(click);}
             label.SetNonLocalizedText(title,false);text.SetNonLocalizedText(value,false);label.horizontalOverflow=text.horizontalOverflow=HorizontalWrapMode.Wrap;label.verticalOverflow=text.verticalOverflow=VerticalWrapMode.Overflow;label.resizeTextForBestFit=text.resizeTextForBestFit=false;
@@ -191,12 +197,15 @@ namespace TE2_ModMenu
             float height=Mathf.Max(marker.Minimum,Mathf.Max(entry.ControlMapAction.preferredHeight,value.preferredHeight)+marker.Padding);
             var layout=entry.GetComponent<LayoutElement>();layout.preferredHeight=layout.minHeight=height;((RectTransform)entry.transform).SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,height);
         }
+        internal static void Identify(T17Text text,string action,Pole pole,bool analog)
+        {var marker=text.GetComponentInParent<KeyboardBindingRow>();if(marker!=null){marker.Action=action;marker.Pole=pole;marker.Analog=analog;}}
         private void Edit(Row row)
         {
             if(_dialog!=null)return;_editing=row;_frame=Time.frameCount;
             _dialog=T17DialogBoxManager.GetDialog(false,null,false);
             _dialog.SetGamerForEventSystem(_menu.CurrentGamer,_menu.CachedEventSystem);
             _dialog.Initialize(false,false,true,"设置按键",row.Name+"：按下新按键，删除或退格键清空，Esc取消。",string.Empty,string.Empty,"取消",T17DialogBox.Symbols.Keybinding,false,false,ErrorDialogHandler.Type.None);
+            BindingDialogView.Configure(_dialog,"设置按键",row.Name+"：按下新按键，删除或退格键清空，Esc取消。",null,null,"取消");
             _dialog.OnUpdate=Poll;_dialog.OnCancel=delegate(T17DialogBox dialog){Close();};_dialog.Show();
             BindingCaptureLock.Begin(null);
         }
@@ -234,10 +243,10 @@ namespace TE2_ModMenu
                 foreach(var target in other.Targets)
                 {
                     var existing=Read(target,other.Action);if(existing.Key==KeyCode.None||existing.Serialize()!=binding.Serialize())continue;
-                    dialog.Initialize(false,false,true,"按键冲突","此界面已由“"+other.Name+"”使用该按键，请先修改该项。",string.Empty,string.Empty,"取消",T17DialogBox.Symbols.Warning,false,false,ErrorDialogHandler.Type.None);dialog.OnUpdate=Poll;dialog.OnCancel=delegate(T17DialogBox d){Close();};_frame=Time.frameCount;return;
+                    dialog.Initialize(false,false,true,"按键冲突","此界面已由“"+other.Name+"”使用该按键，请先修改该项。",string.Empty,string.Empty,"取消",T17DialogBox.Symbols.Warning,false,false,ErrorDialogHandler.Type.None);BindingDialogView.Configure(dialog,"按键冲突",dialog.m_Message.text,null,null,"取消");dialog.OnUpdate=Poll;dialog.OnCancel=delegate(T17DialogBox d){Close();};_frame=Time.frameCount;return;
                 }
             }
-            string extra=ExtraContextConflict(binding);if(extra!=null){dialog.Initialize(false,false,true,"按键冲突","此动作的活动界面已由“"+extra+"”使用该按键。",string.Empty,string.Empty,"取消",T17DialogBox.Symbols.Warning,false,false,ErrorDialogHandler.Type.None);dialog.OnUpdate=Poll;dialog.OnCancel=delegate(T17DialogBox d){Close();};_frame=Time.frameCount;return;}
+            string extra=ExtraContextConflict(binding);if(extra!=null){dialog.Initialize(false,false,true,"按键冲突","此动作的活动界面已由“"+extra+"”使用该按键。",string.Empty,string.Empty,"取消",T17DialogBox.Symbols.Warning,false,false,ErrorDialogHandler.Type.None);BindingDialogView.Configure(dialog,"按键冲突",dialog.m_Message.text,null,null,"取消");dialog.OnUpdate=Poll;dialog.OnCancel=delegate(T17DialogBox d){Close();};_frame=Time.frameCount;return;}
             Queue(_editing,binding.Serialize());Close();
         }
         private string ExtraContextConflict(KeyBinding chosen)
@@ -272,7 +281,6 @@ namespace TE2_ModMenu
         }
         private void OnDisable(){ActiveEditors.Remove(this);Close();_controllerEditor.Close();_deviceInitialized=false;}
     }
-    internal sealed class KeyboardBindingRow:MonoBehaviour{internal float Minimum,Padding;}
     internal static class KeyboardControlsPatches
     {
         [HarmonyPrefix,HarmonyPatch(typeof(OptionsControlsMenu),"CreateMappingsList")]

@@ -291,6 +291,15 @@
       "controllerDefault": "None"
     },
     {
+      "id": "ToggleFocusedNpcName",
+      "name": "当前NPC名称显隐",
+      "nameKey": "Actions.ToggleFocusedNpcName",
+      "page": "map",
+      "default": "None",
+      "controllerDefault": "None",
+      "pollOnly": true
+    },
+    {
       "id": "UseBackpackConsumable",
       "name": "背包消耗品使用",
       "page": "game",
@@ -699,6 +708,9 @@
         "zh-CN": "变更楼层",
         "en": "Change floor"
       },
+      "Actions.ToggleFocusedNpcName": {"en": "Toggle current NPC name", "zh-CN": "当前NPC名称显隐"},
+      "Map.CurrentNpc": {"en": "Current NPC", "zh-CN": "当前NPC"},
+      "Map.TagHold": {"en": " (hold to clear all)", "zh-CN": "（长按清空全部）"},
       "Map.Places": {
         "zh-CN": "地标",
         "en": "Landmarks"

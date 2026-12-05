@@ -5,6 +5,11 @@ namespace TE2_ModMenu
 {
     internal static class BindingListNavigation
     {
+        internal static int FindFocus(IList<T17Button> rows,string action,Rewired.Pole pole,int fallback)
+        {
+            if(action!=null)for(int i=0;i<rows.Count;i++){var row=rows[i].GetComponent<KeyboardBindingRow>();if(row!=null&&row.Action==action&&(row.Analog||row.Pole==pole))return i;}
+            return fallback;
+        }
         internal static void Rebuild(OptionsControlsMenu menu,IList<T17Button> rows,int focusIndex)
         {
             if(rows.Count==0)return;
