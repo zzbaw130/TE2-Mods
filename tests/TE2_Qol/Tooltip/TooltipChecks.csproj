@@ -7,6 +7,13 @@
   <Compile Include="$(RepoRoot)src/TE2_Qol/HudInputIsolationPatches.cs" />
   <Compile Include="$(RepoRoot)src/TE2_Qol/ControllerMenuInput.cs" />
   <Compile Include="$(RepoRoot)src/TE2_Qol/StorageTransferFocus.cs" />
+  <Compile Include="$(RepoRoot)src/TE2_Qol/HudItemActions.cs" />
+  <Compile Include="$(RepoRoot)src/TE2_Qol/HudItemUse.cs" />
+  <Compile Include="$(RepoRoot)src/TE2_Qol/HudClickPolicy.cs" />
+  <Compile Include="$(RepoRoot)src/TE2_Qol/BackpackGesture.cs" />
+  <Compile Include="$(RepoRoot)src/TE2_Qol/InventoryDiscardPolicy.cs" />
+  <Compile Include="$(RepoRoot)src/TE2_Qol/PointerTools.cs" />
+  <Compile Include="$(RepoRoot)src/TE2_Qol/ItemPromptLayout.cs" />
   <Compile Include="$(RepoRoot)src/TE2_Qol/HudBrowseMath.cs" />
   <Compile Include="$(RepoRoot)src/TE2_ModMenu/Input/InputActionState.cs" />
  </ItemGroup>

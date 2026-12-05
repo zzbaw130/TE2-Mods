@@ -38,12 +38,9 @@ namespace TE2_Qol
                 text.font=_reference.font;text.fontSize=_reference.fontSize;text.fontStyle=_reference.fontStyle;
                 text.lineSpacing=_reference.lineSpacing;text.color=_reference.color;
                 PromptApi.SetText(text,PromptApi.Action(Plugin.Id,i==0?"TrackItem":"EnterTooltip")+" "+(i==0?QolText.T("Hints.TrackItem"):"Tooltip"));
-                float height=text.fontSize*text.lineSpacing;
-                var rect=text.rectTransform;rect.anchorMin=rect.anchorMax=rect.pivot=Vector2.up;
-                rect.sizeDelta=new Vector2(width,height);
-                // Measure after applying the available width, including native button glyphs.
-                height=Mathf.Max(text.fontSize*text.lineSpacing,text.preferredHeight);rect.sizeDelta=new Vector2(width,height);
-                rect.anchoredPosition=new Vector2(0,-top);top+=height+gap;
+                foreach(var image in text.m_ImagesAttached)if(image.ImageObj!=null)image.ImageObj.raycastTarget=false;
+                float height=ItemPromptLayout.Height(text,width);
+                ItemPromptLayout.PlaceLabel(text.rectTransform,width,height,top);top+=height+gap;
             }
             float total=top>0?top-gap:0;_root.sizeDelta=new Vector2(width,total);return total;
         }

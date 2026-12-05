@@ -21,6 +21,6 @@ namespace TE2_Qol
         }
         [HarmonyPrefix,HarmonyPatch(typeof(PlayerInventoryHUD),"OnItemClicked")]
         private static bool HudClick(PlayerInventoryHUD __instance,ref int index)
-        {index=BackpackHud.AbsoluteIndex(__instance,index);return index!=InventoryDiscardPolicy.Invalid;}
+        {if(HudItemActions.ConsumesMouse(__instance.CurrentGamePlayer))return false;index=BackpackHud.AbsoluteIndex(__instance,index);return index!=InventoryDiscardPolicy.Invalid;}
     }
 }

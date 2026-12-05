@@ -48,6 +48,14 @@ foreach(string shortcut in ControllerMenuInput.Shortcuts){
 }
 pad.Keys.Clear();Check(!ControllerMenuInput.Reserved(player),"menu priority ends on neutral input");
 StorageFocusChecks.Run(Check);
+HudUseChecks.Run(Check);
+var hintText=new T17Text();hintText.SetRendered("[IN=mod:fixture/TrackItem] Track","<quad name=stick size=20 width=1 /> Track");
+Check(ItemPromptLayout.Height(hintText,240)==20&&hintText.cachedTextGeneratorForLayout.Measured.StartsWith("<quad"),"hint sizing measures native rendered quads, never raw action tokens");
+Check(hintText.cachedTextGeneratorForLayout.Settings.Size.x==240&&!hintText.cachedTextGeneratorForLayout.Settings.resizeTextForBestFit,"hint measurement uses the available row width with native font size");
+hintText.cachedTextGeneratorForLayout.Height=40;Check(ItemPromptLayout.Height(hintText,80)==40,"a real wrapped hint keeps its required height");
+var hintRect=new RectTransform();ItemPromptLayout.PlaceLabel(hintRect,240,20,50);
+Check(hintRect.pivot.x==.5f&&hintRect.pivot.y==.5f&&hintRect.anchoredPosition.x==120&&hintRect.anchoredPosition.y==-60,"hint text retains a centered native glyph origin while rows stack from the top left");
+Check((.5f-hintRect.pivot.x)*hintRect.sizeDelta.x==0&&(.5f-hintRect.pivot.y)*hintRect.sizeDelta.y==0,"native center-anchored inline icons receive no extra half-row offset");
 pad.LeftStick=new(.7f,-.6f);Check(TooltipControllerPatches.Axis(pad,"Move_Horizontal")==.7f,"leaving tooltip navigation restores ordinary movement axes");
 var points=new[]{new Vector2(0,100),new Vector2(100,100),new Vector2(0,0)};
 Check(TooltipNavigationMath.Move(points,1,BrowseDirection.Down)==2&&TooltipNavigationMath.Move(points,0,BrowseDirection.Left)==0,"spatial navigation permits a diagonal lower neighbor and stays at real edges");

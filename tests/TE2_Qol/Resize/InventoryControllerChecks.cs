@@ -43,6 +43,14 @@ static partial class Program
         var right=PanelNavigationMath.Edge(desk,true,true);var left=PanelNavigationMath.Edge(bag,true,false);
         Check(right.SequenceEqual(new[]{1,3})&&left.SequenceEqual(new[]{0,2,4}),"side-by-side panels use their outside columns");
         Check(PanelNavigationMath.Nearest(bag,left,desk[3],true)==4&&PanelNavigationMath.Nearest(desk,right,bag[0],true)==1,"horizontal crossing picks the nearest row in both directions");
+        var entries=new[]{new Vector2(200,80),new Vector2(250,80),new Vector2(200,20),new Vector2(300,140)};
+        var candidates=PanelNavigationMath.Entrance(entries,true,3);
+        Check(candidates.SequenceEqual(new[]{3,0,2}),"side entrance includes the raised hand even when it is not in the ordinary leftmost column");
+        Check(PanelNavigationMath.Nearest(entries,candidates,new Vector2(100,140),true)==3,"the top-right self-page cell enters the nearest hand row instead of ordinary backpack slot one");
+        Check(PanelNavigationMath.Nearest(entries,candidates,new Vector2(100,20),true)==2,"lower rows keep their nearest ordinary backpack entry");
+        Check(PanelNavigationMath.Entrance(new[]{new Vector2(300,140)},true,0).SequenceEqual(new[]{0}),"a hand-only panel still provides a left-stick entrance");
+        Check(PanelNavigationMath.Edge(entries,false,true,3).SequenceEqual(new[]{0,1}),"hand-to-backpack downward links exclude the hand itself");
+        Check(PanelNavigationMath.Nearest(entries,candidates,new Vector2(100,110),true)==3,"an equal-distance top-row crossing prefers the hand");
         var lower=new[]{new Vector2(0,-100),new Vector2(100,-100),new Vector2(0,-200)};
         var bottom=PanelNavigationMath.Edge(desk,false,false);var top=PanelNavigationMath.Edge(lower,false,true);
         Check(bottom.SequenceEqual(new[]{2,3})&&PanelNavigationMath.Nearest(lower,top,desk[3],false)==1,"six-slot lower panel connects bottom-to-top at the nearest column");
@@ -83,10 +91,12 @@ static partial class Program
         Check(Calls("DeskLeftClick","Activate","Owned")&&Calls("DeskLeftClick","Activate","DoesPlayerOwnQuestItem")&&Calls("DeskLeftClick","Activate","Calculate"),"shared smart transfer retains ownership, quest and destination routing checks");
         Check(Calls("StorageSubmitPatches","Submit","Arm")&&Calls("StorageTransferFocus","LateUpdate","HasSpecificItem")&&Calls("StorageTransferFocus","LateUpdate","GetHiddenItemByViewID")&&Calls("StorageTransferFocus","LateUpdate","FocusUi"),"smart and native submissions share authoritative exact-item focus recovery");
         Check(Calls("ItemTooltipFooter","Measure","Measure")&&Calls("CraftIngredientNames","SetRecipe","Measure"),"item and crafting footers both measure appended hints instead of overwriting native text");
-        Check(Calls("ItemActionHints","Measure","Action")&&Calls("ItemActionHints","Measure","SetText")&&Calls("ItemActionHints","Measure","get_preferredHeight"),"additional hints use current bindings, native markup and wrapped text measurement");
+        Check(Calls("ItemActionHints","Measure","Action")&&Calls("ItemActionHints","Measure","SetText")&&Calls("ItemActionHints","Measure","Height")&&Calls("ItemPromptLayout","Height","GetPreferredHeight"),"additional hints use current bindings, native markup and wrapped text measurement");
         Check(Calls("ItemTooltipFooter","Restore","Hide")&&Calls("ItemTooltipDetails","Stop","Destroy")&&Calls("CraftIngredientNames","Stop","Destroy"),"added hint objects hide on pooled release and are removed when QoL stops");
         Check(Calls("ItemTooltipDetails","LateUpdate","DeviceChanged")&&Calls("CraftIngredientNames","LateUpdate","DeviceChanged"),"both tooltip types reflow appended rows when switching device");
         foreach(string method in new[]{"Use","Drop","Block","Interaction"})Check(Calls("HudActionPatches",method,"Reserved"),"scene processing respects native menu shortcut priority: "+method);
+        Check(Calls("HudControllerPatches","Update","ConsumesMouse")&&Calls("HudControllerPatches","Update","Advance")&&Calls("HudControllerPatches","Prepare","Advance")&&Calls("InventoryDiscardPatches","HudClick","ConsumesMouse"),"HUD and UI updates prepare quick-use before native equipment processing");
+        Check(Calls("StorageNavigation","LateUpdate","Entrance")&&Calls("ItemActionHints","Measure","PlaceLabel"),"production navigation and additional prompts use the regression-tested entrance and centered row placement");
         using var native=AssemblyDefinition.ReadAssembly(Path.Combine(TestPaths.GameRoot,"TheEscapists2_Data/Managed/Assembly-CSharp.dll"));
         var module=native.MainModule.Types.Single(t=>t.FullName=="Rewired.Integration.UnityUI.RewiredStandaloneInputModule");
         Check(module.Methods.Any(m=>m.Name=="GetRawMoveVector")&&module.Methods.Any(m=>m.Name=="SendSubmitEventToSelectedObject"),"installed game exposes the scoped native UI hook targets");

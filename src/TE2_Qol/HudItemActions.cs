@@ -15,7 +15,7 @@ namespace TE2_Qol
         private readonly List<RaycastResult> _hits=new List<RaycastResult>();
         private PlayerInventoryHUD _hud;private Player _player;private InventoryItem _slot;private Item _item;
         private PointerEventData _pointer;private T17EventSystem _events;
-        private int _frame=-1,_consumed=-1;private bool _focused=true,_invalidated,_progress;
+        private int _frame=-1,_consumed=-1;private bool _focused=true,_invalidated,_progress,_releaseUse;
         internal static void Advance(Player player)
         {
             if(TooltipControllerBrowser.Blocks(player))return;
@@ -39,8 +39,9 @@ namespace TE2_Qol
         }
         internal static bool ConsumesMouse(Player player)
         {
+            if(player==null)return false;
             HudItemActions state;
-            return States.TryGetValue(player,out state)&&state!=null&&(state._gesture.Pressed||state._consumed==Time.frameCount);
+            return States.TryGetValue(player,out state)&&state!=null&&(state._gesture.Pressed||state._releaseUse||state._consumed==Time.frameCount);
         }
         private bool CanAct()
         {
@@ -77,11 +78,17 @@ namespace TE2_Qol
         private void Tick()
         {
             var input=_player.m_Gamer.m_RewiredPlayer;var use=InputApi.Read(input,Plugin.Id,"UseBackpackConsumable");
+            if(_releaseUse){_consumed=Time.frameCount;if(!use.Held)_releaseUse=false;return;}
             bool dropDown=!HudControllerBrowser.Browsing(_player)&&input.GetButtonDown("UI_Drop");
             if(!_gesture.Pressed&&!use.Down&&!dropDown)return;
             InventoryItem slot=null;Item item=null;bool valid=CanAct()&&!HudControllerBrowser.Cancelling(_player)&&Resolve(out slot,out item);
             if(!_gesture.Pressed){
                 if(!valid)return;
+                // A dedicated use button has no competing hold action. Do not
+                // discard an ordinary controller press using the mouse click timeout.
+                if(use.Down&&!input.GetButtonDown("UI_Drop")&&!input.GetButton("UI_Drop")){
+                    _consumed=Time.frameCount;_releaseUse=true;HudItemUse.TryUse(_player,item);return;
+                }
                 _slot=slot;_item=item;_invalidated=false;_gesture.Begin(dropDown,use.Down);InventoryDiscardInput.CancelHudHold(_player);
                 if(_gesture.ShowProgress)ShowProgress();return;
             }
@@ -103,7 +110,7 @@ namespace TE2_Qol
         }
         private void StopProgress()
         {if(!_progress)return;_progress=false;var ui=_player!=null?_player.GetMyTrackedUIElements():null;if(ui!=null)ui.HidePressAndHold();}
-        private void OnDisable(){_invalidated=true;StopProgress();_gesture.Reset();_slot=null;_item=null;}
+        private void OnDisable(){_invalidated=true;StopProgress();_gesture.Reset();_slot=null;_item=null;_releaseUse=false;}
         private void OnApplicationFocus(bool focused){_focused=focused;if(!focused)OnDisable();}
         private void OnDestroy(){OnDisable();if(!object.ReferenceEquals(_player,null))States.Remove(_player);}
     }

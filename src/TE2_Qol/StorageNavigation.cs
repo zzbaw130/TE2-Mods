@@ -8,12 +8,14 @@ namespace TE2_Qol
 {
     internal static class PanelNavigationMath
     {
-        internal static List<int> Edge(Vector2[] points,bool horizontal,bool maximum)
+        internal static List<int> Edge(Vector2[] points,bool horizontal,bool maximum,int skip=-1)
         {
             var result=new List<int>();float edge=maximum?float.MinValue:float.MaxValue;
-            foreach(var point in points){float value=horizontal?point.x:point.y;edge=maximum?Mathf.Max(edge,value):Mathf.Min(edge,value);}
-            for(int i=0;i<points.Length;i++)if(Mathf.Abs((horizontal?points[i].x:points[i].y)-edge)<.01f)result.Add(i);return result;
+            for(int i=0;i<points.Length;i++){if(i==skip)continue;float value=horizontal?points[i].x:points[i].y;edge=maximum?Mathf.Max(edge,value):Mathf.Min(edge,value);}
+            for(int i=0;i<points.Length;i++)if(i!=skip&&Mathf.Abs((horizontal?points[i].x:points[i].y)-edge)<.01f)result.Add(i);return result;
         }
+        internal static List<int> Entrance(Vector2[] points,bool horizontal,int hand)
+        {var result=Edge(points,horizontal,!horizontal,horizontal?hand:-1);if(horizontal&&hand>=0&&hand<points.Length)result.Insert(0,hand);return result;}
         internal static int Nearest(Vector2[] points,List<int> edge,Vector2 from,bool horizontal)
         {int best=-1;float distance=float.MaxValue;foreach(int i in edge){float next=Mathf.Abs(horizontal?points[i].y-from.y:points[i].x-from.x);if(next<distance){distance=next;best=i;}}return best;}
     }
@@ -72,32 +74,30 @@ namespace TE2_Qol
             if(!_dirty||_menu==null||!_menu.HasPerformedFirstTimeInitialise())return;
             var info=Information(_menu);if(info.m_PlayerInventoryMenu==null)return;
             var root=_menu.GetComponentInParent<InGameRootMenu>();if(root==null||root.GetCurrentOpenMenu()!=_menu)return;
-            Restore();var left=new List<Selectable>();var bag=new List<Selectable>();var allBag=new List<Selectable>();
+            Restore();var left=new List<Selectable>();var bag=new List<Selectable>();
             var desk=_menu as DeskMenu;var craft=_menu as CraftingMenu;
-            if(desk!=null){Collect(desk.m_DrawerParent,left,false);Collect(desk.m_HiddenCompartementParent,left,false);}
-            else if(craft!=null)Collect(craft.m_RecipeSlotsParent,left,false);
-            else{Collect(_menu.gameObject,left,false);if(left.Count==0)CollectControls(_menu.gameObject,left);}
+            if(desk!=null){Collect(desk.m_DrawerParent,left);Collect(desk.m_HiddenCompartementParent,left);}
+            else if(craft!=null)Collect(craft.m_RecipeSlotsParent,left);
+            else{Collect(_menu.gameObject,left);if(left.Count==0)CollectControls(_menu.gameObject,left);}
             left.RemoveAll(item=>item.GetComponentInParent<PlayerInventoryMenu>()!=null);
             // Six slots retain the native below-panel links outside the customized desk.
             if(Plugin.BackpackCapacity()==CapacityPolicy.Columns&&desk==null){_dirty=false;return;}
-            Collect(info.m_PlayerInventoryMenu.gameObject,bag,Plugin.BackpackCapacity()>CapacityPolicy.Columns);
-            Collect(info.m_PlayerInventoryMenu.gameObject,allBag,false);
+            Collect(info.m_PlayerInventoryMenu.gameObject,bag);
             if(bag.Count==0){_dirty=false;return;}
             var allLeft=new List<Selectable>();CollectControls(_menu.gameObject,allLeft);
-            ClearBetween(allLeft,new HashSet<Selectable>(allBag));ClearBetween(allBag,new HashSet<Selectable>(allLeft));
+            ClearBetween(allLeft,new HashSet<Selectable>(bag));ClearBetween(bag,new HashSet<Selectable>(allLeft));
             Canvas.ForceUpdateCanvases();var lp=Points(left,_menu.transform);var bp=Points(bag,_menu.transform);bool horizontal=Plugin.BackpackCapacity()>CapacityPolicy.Columns;
-            var le=PanelNavigationMath.Edge(lp,horizontal,horizontal);var be=PanelNavigationMath.Edge(bp,horizontal,!horizontal);
+            var slots=BackpackItems.GetValue(info.m_PlayerInventoryMenu) as InventoryItem[];
+            var hand=slots!=null&&slots.Length>0&&slots[0]!=null?slots[0].InteractableElement:null;
+            int handIndex=hand!=null?bag.IndexOf(hand):-1;
+            var le=PanelNavigationMath.Edge(lp,horizontal,horizontal);var be=PanelNavigationMath.Entrance(bp,horizontal,handIndex);
             foreach(int i in le){int other=PanelNavigationMath.Nearest(bp,be,lp[i],horizontal);if(other>=0)Connect(left[i],bag[other],horizontal,true);}
             foreach(int i in be){int other=PanelNavigationMath.Nearest(lp,le,bp[i],horizontal);if(other>=0)Connect(bag[i],left[other],horizontal,false);}
             if(horizontal){
-                var slots=BackpackItems.GetValue(info.m_PlayerInventoryMenu) as InventoryItem[];
-                var hand=slots!=null&&slots.Length>0&&slots[0]!=null?slots[0].InteractableElement:null;
-                if(hand!=null&&hand.gameObject.activeInHierarchy){
-                    int across=PanelNavigationMath.Nearest(lp,le,(Vector2)_menu.transform.InverseTransformPoint(hand.transform.position),true);
-                    if(across>=0)Connect(hand,left[across],true,false);
-                    var top=PanelNavigationMath.Edge(bp,false,true);
+                if(handIndex>=0){
+                    var top=PanelNavigationMath.Edge(bp,false,true,handIndex);
                     foreach(int i in top)Connect(bag[i],hand,false,false);
-                    int next=PanelNavigationMath.Nearest(bp,top,(Vector2)_menu.transform.InverseTransformPoint(hand.transform.position),false);
+                    int next=PanelNavigationMath.Nearest(bp,top,bp[handIndex],false);
                     if(next>=0)Connect(hand,bag[next],false,true);
                 }
             }
@@ -109,11 +109,11 @@ namespace TE2_Qol
                 if(item.gameObject.activeInHierarchy&&item.IsInteractable()&&!(item is Scrollbar)
                     &&item.GetComponentInParent<BaseTooltip>()==null&&item.GetComponentInParent<PlayerInventoryMenu>()==null)result.Add(item);
         }
-        private static void Collect(GameObject root,List<Selectable> result,bool skipHand)
+        private static void Collect(GameObject root,List<Selectable> result)
         {
             if(root==null||!root.activeInHierarchy)return;
             foreach(var item in root.GetComponentsInChildren<InventoryItem>(true)){
-                if(item.GetComponentInParent<BaseTooltip>()!=null||!item.gameObject.activeInHierarchy||skipHand&&item.name.ToLowerInvariant().Contains("equip"))continue;
+                if(item.GetComponentInParent<BaseTooltip>()!=null||!item.gameObject.activeInHierarchy)continue;
                 var button=item.InteractableElement;if(button!=null&&button.IsInteractable())result.Add(button);
             }
         }

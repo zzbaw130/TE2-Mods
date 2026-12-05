@@ -41,7 +41,7 @@ namespace TE2_Qol
                 var text=row.Text;if(!row.Container.Target.gameObject.activeSelf)continue;
                 if(row.Fitter!=null)row.Fitter.enabled=false;
                 text.resizeTextForBestFit=false;text.horizontalOverflow=HorizontalWrapMode.Wrap;text.verticalOverflow=VerticalWrapMode.Overflow;text.alignment=TextAnchor.UpperLeft;
-                float height=Mathf.Max(text.fontSize*text.lineSpacing,text.cachedTextGeneratorForLayout.GetPreferredHeight(text.text,text.GetGenerationSettings(new Vector2(width,0)))/text.pixelsPerUnit);
+                float height=ItemPromptLayout.Height(text,width);
                 var rect=row.Container.Target;rect.anchorMin=rect.anchorMax=Vector2.up;rect.pivot=Vector2.up;
                 rect.anchoredPosition=new Vector2(0,-top);rect.sizeDelta=new Vector2(width,height);
                 var label=text.rectTransform;label.anchorMin=Vector2.zero;label.anchorMax=Vector2.one;label.offsetMin=label.offsetMax=Vector2.zero;

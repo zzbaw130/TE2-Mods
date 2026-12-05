@@ -131,10 +131,10 @@ namespace TE2_Qol
     {
         [HarmonyPrefix,HarmonyPatch(typeof(PlayerInventoryHUD),"Update")]
         private static bool Update(PlayerInventoryHUD __instance)
-        {if(__instance==null)return true;var player=__instance.CurrentGamePlayer;HudControllerBrowser.Advance(player);return player==null||player.m_Gamer==null||!InputApi.IsController(player.m_Gamer.m_RewiredPlayer);}
+        {if(__instance==null)return true;var player=__instance.CurrentGamePlayer;HudControllerBrowser.Advance(player);HudItemActions.Advance(player);return !HudItemActions.ConsumesMouse(player)&&(player==null||player.m_Gamer==null||!InputApi.IsController(player.m_Gamer.m_RewiredPlayer));}
         [HarmonyPrefix,HarmonyPatch(typeof(T17RewiredStandaloneInputModule),"Process")]
         private static void Prepare(T17RewiredStandaloneInputModule __instance)
-        {var player=HudControllerBrowser.Owner(__instance);TooltipControllerBrowser.Advance(player);StorageNavigation.Advance(player);HudControllerBrowser.Advance(player);}
+        {var player=HudControllerBrowser.Owner(__instance);TooltipControllerBrowser.Advance(player);StorageNavigation.Advance(player);HudControllerBrowser.Advance(player);HudItemActions.Advance(player);}
         [HarmonyPrefix,HarmonyPatch(typeof(RewiredStandaloneInputModule),"GetRawMoveVector")]
         private static bool Move(RewiredStandaloneInputModule __instance,ref Vector2 __result)
         {if(!HudControllerBrowser.BlocksNavigation(HudControllerBrowser.Owner(__instance)))return true;__result=Vector2.zero;return false;}
