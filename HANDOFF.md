@@ -555,3 +555,10 @@ MapControls.NativeButton在当前输入为手柄时直接返回原版Rewired.Pla
 底栏上一实现的另一个实际缺陷：测量候选字号只写TextGenerationSettings.fontSize，没有先写Text.fontSize；核对实际UnityEngine.dll的TextGenerator.ValidatedSettings后确认非动态字体忽略该覆盖并清零，UnityEngine.UI.Text.pixelsPerUnit反而依赖组件字号。MapLegendLayout.Fit改为先应用组件字号再取度量，GetGenerationSettings生成匹配的像素比例/字体设置，不再强写非动态字体不支持的字号覆盖；文字和quad仍同比例适配。缓存额外观察Font、原始pixelsPerUnit、richText；尺寸变化也先回到原生字号/图标基准，避免按已经缩小的字号误算。实际Unity字体/手柄画面仍待使用新包验证。
 
 正式QoL Release构建0警告0错误；Sources --input-prompts 40项、Resize --map-footer 24项，共64项相关离线检查通过，新增模拟位图生成器忽略参数字号/依赖组件pixelsPerUnit的窄屏适配、宽屏恢复、长键鼠提示，以及控制器原生持按直接返回的路径检查。SDK/ModMenu未改，本次发行仍1.36.1，依赖1.13.0，文档/累计中文changelog更新。不引入新配置、迁移或速度倍率。
+
+
+## 安装 ModMenu 1.13.0 / 修复后 QoL 1.36.1 供测试（2026-12-05）
+
+用户明确要求安装最新版ModMenu与修复后的QoL1.36.1，再测试右摇杆连续缩放及键鼠/手柄底栏适配，暂不上传。已从当前release/steam的两个插件目录复制全部10个文件（含声明、QoL说明、ModMenu SDK）到游戏BepInEx/plugins各自目录；发行DLL事先逐字节确认与最新Release构建一致，安装后全部文件与发行源逐字节一致，Cecil核对实际游戏BepInPlugin为ModMenu1.13.0、QoL1.36.1，包含a757f18的同功能修复。未安装预览图、加载器或其他模组，未清理目录。
+
+安装前未检测到TheEscapists2进程，未启动/关闭游戏。安装前后BepInEx/config下全部7个现有文件的路径及字节保持一致；未修改存档、个人配置或上传脚本。未执行Steam上传、AutoLoad同步、推送；累计changelog仍待上传。此次只核对安装与版本，不重复运行业务回归或声称手柄实测通过，实机效果等待用户反馈。后续普通构建仍不自动安装。
