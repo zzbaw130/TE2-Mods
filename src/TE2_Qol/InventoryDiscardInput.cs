@@ -47,7 +47,7 @@ namespace TE2_Qol
         internal static void CancelHudHold(Player player)
         {
             if(player==null)return;
-            bool held=KeyboardApi.GetBinding(Plugin.Id,"UseBackpackConsumable").Held||(player.m_Gamer!=null&&player.m_Gamer.m_RewiredPlayer!=null&&player.m_Gamer.m_RewiredPlayer.GetButton("UI_Drop"));
+            bool held=player.m_Gamer!=null&&player.m_Gamer.m_RewiredPlayer!=null&&(InputApi.Read(player.m_Gamer.m_RewiredPlayer,Plugin.Id,"UseBackpackConsumable").Held||player.m_Gamer.m_RewiredPlayer.GetButton("UI_Drop"));
             NativeHeldTime.SetValue(player,0f);NativeProcessed.SetValue(player,held);
             var ui=player.GetMyTrackedUIElements();if(ui!=null)ui.HidePressAndHold();
         }

@@ -22,7 +22,7 @@ namespace TE2_Qol
             HudItemActions state;
             if(!States.TryGetValue(player,out state)||state==null)
             {
-                if(!KeyboardApi.GetBinding(Plugin.Id,"UseBackpackConsumable").Down&&!player.m_Gamer.m_RewiredPlayer.GetButtonDown("UI_Drop"))return;
+                if(!InputApi.Read(player.m_Gamer.m_RewiredPlayer,Plugin.Id,"UseBackpackConsumable").Down&&!player.m_Gamer.m_RewiredPlayer.GetButtonDown("UI_Drop"))return;
                 var hud=(PlayerInventoryHUD)Hud.GetValue(player);if(hud==null)return;
                 state=hud.GetComponent<HudItemActions>();
                 if(state==null)state=hud.gameObject.AddComponent<HudItemActions>();
@@ -46,7 +46,7 @@ namespace TE2_Qol
             var p=_player;
             return _focused&&_hud!=null&&_hud.gameObject.activeInHierarchy&&p!=null&&p.m_Gamer!=null&&p.m_Gamer.IsLocal()
                 &&p.m_Gamer.m_eCharacterSelectionStage==Gamer.CharacterSelectionStage.EnabledInGame&&!p.m_Gamer.m_bIsInPlayerSelectMenu
-                &&p.m_Gamer.m_RewiredPlayer!=null&&p.m_Gamer.m_RewiredPlayer.controllers.Mouse!=null
+                &&p.m_Gamer.m_RewiredPlayer!=null&&(InputApi.IsController(p.m_Gamer.m_RewiredPlayer)||p.m_Gamer.m_RewiredPlayer.controllers.Mouse!=null)
                 &&!p.IsBrowsingPauseMenu&&!p.IsBrowsingMainMap&&!p.GetIsImmobilised()&&!p.IsInteracting()&&!p.m_bPendingRequest
                 &&InGameMenuFlow.Instance!=null&&!InGameMenuFlow.Instance.AnyMenusOpen(p.m_PlayerCameraManagerBindingID)
                 &&!T17DialogBoxManager.HasDialogsForGamer(p.m_Gamer);
@@ -54,6 +54,10 @@ namespace TE2_Qol
         private bool Resolve(out InventoryItem slot,out Item item)
         {
             slot=null;item=null;var events=_hud.CachedEventSystem;if(events==null)return false;
+            if(InputApi.IsController(_player.m_Gamer.m_RewiredPlayer)){
+                var selected=InputApi.GetUiTarget(_player.m_Gamer.m_RewiredPlayer);slot=selected!=null?selected.GetComponentInParent<InventoryItem>():null;
+                if(slot==null||slot.GetComponentInParent<PlayerInventoryHUD>()!=_hud)return false;item=slot.GetLinkedItem();return HudItemUse.Owned(_player,item)&&!item.IsInUse();
+            }
             if(_pointer==null||_events!=events){_events=events;_pointer=new PointerEventData(events);}
             _pointer.position=_player.m_Gamer.m_RewiredPlayer.controllers.Mouse.screenPosition;
             _hits.Clear();events.RaycastAll(_pointer,_hits);
@@ -71,7 +75,7 @@ namespace TE2_Qol
         }
         private void Tick()
         {
-            var input=_player.m_Gamer.m_RewiredPlayer;var use=KeyboardApi.GetBinding(Plugin.Id,"UseBackpackConsumable");
+            var input=_player.m_Gamer.m_RewiredPlayer;var use=InputApi.Read(input,Plugin.Id,"UseBackpackConsumable");
             bool dropDown=input.GetButtonDown("UI_Drop");
             if(!_gesture.Pressed&&!use.Down&&!dropDown)return;
             InventoryItem slot=null;Item item=null;bool valid=CanAct()&&Resolve(out slot,out item);

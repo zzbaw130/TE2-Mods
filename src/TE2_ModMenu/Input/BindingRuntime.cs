@@ -164,8 +164,17 @@ namespace TE2_ModMenu
         }
         private static readonly FieldInfo Action1=AccessTools.Field(typeof(T17RewiredStandaloneInputModule),"m_Action1Keys"),Action2=AccessTools.Field(typeof(T17RewiredStandaloneInputModule),"m_Action2Keys");
         private static readonly FieldInfo MarkupCache=AccessTools.Field(typeof(Localization),"m_LastTranslatedInput");
-        private static void RefreshPrompts()
-        {foreach(var field in PromptFields){var keys=field!=null?field.GetValue(null) as System.Collections.IList:null;if(keys!=null)keys.Clear();}if(MarkupCache!=null)MarkupCache.SetValue(null,null);T17RewiredStandaloneInputModule.ForceTextRefresh();}
+        internal static void RefreshPrompts()
+        {
+            foreach(var field in PromptFields){var keys=field!=null?field.GetValue(null) as System.Collections.IList:null;if(keys!=null)keys.Clear();}
+            if(MarkupCache!=null)MarkupCache.SetValue(null,null);
+            // The native global refresh flag is consumed by the first input
+            // module. Refresh the registered texts for all split-screen owners.
+            foreach(var text in T17RewiredStandaloneInputModule.m_TextToRefresh.ToArray()){
+                if(text==null)continue;if(text.m_bTagFound)text.Convert();else text.CheckMarkup();text.SetVerticesDirty();
+            }
+            T17RewiredStandaloneInputModule.ForceTextRefresh();
+        }
         private static readonly FieldInfo[] PromptFields={Action1,Action2};
         internal static KeyBinding From(ActionElementMap element,ControllerType type)
         {return new KeyBinding(type==ControllerType.Mouse?(element.elementType==ControllerElementType.Button&&element.elementIndex>=0&&element.elementIndex<=6?KeyCode.Mouse0+element.elementIndex:KeyCode.None):element.keyCode,element.modifierKeyFlags);}
@@ -203,7 +212,7 @@ namespace TE2_ModMenu
         [HarmonyPrefix]
         private static void Before(){BindingRuntime.Suspend();}
         [HarmonyFinalizer]
-        private static void After(){BindingRuntime.Resume();}
+        private static void After(){InputApi.Reset();BindingRuntime.Resume();}
     }
     internal static class ContextPatches
     {

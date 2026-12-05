@@ -94,11 +94,8 @@ namespace TE2_Qol
 
             if(!Plugin.Focused||_gamer.m_RewiredPlayer==null||_gamer.m_RewiredPlayer.controllers==null||T17DialogBoxManager.HasDialogsForGamer(_gamer))
             {_pressed=false;return;}
-            if(_gamer.m_RewiredPlayer.controllers.hasMouse)
-            {
-                if(KeyboardApi.GetBinding(Plugin.Id,"ToggleNpcNames").Down)_names.ToggleAll();
-                if(KeyboardApi.GetBinding(Plugin.Id,"ToggleLandmarks").Down)_placesVisible=!_placesVisible;
-            }
+            if(InputApi.Read(_gamer.m_RewiredPlayer,Plugin.Id,"ToggleNpcNames").Down)_names.ToggleAll();
+            if(InputApi.Read(_gamer.m_RewiredPlayer,Plugin.Id,"ToggleLandmarks").Down)_placesVisible=!_placesVisible;
             if(!_gamer.m_RewiredPlayer.controllers.hasMouse||_gamer.m_RewiredPlayer.controllers.Mouse==null)return;
             Vector2 pointer=_gamer.m_RewiredPlayer.controllers.Mouse.screenPosition;
             bool inside=RectTransformUtility.RectangleContainsScreenPoint(_map.m_ActiveRawImage.rectTransform,pointer,EventCamera);

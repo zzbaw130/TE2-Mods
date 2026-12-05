@@ -39,10 +39,13 @@ namespace UnityEngine.UI
 {
     public struct Navigation {public enum Mode {Explicit}public Mode mode;public Selectable selectOnUp,selectOnDown,selectOnLeft,selectOnRight;}
     public class Selectable:Component {public Navigation navigation;public bool interactable=true;}
+    public class InputField:Component {public bool isFocused;}
     public class Image:Component {public Sprite sprite;public bool raycastTarget,preserveAspect;public RectTransform rectTransform=>(RectTransform)transform;}
 }
 public class T17Text:Component
 {
+    public bool m_bTagFound;public int Converted,Marked,Dirty;
+    public void Convert(){Converted++;}public void CheckMarkup(){Marked++;}public void SetVerticesDirty(){Dirty++;}
     public int fontSize=20;public string text="";public TextAnchor alignment;public float preferredWidth=>text.Length*fontSize*0.5f;
     public void SetNonLocalizedText(string value,bool markup){text=value;}
 }

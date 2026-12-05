@@ -20,6 +20,7 @@ namespace TE2_ModMenu
     internal sealed class Manifest
     {
         internal string Id,Name,NameKey,ConfigFile;
+        internal ConfigMigrationPlan Migrations;
         internal LocalizationTable Localization=LocalizationTable.Empty;
         internal readonly List<ExternalBinding> Actions=new List<ExternalBinding>();
         internal readonly List<ManifestSetting> Settings=new List<ManifestSetting>();
@@ -30,6 +31,7 @@ namespace TE2_ModMenu
             var root=JObject.Parse(json);
             if(Int(root["schemaVersion"],0)!=1)throw new FormatException("Unsupported mod-menu schema version.");
             var result=new Manifest{Id=(string)root["pluginId"],Name=(string)root["name"],ConfigFile=(string)root["configFile"]??expectedId+".cfg"};
+            result.Migrations=ConfigMigrationPlan.Parse(root);
             if(string.IsNullOrEmpty(expectedId)||result.Id!=expectedId)throw new FormatException("Manifest pluginId does not match the loaded plugin.");
             if(string.IsNullOrEmpty(result.Name))result.Name=result.Id;
             result.Localization=LocalizationTable.Parse(root["localization"]);
@@ -43,7 +45,7 @@ namespace TE2_ModMenu
                 var entry=token as JObject;if(entry==null)throw new FormatException("Each setting must be an object.");
                 string section=(string)entry["section"],key=(string)entry["key"],typeName=(string)entry["type"];
                 if(string.IsNullOrEmpty(section)||string.IsNullOrEmpty(key)||string.IsNullOrEmpty(typeName))throw new FormatException("section, key and type are required.");
-                var definition=new ConfigDefinition(section,key);if(!keys.Add(definition))throw new FormatException("Duplicate setting: "+definition);
+                var definition=new ConfigDefinition(section,key);if(definition.Equals(ConfigMigrations.VersionKey))throw new FormatException("Reserved configuration migration marker: "+definition);if(!keys.Add(definition))throw new FormatException("Duplicate setting: "+definition);
                 Type type;
                 if(!Types.TryGetValue(typeName,out type))
                 {type=assembly.GetType(typeName,false);if(type==null||!type.IsEnum)throw new FormatException("Unknown type: "+typeName);}
@@ -120,6 +122,15 @@ namespace TE2_ModMenu
                     if(((IDictionary<ConfigDefinition,ConfigEntryBase>)registration.File).TryGetValue(setting.Key,out existing)&&existing.SettingType!=setting.Type)
                         throw new FormatException("Existing entry has a different type: "+setting.Key);
                 }
+                if(Migrations!=null)ConfigMigrations.Apply(registration.File,Migrations,delegate(ConfigMigrationContext context){
+                    foreach(var setting in Settings){string raw;if(!context.TryGet(setting.Key.Section,setting.Key.Key,out raw))continue;
+                        object value=TomlTypeConverter.ConvertToValue(raw,setting.Type);
+                        if(setting.Description.AcceptableValues!=null&&!setting.Description.AcceptableValues.IsValid(value))throw new FormatException("Migrated setting outside allowed range: "+setting.Key);
+                        if((setting.Type==typeof(float)||setting.Type==typeof(double))&&!Finite(Convert.ToDouble(value,CultureInfo.InvariantCulture)))throw new FormatException("Nonfinite migrated setting: "+setting.Key);
+                        if(setting.Type.IsEnum&&!Enum.IsDefined(setting.Type,value))throw new FormatException("Undefined migrated enum: "+setting.Key);
+                        if(setting.Type==typeof(KeyboardShortcut)&&((KeyboardShortcut)value).MainKey==UnityEngine.KeyCode.None&&raw!="None"&&raw!="")throw new FormatException("Invalid migrated shortcut: "+setting.Key);
+                    }
+                });
                 foreach(var setting in Settings)
                 {
                     method.MakeGenericMethod(setting.Type).Invoke(registration.File,new[]{(object)setting.Key,setting.Default,setting.Description});

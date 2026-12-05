@@ -4,6 +4,13 @@
   "name": "示例模组",
   "nameKey": "Mod.Name",
   "configFile": "ExampleMod.cfg",
+  "configVersion": 1,
+  "migrations": [
+    {"version": 1, "operations": [
+      {"op": "move", "section": "Gameplay", "key": "ExampleRate", "toSection": "Gameplay", "toKey": "Rate"},
+      {"op": "remove", "section": "Display", "key": "LegacyHints"}
+    ]}
+  ],
   "localization": {
     "defaultLanguage": "en",
     "strings": {
@@ -13,6 +20,8 @@
       "Hints.Label": {"en": "Show hints", "zh-CN": "显示说明"},
       "Hints.Description": {"en": "Only affects the local player.", "zh-CN": "仅影响当前玩家。"},
       "Hints.Toggle": {"en": "Toggle hints", "zh-CN": "示例提示"},
+      "Hints.Axis": {"en": "Preview axis", "zh-CN": "预览轴"},
+      "Hints.Footer": {"en": "[ACTION=ToggleHint] Toggle hints  [IN=UI_Cancel] Back", "zh-CN": "[ACTION=ToggleHint] 切换提示  [IN=UI_Cancel] 返回"},
       "Hints.Count": {"en": "{0} hints", "zh-CN": "{0}条提示"}
     }
   },
@@ -54,7 +63,18 @@
       "nameKey": "Hints.Toggle",
       "page": "map",
       "default": "F10",
+      "controllerDefault": "None",
       "handler": "ExampleMod.Actions.ToggleHint"
+    },
+    {
+      "id": "PreviewAxis",
+      "name": "预览轴",
+      "nameKey": "Hints.Axis",
+      "page": "map",
+      "kind": "axis",
+      "pollOnly": true,
+      "default": "None",
+      "controllerDefault": "None"
     }
   ]
 }

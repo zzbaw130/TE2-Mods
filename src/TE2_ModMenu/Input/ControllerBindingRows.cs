@@ -8,6 +8,7 @@ namespace TE2_ModMenu
     {
         internal string Id,Scope,AssignmentGroup;
         internal ActionElementMap Original,Factory;
+        internal ControllerBinding DefaultBinding {get;set;}
     }
     internal class ControllerBindingRow
     {

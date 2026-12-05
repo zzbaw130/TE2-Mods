@@ -72,6 +72,9 @@ namespace TE2_ModMenu
         internal bool PollOnly;
         internal KeyBinding Default;
         internal Action Pressed,Registered;
+        internal Action<InputActionEvent> PlayerPressed;
+        internal string ControllerDefault;
+        internal InputValueKind Kind;
         internal string LegacyFile,LegacySection,LegacyKey;
         internal string StoreId {get{return Page+"/mods/"+Id;}}
         internal KeyBinding Binding {get{return BindingStore.Get(StoreId,Default,Page,Id);}}
@@ -89,7 +92,7 @@ namespace TE2_ModMenu
         internal static string Identifier(string id)
         {if(string.IsNullOrEmpty(id))throw new FormatException("Action id required.");foreach(char c in id)if(!char.IsLetterOrDigit(c)&&c!='_'&&c!='-'&&c!='.')throw new FormatException("Invalid action id.");return id;}
         internal static KeyBinding From(KeyboardShortcut shortcut)
-        {ModifierKeyFlags mods=ModifierKeyFlags.None;foreach(var key in shortcut.Modifiers){if(!Rewired.Keyboard.IsModifierKey(key))throw new FormatException("Shortcut modifiers must be modifier keys.");mods|=Rewired.Keyboard.KeyCodeToModifierKeyFlags(key);}return new KeyBinding(shortcut.MainKey,mods);}
+        {ModifierKeyFlags mods=ModifierKeyFlags.None;if(shortcut.Modifiers!=null)foreach(var key in shortcut.Modifiers){if(!Rewired.Keyboard.IsModifierKey(key))throw new FormatException("Shortcut modifiers must be modifier keys.");mods|=Rewired.Keyboard.KeyCodeToModifierKeyFlags(key);}return new KeyBinding(shortcut.MainKey,mods);}
         internal static List<ExternalBinding> Parse(string json,string expectedId,Assembly assembly,LocalizationTable localization=null)
         {
             var root=JObject.Parse(json);if((string)root["pluginId"]!=expectedId||(root["schemaVersion"]==null||root["schemaVersion"].ToString()!="1"))throw new FormatException("Invalid keybind manifest owner/version.");
@@ -100,9 +103,11 @@ namespace TE2_ModMenu
             {
                 string id=Identifier((string)item["id"]);if(!ids.Add(id))throw new FormatException("Duplicate action id.");
                 var page=Page((string)item["page"]);var pages=new List<KeyboardPage>();var list=item["contexts"] as JArray;if(list!=null)foreach(var value in list)pages.Add(Page((string)value));
-                string raw=(string)item["default"];if(raw==null)throw new FormatException("Default shortcut required.");var shortcut=KeyboardShortcut.Deserialize(raw);
+                string raw=(string)item["default"]??"None";var shortcut=KeyboardShortcut.Deserialize(raw);
                 if(shortcut.MainKey==KeyCode.None&&raw!="None"&&raw!="")throw new FormatException("Invalid shortcut.");
-                var entry=new ExternalBinding{Id=expectedId+"/"+id,Name=(string)item["name"]??id,OwnerName=(string)root["name"]??expectedId,Visible=(bool?)item["visible"]??true,Page=Context(page),Contexts=Contexts(page,pages.ToArray()),Default=From(shortcut),PollOnly=(bool?)item["pollOnly"]??false,Pressed=((bool?)item["pollOnly"]??false)?null:Handler((string)item["handler"],assembly)};
+                string kind=(string)item["kind"]??"button";if(kind!="button"&&kind!="axis")throw new FormatException("Action kind must be button or axis.");
+                var entry=new ExternalBinding{Id=expectedId+"/"+id,Name=(string)item["name"]??id,OwnerName=(string)root["name"]??expectedId,Visible=(bool?)item["visible"]??true,Page=Context(page),Contexts=Contexts(page,pages.ToArray()),Default=From(shortcut),PollOnly=(bool?)item["pollOnly"]??item["handler"]==null,ControllerDefault=(string)item["controllerDefault"],Kind=kind=="axis"?InputValueKind.Axis:InputValueKind.Button};
+                if(!entry.PollOnly)AssignHandler(entry,(string)item["handler"],assembly);
                 entry.Localization=texts;entry.NameKey=texts.Reference(item["nameKey"]);entry.OwnerNameKey=ownerNameKey;
                 var legacyIds=item["legacyBindingIds"] as JArray;if(legacyIds!=null){var values=new List<string>();foreach(var value in legacyIds){string text=(string)value;if(string.IsNullOrEmpty(text))throw new FormatException("Legacy binding id required.");values.Add(text);}entry.LegacyBindingIds=values.ToArray();}
                 var shared=item["sharedInputWith"] as JArray;if(shared!=null){var values=new List<string>();foreach(var value in shared)values.Add((string)value);entry.SharedInputWith=values.ToArray();}
@@ -127,8 +132,16 @@ namespace TE2_ModMenu
             if(method==null||method.ReturnType!=typeof(void))throw new FormatException("Handler must be public static void Method().");
             return (Action)Delegate.CreateDelegate(typeof(Action),method);
         }
+        private static void AssignHandler(ExternalBinding entry,string name,Assembly assembly)
+        {
+            if(string.IsNullOrEmpty(name))throw new FormatException("Handler required.");int split=name.LastIndexOf('.');if(split<1)throw new FormatException("Use Namespace.Type.Method for handler.");
+            var type=assembly.GetType(name.Substring(0,split),false);if(type==null||!type.IsVisible)throw new FormatException("Handler must be public and owned by the plugin.");
+            var method=type.GetMethod(name.Substring(split+1),BindingFlags.Public|BindingFlags.Static,null,new[]{typeof(InputActionEvent)},null);
+            if(method==null){entry.Pressed=Handler(name,assembly);return;}if(method.ReturnType!=typeof(void))throw new FormatException("Handler must return void.");
+            entry.PlayerPressed=(Action<InputActionEvent>)Delegate.CreateDelegate(typeof(Action<InputActionEvent>),method);
+        }
         internal static void Add(ExternalBinding action)
-        {if(All.Exists(delegate(ExternalBinding value){return value.Id==action.Id;}))throw new InvalidOperationException("Action already registered: "+action.Id);All.Add(action);BindingStore.Raw(action.StoreId);if(action.Registered!=null)action.Registered();}
+        {if(All.Exists(delegate(ExternalBinding value){return value.Id==action.Id;}))throw new InvalidOperationException("Action already registered: "+action.Id);All.Add(action);BindingStore.Raw(action.StoreId);BindingStore.Revision++;if(action.Registered!=null)action.Registered();if(KeyboardRuntime.Log!=null&&ReInput.isReady)BindingRuntime.RefreshPrompts();}
         internal static void Discover()
         {
             if(_discovered)return;_discovered=true;Catalog.Read();
@@ -175,17 +188,16 @@ namespace TE2_ModMenu
         }
         internal static void Tick()
         {
-            if(!KeyboardRuntime.Focused||!ReInput.isReady||All.Count==0||T17DialogBoxManager.HasAnyOpenDialogs())return;
-            var start=GlobalStart.GetInstance();if(start==null||start.GetMode()!=GlobalStart.GLOBALSTART_MODE.IN_LEVEL)return;
+            if(!ReInput.isReady||All.Count==0)return;
             Fired.Clear();
             foreach(var gamer in Gamer.GetLocalGamers())
             {
                 if(gamer==null||gamer.m_RewiredPlayer==null||gamer.m_eCharacterSelectionStage!=Gamer.CharacterSelectionStage.EnabledInGame)continue;
-                var events=T17EventSystemsManager.Instance!=null?T17EventSystemsManager.Instance.GetEventSystemForGamer(gamer):null;
-                var selected=events!=null?events.currentSelectedGameObject:null;var input=selected!=null?selected.GetComponent<InputField>():null;if(input!=null&&input.isFocused)continue;
-                string context=BindingRuntime.Context(gamer.m_RewiredPlayer);
                 foreach(var action in All)
-                {if(action.PollOnly||!action.Active(context)||Fired.Contains(action.Id)||!action.Binding.Down)continue;Fired.Add(action.Id);try{action.Pressed();}catch(Exception e){KeyboardRuntime.Log.LogError("[custom action] "+action.Id+": "+e);}}
+                {var state=InputApi.Read(gamer.m_RewiredPlayer,action.OwnerId,action.Id.Substring(action.OwnerId.Length+1));if(action.PollOnly||!state.Down)continue;
+                    try{if(action.PlayerPressed!=null)action.PlayerPressed(new InputActionEvent{Gamer=gamer,Player=gamer.m_RewiredPlayer,State=state});
+                        else if(action.Pressed!=null&&Fired.Add(action.Id))action.Pressed();}
+                    catch(Exception e){KeyboardRuntime.Log.LogError("[custom action] "+action.Id+": "+e);}}
             }
         }
     }

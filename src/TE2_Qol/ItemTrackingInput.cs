@@ -32,12 +32,18 @@ namespace TE2_Qol
                 &&gamer.m_RewiredPlayer!=null
                 &&(KeyboardApi.IsContext(gamer.m_RewiredPlayer,KeyboardPage.Game)||KeyboardApi.IsContext(gamer.m_RewiredPlayer,KeyboardPage.Self)||KeyboardApi.IsContext(gamer.m_RewiredPlayer,KeyboardPage.Interaction))
                 &&gamer.m_RewiredPlayer.controllers!=null
-                &&gamer.m_RewiredPlayer.controllers.Mouse!=null&&!T17DialogBoxManager.HasDialogsForGamer(gamer);
+                &&(InputApi.IsController(gamer.m_RewiredPlayer)||gamer.m_RewiredPlayer.controllers.Mouse!=null)&&!T17DialogBoxManager.HasDialogsForGamer(gamer);
         }
         internal static void Tick()
         {
             try
             {
+                foreach(var local in Gamer.GetLocalGamers()){
+                    if(!CanUse(local)||!InputApi.IsController(local.m_RewiredPlayer)||!InputApi.Read(local.m_RewiredPlayer,QolPeers.Id,"TrackItem").Down)continue;
+                    var target=InputApi.GetUiTarget(local.m_RewiredPlayer);var slot=target!=null?target.GetComponentInParent<InventoryItem>():null;
+                    if(slot==null)continue;var owner=Traverse.Create(slot).Field("AttachedGamer").GetValue<Gamer>();if(owner!=null&&owner!=local)continue;
+                    var item=slot.GetItemDataForItem();if(item!=null)DeskItemTracker.Add(local.m_PlayerObject,item);
+                }
                 var binding=KeyboardApi.GetBinding(QolPeers.Id,"TrackItem");
                 if(binding.Down)
                 {
@@ -45,7 +51,7 @@ namespace TE2_Qol
                     var systems=T17EventSystemsManager.Instance;if(systems==null)return;
                     foreach(var gamer in Gamer.GetLocalGamers())
                     {
-                        if(!CanUse(gamer))continue;
+                        if(!CanUse(gamer)||InputApi.IsController(gamer.m_RewiredPlayer))continue;
                         var events=systems.GetEventSystemForGamer(gamer);if(events==null)continue;
                         Vector2 pointer=gamer.m_RewiredPlayer.controllers.Mouse.screenPosition;
                         ItemData item;
@@ -56,7 +62,7 @@ namespace TE2_Qol
                     }
                 }
                 if(_pressedItem==null)return;
-                if(!CanUse(_pressedGamer)||binding.Key!=_pressedKey||binding.Modifiers!=_pressedModifiers||(!binding.Held&&!binding.Up)){_pressedItem=null;_pressedGamer=null;return;}
+                if(!CanUse(_pressedGamer)||InputApi.IsController(_pressedGamer.m_RewiredPlayer)||binding.Key!=_pressedKey||binding.Modifiers!=_pressedModifiers||(!binding.Held&&!binding.Up)){_pressedItem=null;_pressedGamer=null;return;}
                 Vector2 current=_pressedGamer.m_RewiredPlayer.controllers.Mouse.screenPosition;
                 if((current-_pressPosition).sqrMagnitude>_tolerance*_tolerance)_dragged=true;
                 if(binding.Up)

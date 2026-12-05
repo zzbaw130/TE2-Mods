@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using TE2_Qol;
 using TE2_ModMenu;
+if(args.Length==1&&args[0]=="--input-prompts"){MapPromptChecks.Run();return;}
 int count=0;
 void Check(bool value,string name){if(!value)throw new Exception(name);count++;}
 using var manifest=JsonDocument.Parse(File.ReadAllText(args[0]));LocalizationApi.Strings=manifest.RootElement.GetProperty("localization").GetProperty("strings").Clone();

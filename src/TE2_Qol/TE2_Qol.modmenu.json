@@ -89,45 +89,6 @@
       "descriptionKey": "Settings.HiddenCapacity.Description"
     },
     {
-      "section": "容量",
-      "key": "制作页显示行数",
-      "label": "制作页显示行数",
-      "type": "int",
-      "default": 5,
-      "recommended": 5,
-      "original": 5,
-      "description": "兼容旧配置；新版不再使用滚动行数。",
-      "scope": "local",
-      "visible": false,
-      "order": 101
-    },
-    {
-      "section": "调试",
-      "key": "界面间距",
-      "label": "界面间距",
-      "type": "float",
-      "default": 16,
-      "recommended": 16,
-      "original": 16,
-      "description": "兼容旧配置；新增布局从原生控件间距计算。",
-      "scope": "local",
-      "visible": false,
-      "order": 101
-    },
-    {
-      "section": "调试",
-      "key": "格子最大边长",
-      "label": "格子最大边长",
-      "type": "int",
-      "default": 122,
-      "recommended": 122,
-      "original": 122,
-      "description": "兼容旧配置；新版采用原生格子尺寸。",
-      "scope": "local",
-      "visible": false,
-      "order": 101
-    },
-    {
       "section": "调试",
       "key": "详细日志",
       "label": "详细日志",
@@ -288,11 +249,12 @@
       ],
       "default": "P",
       "handler": "TE2_Qol.KeyboardActions.TogglePause",
-      "nameKey": "Actions.Pause"
+      "nameKey": "Actions.Pause",
+      "controllerDefault": "None"
     },
     {
       "id": "TrackItem",
-      "name": "追踪鼠标指向的物品",
+      "name": "追踪当前物品",
       "nameKey": "Actions.TrackItem",
       "page": "game",
       "contexts": [
@@ -301,7 +263,8 @@
         "interaction"
       ],
       "default": "Mouse2",
-      "pollOnly": true
+      "pollOnly": true,
+      "controllerDefault": "None"
     },
     {
       "id": "ToggleNpcNames",
@@ -312,7 +275,8 @@
       "contexts": [
         "map"
       ],
-      "nameKey": "Actions.ToggleNpcNames"
+      "nameKey": "Actions.ToggleNpcNames",
+      "controllerDefault": "None"
     },
     {
       "id": "ToggleLandmarks",
@@ -323,7 +287,8 @@
       "contexts": [
         "map"
       ],
-      "nameKey": "Actions.ToggleLandmarks"
+      "nameKey": "Actions.ToggleLandmarks",
+      "controllerDefault": "None"
     },
     {
       "id": "UseBackpackConsumable",
@@ -339,30 +304,85 @@
         "UI_PutIntoHidden",
         "Block"
       ],
-      "nameKey": "Actions.UseBackpackConsumable"
+      "nameKey": "Actions.UseBackpackConsumable",
+      "controllerDefault": "None"
     }
   ],
   "localization": {
     "defaultLanguage": "en",
     "strings": {
-      "Lifecycle.ClientLocked": {"en":"Only the host may enable or disable QoL inside a room. Clients keep local QoL enabled and automatically use the host's shared parameters.","zh-CN":"联机房间内只有房主可启停 QoL；客机保留本地 QoL，联机参数自动跟随房主。"},
-      "Lifecycle.Resuming": {"en":"QoL is enabled locally. Confirming peer capabilities before restoring the host's saved room parameters; native parameters remain effective meanwhile.","zh-CN":"QoL 本地功能已启用，正在确认队友能力后恢复房主保存的联机参数；等待期间仍使用原版参数。"},
-      "Lifecycle.Resumed": {"en":"The host's saved room parameters have been restored and sent to supported clients. Client enable preferences are unchanged.","zh-CN":"已恢复房主保存的联机参数并同步给支持的队友；不改变客机的本地启用状态。"},
-      "Lifecycle.ResumedMixed": {"en":"Host parameters restored. Original clients are present, so room capacities remain 6/12/6; the host's saved capacity preferences are preserved.","zh-CN":"已恢复房主联机参数；有原版队友时房间容量保持 6/12/6，房主保存的容量配置保留。"},
-      "Lifecycle.ResumeTimeout": {"en":"Peer confirmation or inventory loading is still incomplete. Local QoL remains enabled with native room parameters; retry after synchronization.","zh-CN":"队友能力确认或物品加载尚未完成，本地 QoL 保持启用，房间暂用原版参数；请在同步完成后重试。"},
-      "Lifecycle.ResumeChanged": {"en":"The room or host changed during restoration. Local QoL remains enabled and shared parameters follow the current host.","zh-CN":"恢复期间房间或房主发生变化，本地 QoL 保持启用，联机参数改为跟随当前房主。"},
-      "Lifecycle.ResumeCapacityConflict": {"en":"Existing items exceed the saved target capacity. Local QoL is enabled but native room parameters are retained; clear enough inventory space or adjust and apply the profile.","zh-CN":"现有物品数超过保存的目标容量；本地 QoL 已启用，房间暂用原版参数，请先清理物品或调整后应用配置。"},
-      "Lifecycle.WaitingPeers": {"en":"Finishing QoL shutdown: waiting for peers to acknowledge native capacities. Shutdown completes automatically; do not click again.","zh-CN":"QoL 正在收尾，等待队友确认原版容量；收到确认后将自动停用，无需再次点击。"},
-      "Lifecycle.PeerTimeout": {"en":"A peer did not confirm shutdown within 20 seconds. QoL remains enabled with native capacities; items already dropped stay on the ground. Retry after synchronization.","zh-CN":"20 秒内未收到队友确认，QoL 仍启用，容量已回落原版，已落地物品保留。请等待同步后重试。"},
-      "Lifecycle.RoomChanged": {"en":"The room, host or peer roster changed during shutdown. QoL remains enabled; already dropped items stay on the ground. Retry after the session stabilizes.","zh-CN":"收尾期间房间、房主或队友发生变化，QoL 保持启用，已落地物品保留；请在会话稳定后重试。"},
-      "Lifecycle.Stopped": {"en":"QoL disabled. {0} overflow items were moved to nearby ground; personal settings are preserved.","zh-CN":"QoL 已停用，已将 {0} 件溢出物品移到附近地面；个人设置保留。"},
-      "Lifecycle.HostFirst": {"en":"Clients cannot toggle QoL inside a room. Keep local QoL enabled; its shared parameters automatically follow the host.","zh-CN":"客机不能在房间内启停 QoL；保留本地 QoL，联机参数会自动跟随房主。"},
-      "Lifecycle.Loading": {"en":"Inventory loading or synchronization is in progress. Try again after it finishes.","zh-CN":"物品正在加载或同步，请完成后再停用。"},
-      "Lifecycle.CloseInventory": {"en":"Close inventory, crafting, desk and NPC menus before disabling QoL.","zh-CN":"请先关闭背包、制作、工作台及 NPC 交互页面，再停用 QoL。"},
-      "Lifecycle.InvalidItem": {"en":"An overflow item is not ready for native transfer. QoL remains enabled.","zh-CN":"溢出物品尚未准备好原生转移，QoL 保持启用。"},
-      "Lifecycle.NoGround": {"en":"No nearby walkable drop position was found. QoL remains enabled.","zh-CN":"未找到附近可行走的掉落位置，QoL 保持启用。"},
-      "Lifecycle.GroundFull": {"en":"Disabling needs space for {0} overflow items, but the map floor has only {1} free places. Pick up ground items and retry; nothing was moved.","zh-CN":"停用需移出 {0} 件溢出物品，但全地图地面仅剩 {1} 个空位。请先拾取地面物品再重试；本次尚未搬动物品。"},
-      "Lifecycle.ItemsChanged": {"en":"An item transfer did not complete. QoL remains enabled and capacity was not reduced. Items already dropped remain on the ground; retry after synchronization.","zh-CN":"物品转移未完成，QoL 保持启用且未缩减容量；已掉落的物品保留在地面，请等待同步后重试。"},
+      "Lifecycle.ClientLocked": {
+        "en": "Only the host may enable or disable QoL inside a room. Clients keep local QoL enabled and automatically use the host's shared parameters.",
+        "zh-CN": "联机房间内只有房主可启停 QoL；客机保留本地 QoL，联机参数自动跟随房主。"
+      },
+      "Lifecycle.Resuming": {
+        "en": "QoL is enabled locally. Confirming peer capabilities before restoring the host's saved room parameters; native parameters remain effective meanwhile.",
+        "zh-CN": "QoL 本地功能已启用，正在确认队友能力后恢复房主保存的联机参数；等待期间仍使用原版参数。"
+      },
+      "Lifecycle.Resumed": {
+        "en": "The host's saved room parameters have been restored and sent to supported clients. Client enable preferences are unchanged.",
+        "zh-CN": "已恢复房主保存的联机参数并同步给支持的队友；不改变客机的本地启用状态。"
+      },
+      "Lifecycle.ResumedMixed": {
+        "en": "Host parameters restored. Original clients are present, so room capacities remain 6/12/6; the host's saved capacity preferences are preserved.",
+        "zh-CN": "已恢复房主联机参数；有原版队友时房间容量保持 6/12/6，房主保存的容量配置保留。"
+      },
+      "Lifecycle.ResumeTimeout": {
+        "en": "Peer confirmation or inventory loading is still incomplete. Local QoL remains enabled with native room parameters; retry after synchronization.",
+        "zh-CN": "队友能力确认或物品加载尚未完成，本地 QoL 保持启用，房间暂用原版参数；请在同步完成后重试。"
+      },
+      "Lifecycle.ResumeChanged": {
+        "en": "The room or host changed during restoration. Local QoL remains enabled and shared parameters follow the current host.",
+        "zh-CN": "恢复期间房间或房主发生变化，本地 QoL 保持启用，联机参数改为跟随当前房主。"
+      },
+      "Lifecycle.ResumeCapacityConflict": {
+        "en": "Existing items exceed the saved target capacity. Local QoL is enabled but native room parameters are retained; clear enough inventory space or adjust and apply the profile.",
+        "zh-CN": "现有物品数超过保存的目标容量；本地 QoL 已启用，房间暂用原版参数，请先清理物品或调整后应用配置。"
+      },
+      "Lifecycle.WaitingPeers": {
+        "en": "Finishing QoL shutdown: waiting for peers to acknowledge native capacities. Shutdown completes automatically; do not click again.",
+        "zh-CN": "QoL 正在收尾，等待队友确认原版容量；收到确认后将自动停用，无需再次点击。"
+      },
+      "Lifecycle.PeerTimeout": {
+        "en": "A peer did not confirm shutdown within 20 seconds. QoL remains enabled with native capacities; items already dropped stay on the ground. Retry after synchronization.",
+        "zh-CN": "20 秒内未收到队友确认，QoL 仍启用，容量已回落原版，已落地物品保留。请等待同步后重试。"
+      },
+      "Lifecycle.RoomChanged": {
+        "en": "The room, host or peer roster changed during shutdown. QoL remains enabled; already dropped items stay on the ground. Retry after the session stabilizes.",
+        "zh-CN": "收尾期间房间、房主或队友发生变化，QoL 保持启用，已落地物品保留；请在会话稳定后重试。"
+      },
+      "Lifecycle.Stopped": {
+        "en": "QoL disabled. {0} overflow items were moved to nearby ground; personal settings are preserved.",
+        "zh-CN": "QoL 已停用，已将 {0} 件溢出物品移到附近地面；个人设置保留。"
+      },
+      "Lifecycle.HostFirst": {
+        "en": "Clients cannot toggle QoL inside a room. Keep local QoL enabled; its shared parameters automatically follow the host.",
+        "zh-CN": "客机不能在房间内启停 QoL；保留本地 QoL，联机参数会自动跟随房主。"
+      },
+      "Lifecycle.Loading": {
+        "en": "Inventory loading or synchronization is in progress. Try again after it finishes.",
+        "zh-CN": "物品正在加载或同步，请完成后再停用。"
+      },
+      "Lifecycle.CloseInventory": {
+        "en": "Close inventory, crafting, desk and NPC menus before disabling QoL.",
+        "zh-CN": "请先关闭背包、制作、工作台及 NPC 交互页面，再停用 QoL。"
+      },
+      "Lifecycle.InvalidItem": {
+        "en": "An overflow item is not ready for native transfer. QoL remains enabled.",
+        "zh-CN": "溢出物品尚未准备好原生转移，QoL 保持启用。"
+      },
+      "Lifecycle.NoGround": {
+        "en": "No nearby walkable drop position was found. QoL remains enabled.",
+        "zh-CN": "未找到附近可行走的掉落位置，QoL 保持启用。"
+      },
+      "Lifecycle.GroundFull": {
+        "en": "Disabling needs space for {0} overflow items, but the map floor has only {1} free places. Pick up ground items and retry; nothing was moved.",
+        "zh-CN": "停用需移出 {0} 件溢出物品，但全地图地面仅剩 {1} 个空位。请先拾取地面物品再重试；本次尚未搬动物品。"
+      },
+      "Lifecycle.ItemsChanged": {
+        "en": "An item transfer did not complete. QoL remains enabled and capacity was not reduced. Items already dropped remain on the ground; retry after synchronization.",
+        "zh-CN": "物品转移未完成，QoL 保持启用且未缩减容量；已掉落的物品保留在地面，请等待同步后重试。"
+      },
       "General.Unknown": {
         "zh-CN": "未知",
         "en": "Unknown"
@@ -632,8 +652,8 @@
         "en": "Checking whether other clients support pause. Please try again shortly."
       },
       "Actions.TrackItem": {
-        "zh-CN": "追踪鼠标指向的物品",
-        "en": "Track item under cursor"
+        "zh-CN": "追踪当前物品",
+        "en": "Track current item"
       },
       "Settings.Zoom.Label": {
         "zh-CN": "地图鼠标缩放步长",
@@ -684,5 +704,28 @@
         "en": "Landmarks"
       }
     }
-  }
+  },
+  "configVersion": 1,
+  "migrations": [
+    {
+      "version": 1,
+      "operations": [
+        {
+          "op": "remove",
+          "section": "容量",
+          "key": "制作页显示行数"
+        },
+        {
+          "op": "remove",
+          "section": "调试",
+          "key": "界面间距"
+        },
+        {
+          "op": "remove",
+          "section": "调试",
+          "key": "格子最大边长"
+        }
+      ]
+    }
+  ]
 }

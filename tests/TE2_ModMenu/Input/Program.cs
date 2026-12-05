@@ -36,8 +36,8 @@ var defaults=Map(0,Key(1,KeyCode.Q),Key(2,KeyCode.C),Key(3,KeyCode.J),Key(6,KeyC
 var ui=Map(1,Key(4,KeyCode.Backspace),Key(4,KeyCode.Escape),Key(5,KeyCode.Escape));
 var game=Map(2,Key(7,KeyCode.E),Key(8,KeyCode.E),Key(9,KeyCode.E),Key(10,KeyCode.Space),Key(11,KeyCode.Space),Key(12,KeyCode.Q));
 var map=Map(6,Key(13,KeyCode.Q));BindingStore.Set(BindingStore.Id("游戏",defaults,1,Pole.Positive,0),"113:0");BindingStore.Set(BindingStore.Id("游戏",game,7,Pole.Positive,0),"114:0");BindingStore.Set(BindingStore.Id("地图",map,13,Pole.Positive,0),"114:0");input.controllers.maps.All.AddRange(new[]{defaults,ui,game,map});T17EventSystem.State=T17EventSystem.InputCateogryStates.InGame;BindingRuntime.Tick();
-Check(Has(input,1,KeyCode.X)&&!Has(input,1,KeyCode.Q),"runtime profile remaps Q to X");
-Check(Has(input,7,KeyCode.E),"first upgrade replaces selected legacy game key with requested default");
+Check(Has(input,1,KeyCode.Q),"upgrade preserves explicit profile key instead of applying a new preset");
+Check(Has(input,7,KeyCode.R),"upgrade preserves explicit interaction key");
 Check(Has(input,13,KeyCode.R),"first upgrade preserves existing map remap");
 Check(Has(input,2,KeyCode.C)&&Has(input,3,KeyCode.V),"runtime crafting retains C and journal defaults V");
 Check(Has(input,4,KeyCode.E)&&Has(input,4,KeyCode.Escape)&&!Has(input,4,KeyCode.Backspace),"runtime close offers E and fixed Escape");
@@ -52,7 +52,7 @@ Check(Has(mini,14,KeyCode.Q)&&Has(mini,15,KeyCode.E),"mini-game Q/E survive coll
 Check(mini.controllers.maps.All.Where(m=>m.enabled).SelectMany(m=>m.GetElementMaps()).Any(e=>e.actionId==15&&e.axisContribution==Pole.Negative&&e.keyCode==KeyCode.E),"mini-game right native negative contribution is retained");
 BindingRuntime.RestoreAll();Gamer.Local.Clear();
 var missing=new Rewired.Player{id=3};Gamer.Local.Add(new Gamer{m_RewiredPlayer=missing});missing.controllers.maps.All.Add(Map(0));T17EventSystem.State=T17EventSystem.InputCateogryStates.InGame;BindingRuntime.Tick();
-Check(Has(missing,1,KeyCode.X)&&Has(missing,2,KeyCode.C)&&Has(missing,3,KeyCode.V),"missing desktop hotkeys obtain usable defaults");
+Check(Has(missing,1,KeyCode.Q)&&Has(missing,2,KeyCode.C)&&Has(missing,3,KeyCode.V),"missing desktop hotkeys use existing saved preference and defaults for missing preferences");
 
 Check(!BindingPolicy.Include("游戏","UI","UI_Submit")&&!BindingPolicy.Include("游戏","UI","UI_PutIntoHidden")&&!BindingPolicy.Include("游戏","InGame","TertiaryInteraction"),"hidden actions are excluded from game rows");
 string Id(string device,int slot=0)=>"游戏/3/0/"+device+"/1/Positive/"+slot;
@@ -109,4 +109,5 @@ Check(!KeyboardFocusPolicy.UiAction("UI_Close","UI_Horizontal","UI_Vertical","UI
 
 ControllerChecks.Run(Check);
 BindingViewChecks.Run(Check);
+UnifiedInputChecks.Run(Check);
 Console.WriteLine(passed+" grouped binding, controller and runtime checks passed.");

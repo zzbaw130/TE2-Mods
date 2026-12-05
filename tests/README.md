@@ -37,12 +37,15 @@ dotnet run --project tests/TE2_AutoLoad -c Release --no-build -- --release-paths
 
 ```powershell
 dotnet run --project tests/TE2_ModMenu/Menu -c Release --no-build -- --text-core
+dotnet run --project tests/TE2_ModMenu/Menu -c Release --no-build -- --migration-core
 dotnet run --project tests/TE2_ModMenu/Input -c Release --no-build
+dotnet run --project tests/TE2_Qol/Sources -c Release --no-build -- --input-prompts
 dotnet run --project tests/TE2_Qol/Pause -c Release --no-build
 dotnet run --project tests/TE2_ChatCheat -c Release --no-build -- "D:/SteamLibrary/steamapps/common/The Escapists 2" "D:/Escapists2Mod/src/TE2_ChatCheat/bin/Release/TE2_ChatCheat.dll" --network-core
 ```
 
 Sources的3个参数与fixture来源见TE2_Qol/Sources/README.txt。Lan/Client传仓库根目录，可加--room-lock或--advertise（对外端点菜单/校验/重连/默认自动）；CrossMod/Lifecycle传仓库根目录和游戏目录。
+ModMenu的--migration-core使用真实BepInEx配置读取器和隔离cfg，覆盖迁移链、目标优先、失败/降级保护、未知项与手柄档案保留，以及声明动作/提示SDK；Input套件另含逐玩家统一输入、轴阈值/连续值、焦点/对话框/捕获隔离和原生默认映射。QoL的--input-prompts只验证地图键鼠/手柄分支共用模板与动态动作标记，无需来源fixture参数。
 Lan/Transport有--friends-cache、--oversize-join、--compatibility选择；LanServer有--custom-types、--initialization-audit选择。这些是真实本地UDP/子进程检查，按网络相关任务选择，不作为每次整理的默认全量回归。
 三个Native脚本可以直接调用，默认读本机游戏和对应生产bin；换机器传-GameDir/-PluginPath。
 TE2_GAME_DIR环境变量同时为测试编译和TestPaths运行期指定游戏位置；也可构建时-p:GameDir覆盖HintPath，但需要游戏路径的命令行参数仍需同步。

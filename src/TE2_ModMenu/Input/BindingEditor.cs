@@ -22,7 +22,7 @@ namespace TE2_ModMenu
         {var view=menu.GetComponent<BindingEditor>();if(view==null)view=menu.gameObject.AddComponent<BindingEditor>();view._menu=menu;return view;}
         internal bool Dirty {get{return _pending.Count>0||_controllerEditor.Dirty;}}
         internal void Discard(){Close();_controllerEditor.Discard();_pending.Clear();}
-        internal void Apply(){foreach(var value in _pending)BindingStore.Set(value.Key,value.Value);_pending.Clear();_controllerEditor.Apply();BindingStore.Save();BindingRuntime.Tick();}
+        internal void Apply(){foreach(var value in _pending)BindingStore.Set(value.Key,value.Value);_pending.Clear();_controllerEditor.Apply();BindingStore.Save();BindingRuntime.Tick();BindingRuntime.RefreshPrompts();}
         private string Raw(Target target){string raw;return _pending.TryGetValue(target.Id,out raw)?raw:BindingStore.Raw(target.Id);}
         private KeyBinding Read(Target target,string action)
         {return BindingGroups.Effective(target.Action??action,target.Original,Raw(target),_context,target.Id);}

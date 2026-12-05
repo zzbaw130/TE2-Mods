@@ -1,14 +1,27 @@
+using System;
 using BepInEx;
 using BepInEx.Configuration;
 using TE2_ModMenu;
 namespace ExampleMod
 {
  [BepInPlugin("ExampleMod","ExampleMod","1.0.0")]
- [BepInDependency(MenuApi.PluginId,"1.8.0")]
+ [BepInDependency(MenuApi.PluginId,"1.11.0")]
  public sealed class Plugin:BaseUnityPlugin
  {
   internal static ConfigEntry<float> Rate;internal static ConfigEntry<bool> ShowHints;internal static MenuConfig Menu;
-  private void Awake(){Menu=MenuApi.Load(this,"ExampleMod.modmenu.json");Rate=Menu.Get<float>("Gameplay","Rate");ShowHints=Menu.Get<bool>("Display","ShowHints");Menu.SetLifecycle(new Runtime(this));}
+  private void Awake()
+  {
+   // JSON migrations run before any settings are bound. Stable section/key/action IDs
+   // keep user preferences; do not bind the retired ExampleRate/LegacyHints entries.
+   Menu=MenuApi.Load(this,"ExampleMod.modmenu.json");Rate=Menu.Get<float>("Gameplay","Rate");ShowHints=Menu.Get<bool>("Display","ShowHints");Menu.SetLifecycle(new Runtime(this));
+  }
+  // Call when your own UI creates its T17Text. One localized template works for
+  // keyboard/mouse and every controller recognized by the game. No Update scan.
+  public static void AttachFooter(T17Text footer){PromptApi.Bind(footer,"ExampleMod","Hints.Footer");}
+  // Polling alternative for continuous/held actions. Call from your own UI Update
+  // with that UI's owning player; the framework handles devices and input gates.
+  public static float ReadPreviewAxis(Rewired.Player player)
+  {return InputApi.Read(player,"ExampleMod","PreviewAxis").Value;}
   // A separate object avoids Unity automatically calling a MonoBehaviour.Start method.
   private sealed class Runtime:IModLifecycle
   {
@@ -20,6 +33,14 @@ namespace ExampleMod
  }
  public static class Actions
  {
-  public static void ToggleHint(){Plugin.ShowHints.Value=!Plugin.ShowHints.Value;}
+  public static event Action<InputActionEvent> HintToggled;
+  public static void ToggleHint(InputActionEvent input)
+  {
+   // input.Player/Gamer identifies the local player who pressed the action.
+   // This example's setting is shared by local players; target a player's own
+   // view instead if your feature has independent split-screen state.
+   Plugin.ShowHints.Value=!Plugin.ShowHints.Value;
+   if(HintToggled!=null)HintToggled(input);
+  }
  }
 }

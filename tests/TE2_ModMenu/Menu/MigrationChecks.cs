@@ -1,0 +1,96 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using BepInEx.Configuration;
+using TE2_ModMenu;
+
+partial class Program
+{
+    private static void CheckMigrations()
+    {
+        string path=Path.Combine(output,"migration.cfg");
+        File.WriteAllText(path,"[Old]\nRate = 150\nObsolete = true\n[New]\nRate = 2\n[Unknown]\nLazyController = keep\n");
+        var file=new ConfigFile(path,false){SaveOnConfigSet=false};
+        var plan=new ConfigMigrationPlan(1).Step(1,c=>{c.Transform("Old","Rate","New","Rate",s=>(int.Parse(s)/100f).ToString(CultureInfo.InvariantCulture));c.Remove("Old","Obsolete");});
+        Check(ConfigMigrations.Apply(file,plan),"old configuration migrates once");
+        string migrated=File.ReadAllText(path);
+        Check(migrated.Contains("Rate = 2")&&!migrated.Contains("[Old]"),"present new value wins and retired entries are removed");
+        Check(migrated.Contains("LazyController = keep"),"unknown lazy/mod/controller settings survive migration");
+        Check(file.Bind("New","Rate",0).Value==2,"live BepInEx orphan dictionary reads migrated values without reloading old entries");
+        byte[] before=File.ReadAllBytes(path);Check(!ConfigMigrations.Apply(file,plan)&&before.SequenceEqual(File.ReadAllBytes(path)),"repeat launch does not rewrite configuration");
+        var steps=new List<int>();var jump=new ConfigMigrationPlan(3).Step(1,c=>steps.Add(1)).Step(2,c=>{steps.Add(2);c.Set("New","Added","ok");}).Step(3,c=>steps.Add(3));
+        ConfigMigrations.Apply(file,jump);Check(steps.SequenceEqual(new[]{2,3}),"skipped releases execute only missing steps in order");
+        before=File.ReadAllBytes(path);Fails(()=>ConfigMigrations.Apply(file,plan),"newer schema cannot be rewritten by an older plan");Check(before.SequenceEqual(File.ReadAllBytes(path)),"schema downgrade refusal leaves file unchanged");
+        Fails(()=>ConfigMigrations.Apply(file,new ConfigMigrationPlan(5).Step(5,c=>{})),"missing intermediate migration steps are rejected");
+
+        string failure=Path.Combine(output,"migration-failure.cfg");File.WriteAllText(failure,"[Old]\nRate = broken\n[Other]\nKeep = 42\n");var failed=new ConfigFile(failure,false){SaveOnConfigSet=false};before=File.ReadAllBytes(failure);
+        Fails(()=>ConfigMigrations.Apply(failed,new ConfigMigrationPlan(1).Step(1,c=>c.Transform("Old","Rate","New","Rate",s=>int.Parse(s).ToString()))),"invalid conversion aborts migration");
+        Check(before.SequenceEqual(File.ReadAllBytes(failure))&&!Directory.GetFiles(output,"*.modmenu-migration.tmp").Any(),"failed conversion preserves original and creates no permanent backup/temp files");
+        string same=Path.Combine(output,"migration-same-key.cfg");File.WriteAllText(same,"[Options]\nPercent = 200\n");var sameFile=new ConfigFile(same,false){SaveOnConfigSet=false};
+        ConfigMigrations.Apply(sameFile,new ConfigMigrationPlan(1).Step(1,c=>c.Transform("Options","Percent","Options","Percent",s=>(int.Parse(s)/100).ToString())));
+        Check(sameFile.Bind("Options","Percent",0).Value==2,"in-place unit conversion applies even though destination key already exists");
+        string bound=Path.Combine(output,"migration-bound.cfg");File.WriteAllText(bound,"[Old]\nValue = 5\n");var boundFile=new ConfigFile(bound,false){SaveOnConfigSet=false};var retained=boundFile.Bind("Old","Value",0);before=File.ReadAllBytes(bound);
+        Fails(()=>ConfigMigrations.Apply(boundFile,new ConfigMigrationPlan(1).Step(1,c=>c.Remove("Old","Value"))),"migration refuses to invalidate an already-bound business reference");Check(retained.Value==5&&before.SequenceEqual(File.ReadAllBytes(bound)),"late migration refusal preserves disk and referenced values");
+        string blocked=Path.Combine(output,"migration-io.cfg");File.WriteAllText(blocked,"[Old]\nValue = 5\n");var ioFile=new ConfigFile(blocked,false){SaveOnConfigSet=false};Directory.CreateDirectory(blocked+".modmenu-migration.tmp");before=File.ReadAllBytes(blocked);
+        Fails(()=>ConfigMigrations.Apply(ioFile,new ConfigMigrationPlan(1).Step(1,c=>c.Move("Old","Value","New","Value"))),"write failure aborts migration");Check(before.SequenceEqual(File.ReadAllBytes(blocked)),"failed atomic replacement never changes the original cfg");Directory.Delete(blocked+".modmenu-migration.tmp");
+
+        string manifest=Schema("{\"section\":\"New\",\"key\":\"Rate\",\"type\":\"int\",\"default\":1,\"min\":1,\"max\":3}");
+        manifest=manifest.Replace("\"settings\":", "\"configVersion\":1,\"migrations\":[{\"version\":1,\"operations\":[{\"op\":\"move\",\"section\":\"Old\",\"key\":\"Rate\",\"toSection\":\"New\",\"toKey\":\"Rate\"}]}],\"settings\":");
+        string declared=Path.Combine(output,"declarative.cfg");File.WriteAllText(declared,"[Old]\nRate = 3\n[Unknown]\nKeep = true\n");var registration=new Registration{Id="fixture",File=new ConfigFile(declared,false){SaveOnConfigSet=false}};
+        Parse(manifest).Bind(registration);Check(registration.File.Bind("New","Rate",1).Value==3&&!File.ReadAllText(declared).Contains("[Old]"),"manifest migrates settings before binding typed entries");
+        string invalid=Path.Combine(output,"declarative-invalid.cfg");File.WriteAllText(invalid,"[Old]\nRate = 99\n");before=File.ReadAllBytes(invalid);
+        Fails(()=>Parse(manifest).Bind(new Registration{Id="fixture",File=new ConfigFile(invalid,false)}),"manifest validates migrated values against the current range");Check(before.SequenceEqual(File.ReadAllBytes(invalid)),"failed manifest validation does not advance schema or discard old settings");
+        Fails(()=>Parse(manifest.Replace("\"op\":\"move\"","\"op\":\"deleteEverything\"")),"unknown migration operation is rejected before binding");
+        Fails(()=>Parse(manifest.Replace("\"configVersion\":1,","")),"migration declarations require an explicit structure version");
+        Fails(()=>Parse(manifest.Replace("\"configVersion\":1","\"configVersion\":1.5")),"fractional migration versions cannot be silently truncated");
+        Fails(()=>Parse(Schema("{\"section\":\"_ModMenu\",\"key\":\"ConfigVersion\",\"type\":\"int\",\"default\":1}")),"manifests cannot bind the internal structure version marker");
+
+        string bindings=Path.Combine(output,"migration-bindings.cfg");File.WriteAllText(bindings,"[兼容]\n游戏默认键位版本 = 0\n[界面绑定]\n游戏/0/0/Keyboard/1/Positive/0 = 114:0\n制作/1/0/Keyboard/2/Positive/0 = 113:0\n[手柄绑定]\nUnknownHardware = retain\n");
+        var bindingFile=new ConfigFile(bindings,false){SaveOnConfigSet=false};InputMigration.Upgrade(bindingFile);string bindingText=File.ReadAllText(bindings);
+        Check(!bindingText.Contains("游戏默认键位版本")&&bindingText.Contains("114:0"),"binding migration removes the old preset marker without resetting explicit preferences");
+        Check(bindingText.Contains("随身/1/0/Keyboard/2/Positive/0")&&!bindingText.Contains("制作/1/0"),"legacy interface aliases migrate once to their existing canonical page");
+        Check(bindingText.Contains("UnknownHardware = retain"),"binding migration never prunes disconnected controller profiles");
+
+        var qol=Manifest.Parse(File.ReadAllText(Path.Combine(TestPaths.RepoRoot,"src/TE2_Qol/TE2_Qol.modmenu.json")),"com.trisoil.esc2tweaks",Assembly.LoadFrom(Path.Combine(TestPaths.RepoRoot,"src/TE2_Qol/bin/Release/TE2_Qol.dll")));
+        string qolPath=Path.Combine(output,"migration-qol.cfg");File.WriteAllText(qolPath,"[容量]\n制作页显示行数 = 7\n背包格数 = 12\n[调试]\n界面间距 = 18\n格子最大边长 = 120\n[工作台]\n智能存放 = true\n");var qolFile=new ConfigFile(qolPath,false){SaveOnConfigSet=false};qol.Bind(new Registration{Id="com.trisoil.esc2tweaks",File=qolFile});string cleaned=File.ReadAllText(qolPath);
+        Check(!cleaned.Contains("制作页显示行数")&&!cleaned.Contains("界面间距")&&!cleaned.Contains("格子最大边长"),"QoL retired layout settings are removed instead of being rebound forever");
+        Check(qolFile.Bind("容量","背包格数",6).Value==12&&qolFile.Bind("工作台","智能存放",false).Value,"QoL cleanup preserves active capacity and gameplay preferences");
+    }
+    private static void CheckUnifiedDeclarations()
+    {
+        string json="{\"schemaVersion\":1,\"pluginId\":\"fixture\",\"actions\":[{\"id\":\"NewAction\",\"page\":\"map\",\"controllerDefault\":\"Tag\",\"kind\":\"axis\",\"handler\":\"UnifiedActionFixture.Pressed\"}]}";
+        var action=ExternalBindings.Parse(json,"fixture",Assembly.GetExecutingAssembly())[0];
+        Check(action.Default.Key==UnityEngine.KeyCode.None&&action.ControllerDefault=="Tag"&&action.Kind==InputValueKind.Axis,"one declaration can omit keyboard defaults and use a portable native controller default");
+        action.PlayerPressed(new InputActionEvent());Check(UnifiedActionFixture.Calls==1,"typed handler receives the unified input event");
+        Fails(()=>ExternalBindings.Parse(json.Replace("\"axis\"","\"unknown\""),"fixture",Assembly.GetExecutingAssembly()),"unknown logical input kind is rejected");
+        Check(PromptApi.Expand("[ACTION=NewAction] action  [IN=Tag] native","fixture")=="[IN=mod:fixture/NewAction] action  [IN=Tag] native","single localized template combines custom and native action markers");
+        Check(PromptApi.Expand("plain text","fixture")=="plain text","ordinary localized text is unchanged");
+        Fails(()=>PromptApi.Expand("[ACTION=bad/path]","fixture"),"invalid prompt action ids are rejected");
+        Check(ExternalBindings.From(default(KeyboardShortcut)).Key==UnityEngine.KeyCode.None,"code registration can omit the keyboard default safely");
+        string exampleRoot=Path.Combine(TestPaths.RepoRoot,"src/TE2_ModMenu/SDK/ExampleMod");
+        var example=Manifest.Parse(File.ReadAllText(Path.Combine(exampleRoot,"ExampleMod.modmenu.json")),"ExampleMod",Assembly.LoadFrom(Path.Combine(exampleRoot,"bin/Release/ExampleMod.dll")));
+        Check(example.Actions.Count==2&&example.Actions[0].PlayerPressed!=null&&example.Actions[1].PollOnly&&example.Actions[1].Kind==InputValueKind.Axis,"compiled SDK sample declares a player callback and a continuous polling action");
+        string samplePath=Path.Combine(output,"migration-example.cfg");File.WriteAllText(samplePath,"[Gameplay]\nRate = 2\nExampleRate = 3\n[Display]\nShowHints = false\nLegacyHints = true\n");var sampleFile=new ConfigFile(samplePath,false){SaveOnConfigSet=false};
+        example.Bind(new Registration{Id="ExampleMod",File=sampleFile});
+        Check(sampleFile.Bind("Gameplay","Rate",1f).Value==2&&!sampleFile.Bind("Display","ShowHints",true).Value,"SDK migration retains explicit new settings and the user's false preference");
+        Check(!File.ReadAllText(samplePath).Contains("ExampleRate")&&!File.ReadAllText(samplePath).Contains("LegacyHints"),"SDK sample cleans only its explicitly retired keys");
+        Check(PromptApi.Expand(example.Localization.GetText("Hints.Footer","zh-CN"),"ExampleMod").Contains("[IN=mod:ExampleMod/ToggleHint]"),"sample localized footer uses its declared unified action");
+        using(var native=Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(TestPaths.GameRoot,"TheEscapists2_Data/Managed/Assembly-CSharp.dll"))){
+            var localization=native.MainModule.Types.Single(t=>t.FullName=="Localization");
+            var icon=localization.Methods.Single(m=>m.Name=="ProcessMatchedIconString");
+            Check(icon.IsStatic&&icon.Parameters.Count==8&&icon.Parameters[1].ParameterType.IsByReference&&icon.Parameters[4].ParameterType.IsByReference,"native glyph renderer matches the ref text/count contract used by custom prompts");
+            var markup=localization.Methods.Single(m=>m.Name=="CheckForInputActionMarkup");
+            Check(new[]{"playerID","trans","imageData","count","foundAny","PCInputTextColour","imageSizeOverride"}.All(n=>markup.Parameters.Any(p=>p.Name==n)),"custom prompt prefix matches the actual native markup parameter names");
+            var keyboard=localization.Methods.Single(m=>m.Name=="ProcessMatchedKBMString");
+            Check(new[]{"player","matchValue","trans","textColour","prefix","suffix"}.All(n=>keyboard.Parameters.Any(p=>p.Name==n))&&new[]{"matchValue","trans","imageSizeOverride","spriteDelegate","prefx","suffix"}.All(n=>icon.Parameters.Any(p=>p.Name==n)),"keyboard and glyph adapters match the native per-token renderer contracts");
+        }
+        using(var built=Mono.Cecil.AssemblyDefinition.ReadAssembly(typeof(MenuApi).Assembly.Location)){
+            var begin=built.MainModule.Types.Single(t=>t.Name=="ActionPromptPatches").Methods.Single(m=>m.Name=="Begin");
+            Check(begin.Parameters.All(p=>p.Name!="trans"&&p.Name!="count"),"mixed native/custom prompts preserve native text order rather than rendering custom quads ahead of the parser");
+        }
+    }
+}
+public static class UnifiedActionFixture {public static int Calls;public static void Pressed(InputActionEvent input){Calls++;}}

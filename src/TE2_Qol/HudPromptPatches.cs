@@ -30,13 +30,12 @@ namespace TE2_Qol
         {
             var hud=slot.GetComponentInParent<PlayerInventoryHUD>();
             var item=slot.GetLinkedItem();
-            if(hud==null||slot==hud.m_CurrentEquippedItem||hud.CurrentGamer==null
-                ||T17RewiredStandaloneInputModule.IsControllerDrivingInput(hud.CurrentGamer))
+            if(hud==null||slot==hud.m_CurrentEquippedItem||hud.CurrentGamer==null)
             {label.SetLocalisedTextCatchAll(tag);return;}
             if(item==null||item.m_ItemData==null||!item.m_ItemData.IsConsumable()||!item.IsImmediateUse())
             {label.transform.parent.gameObject.SetActive(false);return;}
             string text;if(!Localization.Get(tag,out text,Localization.GameSupportedLanguages.Unset))text=tag;
-            label.SetNonLocalizedText(text.Replace("[IN=SecondaryInteraction]","<color=#"+T17Text.m_sPCInputTextColorHex+">["+KeyboardApi.GetBindingLabel(Plugin.Id,"UseBackpackConsumable")+"]</color>"),true);
+            PromptApi.SetText(label,text.Replace("[IN=SecondaryInteraction]",PromptApi.Action(Plugin.Id,"UseBackpackConsumable")));
         }
     }
 }

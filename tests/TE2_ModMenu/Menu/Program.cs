@@ -19,7 +19,7 @@ class Provider:SettingsProvider
  public override Confirmation Confirm(IDictionary<ConfigEntryBase,object> c){return new Confirmation("confirm","review");}
  public override void Applied(IDictionary<ConfigEntryBase,object> c){AppliedCount++;if(FailApply)throw new InvalidOperationException("apply failed");}
 }
-class Program
+partial class Program
 {
  static int count;static string output;
  static void Check(bool ok,string message){if(!ok)throw new Exception(message);count++;}
@@ -33,6 +33,7 @@ class Program
  {
   output=TestPaths.Work("TE2_ModMenu", "checks");
   TE2_ModMenu.Plugin.Log=new ManualLogSource("ModMenuChecks");
+  if(args.Length==1&&args[0]=="--migration-core"){CheckMigrations();CheckUnifiedDeclarations();Console.WriteLine("PASS "+count+" migration and SDK checks");return;}
   if(args.Length==1&&args[0]=="--layout-core"){CheckContentLayout();CheckLayoutDrafts();Console.WriteLine("PASS "+count+" menu layout core checks");return;}
   if(args.Length==1&&args[0]=="--text-core"){CheckTextEditors();Console.WriteLine("PASS "+count+" text input core checks");return;}
   string source=Schema("{\"section\":\"Settings\",\"key\":\"Slots\",\"type\":\"int\",\"default\":12,\"recommended\":18,\"original\":6,\"min\":6,\"max\":24,\"step\":6,\"scope\":\"host\"},"+

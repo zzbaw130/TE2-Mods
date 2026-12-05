@@ -6,12 +6,6 @@ namespace TE2_Qol
 {
     internal static class MapPromptPatches
     {
-        [HarmonyPrefix,HarmonyPatch(typeof(Localization),"CheckForInputActionMarkup")]
-        private static void CustomNames(ref string trans,string PCInputTextColour)
-        {
-            if(trans==null||trans.IndexOf("[KT=",StringComparison.Ordinal)<0)return;
-            trans=MapTextPolicy.CustomNames(trans,KeyboardApi.GetBindingLabel(Plugin.Id,"ToggleNpcNames"),KeyboardApi.GetBindingLabel(Plugin.Id,"ToggleLandmarks"),PCInputTextColour);
-        }
         [HarmonyPrefix,HarmonyPatch(typeof(Localization),"ProcessMatchedKBMString")]
         private static bool PairedWheel(Rewired.Player player,string matchValue,ref string trans)
         {

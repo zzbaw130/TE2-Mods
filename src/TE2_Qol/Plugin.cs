@@ -6,7 +6,7 @@ using HarmonyLib;
 using UnityEngine;
 namespace TE2_Qol
 {
-    [BepInDependency(TE2_ModMenu.MenuApi.PluginId,"1.8.1")]
+    [BepInDependency(TE2_ModMenu.MenuApi.PluginId,"1.11.0")]
     [BepInPlugin(Id,"TE2_Qol",SessionFrame.Version)]
     public class Plugin:BaseUnityPlugin,TE2_ModMenu.IModLifecycle
     {
@@ -17,8 +17,8 @@ namespace TE2_Qol
         internal static bool Focused=true;
         internal static ManualLogSource Log;
         internal static ConfigFile Cfg;
-        internal static ConfigEntry<int> BackpackSlots,DeskHiddenSlots,DeskDrawerSlots,CraftRows,CellMax;
-        internal static ConfigEntry<float> PanelSpace,CraftOpacity;
+        internal static ConfigEntry<int> BackpackSlots,DeskHiddenSlots,DeskDrawerSlots;
+        internal static ConfigEntry<float> CraftOpacity;
         internal static ConfigEntry<bool> Verbose,SkipIntro,CraftHighlight,SmartStorage;
         internal static ConfigEntry<bool> SharePlayerDesks;
         private TE2_ModMenu.MenuConfig _menu;
@@ -33,16 +33,13 @@ namespace TE2_Qol
         {
             Log=Logger;
             string configPath=System.IO.Path.Combine(Paths.ConfigPath,"te2qol.cfg");
-            Cfg=new ConfigFile(configPath,true,Info.Metadata);
+            Cfg=new ConfigFile(configPath,false,Info.Metadata);
             var menu=_menu=TE2_ModMenu.MenuApi.Load(this,"TE2_Qol.modmenu.json",Cfg);
             SmartStorage=menu.Get<bool>("工作台","智能存放");
             SharePlayerDesks=menu.Get<bool>("联机","玩家工作台共享");
             BackpackSlots=menu.Get<int>("容量","背包格数");
             DeskDrawerSlots=menu.Get<int>("容量","工作台格数");
             DeskHiddenSlots=menu.Get<int>("容量","工作台隐藏格数");
-CraftRows=menu.Get<int>("容量","制作页显示行数");
-            PanelSpace=menu.Get<float>("调试","界面间距");
-            CellMax=menu.Get<int>("调试","格子最大边长");
             Verbose=menu.Get<bool>("调试","详细日志");
 
             SkipIntro=menu.Get<bool>("启动","跳过开场动画");

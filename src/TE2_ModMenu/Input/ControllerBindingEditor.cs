@@ -13,6 +13,7 @@ namespace TE2_ModMenu
             public Row(){}
             internal string Name;
             internal T17Text Text;
+            internal ExternalBinding Custom;
         }
         private readonly Dictionary<string,string> _pending=new Dictionary<string,string>();
         private readonly List<Row> _rows=new List<Row>(),_conflicts=new List<Row>();
@@ -23,7 +24,8 @@ namespace TE2_ModMenu
         internal void Discard(){Close();_pending.Clear();}
         internal void Apply(){foreach(var entry in _pending)ControllerBindingStore.Set(entry.Key,entry.Value);_pending.Clear();}
         private string Raw(ControllerBindingTarget target){string raw;return _pending.TryGetValue(target.Id,out raw)?raw:ControllerBindingStore.Raw(target.Id);}
-        private ControllerBinding Read(ControllerBindingTarget target){return ControllerBindingStore.Read(Raw(target),target.Original,target.Factory);}
+        private ControllerBinding Read(ControllerBindingTarget target)
+        {ControllerBinding binding;if(target.DefaultBinding!=null)return ControllerBinding.TryParse(Raw(target),out binding)?binding:target.DefaultBinding;return ControllerBindingStore.Read(Raw(target),target.Original,target.Factory);}
         private void Queue(Row row,string raw)
         {foreach(var value in ControllerBindingRows.Assign(row,raw)){if(value.Value==ControllerBindingStore.Raw(value.Key))_pending.Remove(value.Key);else _pending[value.Key]=value.Value;}Display(row);}
 
@@ -38,6 +40,12 @@ namespace TE2_ModMenu
                 if(row.FullAxis)row.Name=FullAxisName(row.Action,row.Name);
                 if(row.Layout!=0){var layout=ReInput.mapping.GetJoystickLayout(row.Layout);if(layout!=null)row.Name+="（"+layout.name+"）";}
                 _rows.Add(row);
+            }
+            foreach(var action in ExternalBindings.All){
+                bool visible=action.Visible&&action.Page==context;if(!visible&&!action.Active(context))continue;
+                var row=new Row{Action=action.Id,Custom=action,Name=action.DisplayName,FullAxis=action.Kind==InputValueKind.Axis,Visible=visible};
+                row.Targets.Add(new ControllerBindingTarget{Id=InputApi.ControllerId(_player,joystick,action),Scope=action.Page,AssignmentGroup=action.Id,DefaultBinding=InputApi.ControllerDefault(_player,joystick,action)});
+                _conflicts.Add(row);if(visible)_rows.Add(row);
             }
         }
         private static string FullAxisName(string action,string fallback)
@@ -98,20 +106,26 @@ namespace TE2_ModMenu
             _dialog.OnConfirm=null;_dialog.OnDecline=null;_dialog.OnCancel=null;_dialog.OnUpdate=Poll;BindingCaptureLock.Begin(_joystick);_dialog.Show();
         }
         private static bool NativeShared(Row a,Row b)
-        {foreach(var first in a.Targets)foreach(var second in b.Targets)if(ControllerBinding.From(first.Original).Overlaps(ControllerBinding.From(second.Original)))return true;return false;}
+        {if(ExternalBindings.Shared(a.Action,b.Action))return true;foreach(var first in a.Targets)foreach(var second in b.Targets)if(first.Original!=null&&second.Original!=null&&ControllerBinding.From(first.Original).Overlaps(ControllerBinding.From(second.Original)))return true;return false;}
         private void Poll(T17DialogBox dialog)
         {
             if(!ControllerDevices.Connected(_player,_joystick)||Time.realtimeSinceStartup>=_deadline){Close();return;}
             if(Time.frameCount<=_frame+1||!KeyboardRuntime.Focused)return;
             var chosen=_capture.Poll();if(chosen==null)return;
+            string extra=_editing.Custom!=null?InputConflicts.Controller(_player,_joystick,_editing.Custom,chosen,delegate(string id){string raw;return _pending.TryGetValue(id,out raw)?raw:ControllerBindingStore.Raw(id);}):null;
+            if(extra!=null){Conflict(dialog,extra);return;}
             foreach(var other in _conflicts){
                 if(other==_editing||other.Action==_editing.Action||NativeShared(_editing,other))continue;
                 foreach(var target in other.Targets)if(chosen.Overlaps(Read(target))){
-                    dialog.Initialize(false,false,false,"按键冲突","此界面已由“"+(other.Name??other.Action)+"”使用该输入，请松开后选择其他输入。12秒无操作自动取消。",string.Empty,string.Empty,string.Empty,T17DialogBox.Symbols.Warning,false,false,ErrorDialogHandler.Type.None);
-                    dialog.OnUpdate=Poll;_capture=new ControllerInputCapture(_joystick,_editing.FullAxis,Read(_editing.Targets[0]).Invert);_frame=Time.frameCount;_deadline=Time.realtimeSinceStartup+12;return;
+                    Conflict(dialog,other.Name??other.Action);return;
                 }
             }
             Queue(_editing,chosen.Serialize());Close();
+        }
+        private void Conflict(T17DialogBox dialog,string name)
+        {
+            dialog.Initialize(false,false,false,"按键冲突","活动界面已由“"+name+"”使用该输入，请松开后选择其他输入。12秒无操作自动取消。",string.Empty,string.Empty,string.Empty,T17DialogBox.Symbols.Warning,false,false,ErrorDialogHandler.Type.None);
+            dialog.OnUpdate=Poll;_capture=new ControllerInputCapture(_joystick,_editing.FullAxis,Read(_editing.Targets[0]).Invert);_frame=Time.frameCount;_deadline=Time.realtimeSinceStartup+12;
         }
         internal void Close()
         {
