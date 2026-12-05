@@ -20,6 +20,12 @@ static partial class Program
         Check(HudBrowseMath.Cycle(12,10,false,HasItem)==0&&HudBrowseMath.Cycle(12,0,true,HasItem)==10,"optional previous/next buttons retain linear cyclic selection");
         Check(HudBrowseMath.Move(12,6,-1,BrowseDirection.Left,HasItem)==10&&HudBrowseMath.Move(12,6,-1,BrowseDirection.Up,HasItem)==7,"workbench focus enters backpack at the same directional occupied corners");
         Check(HudBrowseMath.Move(12,6,0,BrowseDirection.Left,HasItem)==0&&HudBrowseMath.Move(12,6,10,BrowseDirection.Down,HasItem)==10,"right-stick panel navigation stays in the backpack at its outer edges");
+        Check(HudBrowseMath.WithHand(12,6,0,BrowseDirection.Left,false,true,HasItem)==HudBrowseMath.Hand&&HudBrowseMath.WithHand(12,6,7,BrowseDirection.Left,false,true,HasItem)==HudBrowseMath.Hand,"each HUD row's leftmost occupied item can enter the hand");
+        Check(HudBrowseMath.WithHand(12,6,4,BrowseDirection.Up,true,true,HasItem)==HudBrowseMath.Hand&&HudBrowseMath.WithHand(12,6,7,BrowseDirection.Up,true,true,HasItem)==7,"only the backpack's top row moves up into the hand");
+        Check(HudBrowseMath.WithHand(12,6,HudBrowseMath.Hand,BrowseDirection.Right,false,true,HasItem)==0&&HudBrowseMath.WithHand(12,6,HudBrowseMath.Hand,BrowseDirection.Down,true,true,HasItem)==0,"hand selection returns right to HUD items or down to panel items");
+        Check(HudBrowseMath.WithHand(12,6,HudBrowseMath.Outside,BrowseDirection.Left,false,true,HasItem)==10&&HudBrowseMath.WithHand(12,6,HudBrowseMath.Outside,BrowseDirection.Up,true,true,HasItem)==7,"initial directional entry remains unchanged after adding a hand node");
+        Check(HudBrowseMath.WithHand(12,6,HudBrowseMath.Outside,BrowseDirection.Right,false,true,_=>false)==HudBrowseMath.Hand&&HudBrowseMath.WithHand(12,6,HudBrowseMath.Outside,BrowseDirection.Right,false,false,_=>false)==HudBrowseMath.Outside,"an empty bag can still focus an available hand without inventing a missing node");
+        Check(HudBrowseMath.Cycle(12,HudBrowseMath.Hand,true,HasItem)==10&&HudBrowseMath.Cycle(12,HudBrowseMath.Hand,false,HasItem)==0,"optional cycle controls leave the hand at the correct occupied corner");
         var stick=new HudStickRepeat();
         Check(stick.Step(-1,0,0)==BrowseDirection.Left,"the first actual stick push immediately activates browsing");
         Check(stick.Step(-1,0,.1f)==BrowseDirection.None&&stick.Step(-1,0,.31f)==BrowseDirection.Left,"held navigation uses a deliberate initial repeat delay");
@@ -53,10 +59,13 @@ static partial class Program
         Check(Calls("HudControllerBrowser","Tick","ReadRightStick")&&Calls("HudControllerBrowser","Tick","Step"),"HUD browsing uses calibrated right-stick input and explicit gestures");
         var order=Method("HudActionPatches","InputStart").Body.Instructions.Select(i=>i.Operand).OfType<MethodReference>().Where(m=>m.Name=="Advance").ToList();
         Check(order.Count==2&&order[0].DeclaringType.Name=="HudControllerBrowser","controller browse/confirmation prepares before item actions and scene input");
-        Check(Calls("StorageNavigation","OnDisable","Restore")&&Calls("StorageNavigation","OnDestroy","Restore"),"cross-panel links restore when pages hide or QoL unloads");
+        Check(Calls("StorageNavigation","OnDisable","Hidden")&&Calls("StorageNavigation","Hidden","Restore")&&Calls("StorageNavigation","OnDestroy","Restore"),"cross-panel links restore when pages hide or QoL unloads");
         Check(Calls("StorageNavigation","LateUpdate","Nearest")&&Calls("StorageNavigation","LateUpdate","Edge"),"production navigation uses tested spatial edge matching");
         Check(Calls("StorageNavigation","LateUpdate","ClearBetween"),"layout changes remove obsolete native links between the two panels before reconnecting");
-        Check(Calls("StorageNavigation","Browse","ReadRightStick")&&Calls("StorageNavigation","Browse","Move")&&Calls("StorageNavigation","Browse","FocusUi"),"workbench uses the shared calibrated stick and grid math to focus the owning backpack");
+        Check(Calls("StorageNavigation","Browse","ReadRightStick")&&Calls("StorageNavigation","Browse","WithHand")&&Calls("StorageNavigation","Browse","FocusUi"),"all inventory pages use calibrated stick and hand-aware grid math to focus the owning backpack");
+        Check(Calls("StorageNavigationPatches","Shown","Mark")&&Calls("StorageNavigationPatches","Recipes","Mark")&&Calls("QolLayoutRefresh","Reflow","Mark"),"generic game-page show, crafting filter and layout changes invalidate shared navigation");
+        Check(Calls("HudControllerBrowser","Tick","WithHand")&&Calls("HudControllerBrowser","Select","Slot"),"HUD hand navigation selects the native separate hand slot");
+        Check(Calls("ItemTrackingInput","TryResolve","get_TrackingItem")&&Calls("ItemTrackingInput","TryResolve","TrackingItemAt"),"topmost item-detail surfaces and crafting ingredient slots both supply tracking targets");
         Check(!Calls("StorageNavigation","Browse","Write")&&!Calls("StorageNavigation","Browse","Connect"),"right-stick browsing does not rewrite left-stick cross-panel navigation");
         Check(Calls("HudControllerPatches","Prepare","Advance")&&Method("HudControllerPatches","Prepare").Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.DeclaringType.Name=="StorageNavigation"&&m.Name=="Advance"),"workbench navigation prepares before native UI movement and submission");
         var tick=Method("HudControllerBrowser","Tick").Body.Instructions;

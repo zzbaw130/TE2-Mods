@@ -43,12 +43,16 @@ namespace TE2_ModMenu
         internal static string MapRole(string context,string action)
         {
             context=BindingPolicy.Normalize(context);
+            if(ControllerMenuDefaults.Context(context)){
+                if(BindingGroups.Canonical(action)=="Open Ingame Menu")return "None";
+                if(action=="Hotkey_CraftingMenu")return "SelfMenuButton";
+            }
             if(context=="游戏"&&(action=="HUD_CycleLeft"||action=="HUD_CycleRight"))return "None";
             if(context!="地图")return null;
             switch(action){case "CycleFilter2":return "DPadLeft";case "CycleFilter1":return "DPadRight";case "ZoomIn":return "RightStickUp";case "ZoomOut":return "RightStickDown";default:return null;}
         }
         internal static ControllerBinding MapDefault(Rewired.Player player,Joystick joystick,string context,string action,int slot)
-        {string role=MapRole(context,action);return role==null?null:role!="None"&&slot==0?Resolve(player,joystick,role):ControllerBinding.Empty();}
+        {string role=MapRole(context,action);return role==null?null:slot!=0||role=="None"?ControllerBinding.Empty():role=="SelfMenuButton"?ControllerMenuDefaults.Default(player,joystick):Resolve(player,joystick,role);}
         internal static ControllerBinding Effective(Rewired.Player player,Joystick joystick,string context,string raw,ActionElementMap original,ActionElementMap factory,int slot)
         {
             if(raw=="inherit"||raw=="native"){

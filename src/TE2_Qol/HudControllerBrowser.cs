@@ -19,7 +19,8 @@ namespace TE2_Qol
         private static readonly Dictionary<Player,HudControllerBrowser> States=new Dictionary<Player,HudControllerBrowser>();
         private readonly HudStickRepeat _stick=new HudStickRepeat(),_cycle=new HudStickRepeat();
         private readonly HudCancelGesture _cancel=new HudCancelGesture();
-        private PlayerInventoryHUD _hud;private Player _player;private InventoryItem[] _items;
+        private PlayerInventoryHUD _hud;private Player _player;private InventoryItem[] _items;private InventoryItem _hand;
+        private static readonly FieldInfo Hand=AccessTools.Field(typeof(PlayerInventoryHUD),"m_CurrentEquippedItem");
         private int _index=-1,_frame=-1,_consumed=-1;private bool _active,_returnGesture,_progress,_releaseCancel,_releaseSubmit;
         private Item _cancelItem;
         internal static void Advance(Player player)
@@ -53,7 +54,8 @@ namespace TE2_Qol
                 &&!T17DialogBoxManager.HasDialogsForGamer(_player.m_Gamer);
         }
         private bool Valid(int index)
-        {return _items!=null&&index>=0&&index<_items.Length&&_items[index]!=null&&_items[index].gameObject.activeInHierarchy&&HudItemUse.Owned(_player,_items[index].GetLinkedItem());}
+        {var slot=Slot(index);return slot!=null&&slot.gameObject.activeInHierarchy&&(index==HudBrowseMath.Hand||HudItemUse.Owned(_player,slot.GetLinkedItem()));}
+        private InventoryItem Slot(int index){return index==HudBrowseMath.Hand?_hand:_items!=null&&index>=0&&index<_items.Length?_items[index]:null;}
         private void Tick()
         {
             var ownerInput=_player.m_Gamer.m_RewiredPlayer;
@@ -66,17 +68,17 @@ namespace TE2_Qol
                 _stick.Reset(wait);_cycle.Reset(wait);return;
             }
             if(!_active&&(_releaseSubmit||_releaseCancel))return;
-            var input=_player.m_Gamer.m_RewiredPlayer;_items=Items.GetValue(_hud) as InventoryItem[];if(_items==null||_items.Length==0){Exit();return;}
+            var input=_player.m_Gamer.m_RewiredPlayer;_items=Items.GetValue(_hud) as InventoryItem[];_hand=Hand.GetValue(_hud) as InventoryItem;if(_items==null){Exit();return;}
             bool locked=(bool)Targetting.GetValue(_player)||input.GetButtonDown("CombatTargetting");BrowseDirection direction;
             if(locked){_stick.Reset(true);direction=BrowseDirection.None;}
             else{var stick=InputApi.ReadRightStick(input);direction=_stick.Step(stick.x,stick.y,Time.unscaledTime);}
             bool left=input.GetButton("HUD_CycleLeft"),right=input.GetButton("HUD_CycleRight");
             var cycle=_cycle.Step(left==right?0:left?-1:1,0,Time.unscaledTime);
             int columns=HudDisplayPolicy.Columns(_items.Length);
-            if(direction!=BrowseDirection.None){int next=_active?HudBrowseMath.Move(_items.Length,columns,_index,direction,Valid):HudBrowseMath.Entry(_items.Length,columns,direction,Valid);Select(next);}
+            if(direction!=BrowseDirection.None){int next=HudBrowseMath.WithHand(_items.Length,columns,_active?_index:HudBrowseMath.Outside,direction,false,Valid(HudBrowseMath.Hand),Valid);Select(next);}
             else if(cycle!=BrowseDirection.None){int next=_active?HudBrowseMath.Cycle(_items.Length,_index,cycle==BrowseDirection.Left,Valid):HudBrowseMath.Entry(_items.Length,columns,cycle,Valid);Select(next);}
             if(!_active){var selected=InputApi.GetUiTarget(input);if(selected!=null&&selected.GetComponentInParent<PlayerInventoryHUD>()==_hud)InputApi.FocusUi(input,null);return;}
-            if(!Valid(_index)){int next=HudBrowseMath.Entry(_items.Length,columns,BrowseDirection.Right,Valid);if(next<0){Exit();return;}Select(next);}
+            if(!Valid(_index)){int next=HudBrowseMath.WithHand(_items.Length,columns,HudBrowseMath.Outside,BrowseDirection.Right,false,Valid(HudBrowseMath.Hand),Valid);if(!Valid(next)){Exit();return;}Select(next);}
             Interacted.SetValue(_hud,true);Elapsed.SetValue(_hud,_hud.m_AutoHideTime);
             if(input.GetButtonDown("UI_Submit")){
                 _consumed=Time.frameCount;_releaseSubmit=true;
@@ -86,15 +88,15 @@ namespace TE2_Qol
             if(_releaseCancel)return;
             bool cancelDown=input.GetButtonDown("UI_Cancel"),dropDown=input.GetButtonDown("UI_Drop");
             bool began=!_cancel.Pressed&&(cancelDown||dropDown);
-            if(began){_returnGesture=cancelDown;_cancelItem=_items[_index].GetLinkedItem();}
+            if(began){_returnGesture=cancelDown;_cancelItem=Slot(_index).GetLinkedItem();}
             string action=_returnGesture?"UI_Cancel":"UI_Drop";
             var result=_cancel.Step(began,input.GetButton(action),input.GetButtonUp(action),Time.unscaledDeltaTime,_player.m_DropItemHoldTime);
-            if(_cancel.Held&&_cancelItem==_items[_index].GetLinkedItem()){
+            if(_cancel.Held&&_cancelItem==Slot(_index).GetLinkedItem()){
                 var ui=_player.GetMyTrackedUIElements();if(ui!=null){ui.SetPressAndHoldPercentage(Mathf.Clamp01(_cancel.Elapsed/Mathf.Max(.001f,_player.m_DropItemHoldTime)),_player.transform.position);_progress=true;}
             }else HideProgress();
             if(result==BrowseCancel.Exit&&_returnGesture){_consumed=Time.frameCount;Exit();}
             else if(result==BrowseCancel.Drop){
-                _consumed=Time.frameCount;var item=_items[_index].GetLinkedItem();
+                _consumed=Time.frameCount;var item=Slot(_index).GetLinkedItem();
                 if(item!=null&&item==_cancelItem&&HudItemUse.Owned(_player,item)&&_player.CheckInputEnabled(Player.PlayerInputs.DropItemHUD)){
                     if(_player.GetEquippedItem()==item)_player.DropEquipedItem(_player.transform.position);else _player.DropInventoryItem(item);
                 }
@@ -105,7 +107,7 @@ namespace TE2_Qol
         {
             if(!Valid(index))return;bool entering=!_active;_active=true;_index=index;
             if(entering||!_hud.IsExpandedHudVisible())_hud.ShowInventory(false);Interacted.SetValue(_hud,true);Index.SetValue(_hud,index);
-            InputApi.FocusUi(_player.m_Gamer.m_RewiredPlayer,_items[index].gameObject);
+            InputApi.FocusUi(_player.m_Gamer.m_RewiredPlayer,Slot(index).gameObject);
         }
         private void HideProgress()
         {if(!_progress)return;_progress=false;var ui=_player!=null?_player.GetMyTrackedUIElements():null;if(ui!=null)ui.HidePressAndHold();}

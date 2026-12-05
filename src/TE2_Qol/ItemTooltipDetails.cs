@@ -53,6 +53,7 @@ namespace TE2_Qol
         private bool _ready,_scrollable,_forceClose,_footerWasActive;
         internal bool Suspended;
         internal Gamer TrackingGamer{get{return _gamer;}}
+        internal ItemData TrackingItem{get{return _item;}}
         internal static Vector2 Pointer{get{return CurrentPointer();}}
 
         internal static ItemTooltipDetails ShowIngredient(CraftIngredientNames craft,InventoryItem slot,ItemData item)

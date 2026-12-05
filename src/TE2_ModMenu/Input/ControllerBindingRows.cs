@@ -23,8 +23,9 @@ namespace TE2_ModMenu
         internal static List<T> Build<T>(Rewired.Player player,Joystick joystick,string context,IList<ControllerMap> maps) where T:ControllerBindingRow,new()
         {
             var result=new List<T>();var index=new Dictionary<string,T>();
-            foreach(var map in maps){
-                if(map.controllerType!=ControllerType.Joystick||map.controllerId!=joystick.id)continue;
+            foreach(var nativeMap in maps){
+                if(nativeMap.controllerType!=ControllerType.Joystick||nativeMap.controllerId!=joystick.id)continue;
+                var map=ControllerMenuDefaults.Augment(player,joystick,context,nativeMap);
                 var category=ReInput.mapping.GetMapCategory(map.categoryId);if(category==null||!BindingPolicy.Category(context,category.name))continue;
                 var factory=ReInput.mapping.GetControllerMapInstance(joystick,map.categoryId,map.layoutId);var slots=new Dictionary<string,int>();
                 foreach(var element in map.GetElementMaps()){

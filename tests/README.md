@@ -7,12 +7,12 @@
 | TE2_AutoLoad | AutoLoadChecks.csproj | 预加载同步、Steam/Mock配置/环境切换、失败保护、隔离安装 |
 | TE2_ChatCheat | ChatCheatChecks.csproj | 指令、权限、生成回调、补全、本地化及原生接口 |
 | TE2_ModMenu/Menu | ModMenuChecks.csproj | 配置菜单、事务、文本输入 |
-| TE2_ModMenu/Input | BindingGroupsChecks.csproj | 键鼠分组、映射和上下文；手柄档案隔离、设备切换、轴与按钮录入、松开保护、临时映射及原版保存恢复、右侧图标替换／分页焦点／精简合并行、实际DLL原生入口检查、物品场景冲突/运行时门控、手柄独有切换键默认值和右摇杆语义读取；不再需要外部临时目录参数 |
+| TE2_ModMenu/Input | BindingGroupsChecks.csproj | 键鼠分组、映射和上下文；手柄档案隔离、设备切换、轴与按钮录入、松开保护、临时映射及原版保存恢复、右侧图标替换／分页焦点／精简合并行、实际DLL原生入口检查、物品场景冲突/运行时门控、手柄独有切换键默认值、制作入口补充映射及右摇杆语义读取；不再需要外部临时目录参数 |
 | TE2_Qol/Sources | QolSourceChecks.csproj | 来源策略/分类/词条，保留原版提取的两个小型fixture |
 | TE2_Qol/Pause | PauseChecks.csproj | 仅保留当前PauseState的权威、修订、过期/非法载荷校验 |
 | TE2_Qol/Native | 3个verify-*.ps1 | NPC页签、提示布局、只读追踪原生接口检查 |
 | TE2_Qol/Vendors | VendorRecoveryChecks.csproj | 商人恢复控制器的房主补齐、原生限制、客机延迟恢复及过期取消 |
-| TE2_Qol/Resize | QolResizeChecks.csproj | 初次显示/隐藏失效调度、分辨率往返的背包/工作台边界、刷新依赖顺序和纯界面入口检查；--storage-layout 仅检查双面板等宽/留白左2中1右2/窄屏回退、原生工作台格子外观及恢复、原生标签/分区留白、18/12格背景切换、格子间距缩放及条件对齐；--map-footer 检查地图提示溢出缩字、位图字体先设置组件字号再测量、图标同比例缩放及恢复、原生文本解析边界与清理；--inventory-controller 检查首次四向入口、格子导航/循环、长短返回手势、跨面板最近行列、工作台右摇杆背包限制、确认/丢弃后退出、鼠标与确认共用智能存储及原生输入消费 |
+| TE2_Qol/Resize | QolResizeChecks.csproj | 初次显示/隐藏失效调度、分辨率往返的背包/工作台边界、刷新依赖顺序和纯界面入口检查；--storage-layout 仅检查双面板等宽/留白左2中1右2/窄屏回退、原生工作台格子外观及恢复、原生标签/分区留白、18/12格背景切换、格子间距缩放及条件对齐；--map-footer 检查地图提示溢出缩字、位图字体先设置组件字号再测量、图标同比例缩放及恢复、原生文本解析边界与清理；--inventory-controller 检查首次四向入口、格子导航/循环、长短返回手势、跨面板最近行列、各页面右摇杆背包/手持位往返与制作材料详情追踪入口、确认/丢弃后退出、鼠标与确认共用智能存储及原生输入消费 |
 | TE2_Lan/Client | LanChecks.csproj | 客户端生命周期、离线配置锁、连接诊断 |
 | TE2_Lan/Transport | PhotonLanChecks.csproj | 源码归属LAN的共享Photon后端；不是另一份后端实现 |
 | TE2_LanServer | LanServerChecks.csproj | 独立服务器入口、自定义类型、初始化与真实UDP |

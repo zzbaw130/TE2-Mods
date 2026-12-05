@@ -66,8 +66,9 @@ namespace TE2_Qol
         }
         internal static void Watch(Component target)
         {
-            if(!_active||!(target is PlayerInventoryMenu||target is DeskMenu||target is CraftingMenu
-                ||target is JournalFavoursMenu||target is LootingMenu||target is MainMap
+            if(!_active)return;
+            var page=target as GameMenuBehaviour;if(page!=null)StorageNavigation.Mark(page);
+            if(!(target is PlayerInventoryMenu||target is GameMenuBehaviour||target is MainMap
                 ||target is InGameRootMenu||target is PlayerInventoryHUD))return;
             var watcher=target.GetComponent<QolLayoutWatcher>();
             if(watcher==null)watcher=target.gameObject.AddComponent<QolLayoutWatcher>();
@@ -75,6 +76,7 @@ namespace TE2_Qol
         }
         internal static void Reflow(Component target)
         {
+            var page=target as GameMenuBehaviour;if(page!=null)StorageNavigation.Mark(page);
             var root=target as InGameRootMenu;
             if(root!=null){DeskTabs.RefreshGeometry();NpcTalkPages.RefreshGeometry(root);return;}
             var inventory=target as PlayerInventoryMenu;if(inventory!=null){InventoryPaging.RefreshGeometry(inventory);return;}

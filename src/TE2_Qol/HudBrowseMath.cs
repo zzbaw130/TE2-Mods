@@ -4,6 +4,18 @@ namespace TE2_Qol
     internal enum BrowseDirection {None,Left,Right,Up,Down}
     internal static class HudBrowseMath
     {
+        internal const int Hand=-1,Outside=-2;
+        internal static int WithHand(int count,int columns,int index,BrowseDirection direction,bool panel,bool hand,Func<int,bool> valid)
+        {
+            if(index==Hand&&!hand)index=Outside;
+            if(index==Hand){
+                if(direction==(panel?BrowseDirection.Down:BrowseDirection.Right)){int first=Entry(count,columns,BrowseDirection.Right,valid);return first>=0?first:Hand;}
+                return Hand;
+            }
+            int next=Move(count,columns,index,direction,valid);
+            if(hand&&index>=0&&next==index&&(!panel||index<columns)&&direction==(panel?BrowseDirection.Up:BrowseDirection.Left))return Hand;
+            return next>=0?next:hand?Hand:Outside;
+        }
         internal static int Entry(int count,int columns,BrowseDirection direction,Func<int,bool> valid)
         {
             int last=-1;for(int i=0;i<count;i++)if(valid(i))last=i;if(last<0)return -1;
@@ -19,7 +31,7 @@ namespace TE2_Qol
                 if(x<0||x>=columns||y<0||y>=rows)return index;int next=y*columns+x;if(next<count&&valid(next))return next;}
         }
         internal static int Cycle(int count,int index,bool left,Func<int,bool> valid)
-        {for(int step=1;step<=count;step++){int next=(index+(left?-step:step)+count*2)%count;if(valid(next))return next;}return -1;}
+        {if(index<0)return Entry(count,count,left?BrowseDirection.Left:BrowseDirection.Right,valid);for(int step=1;step<=count;step++){int next=(index+(left?-step:step)+count*2)%count;if(valid(next))return next;}return -1;}
     }
     internal sealed class HudStickRepeat
     {

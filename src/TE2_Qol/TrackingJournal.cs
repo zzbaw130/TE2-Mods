@@ -48,6 +48,7 @@ namespace TE2_Qol
         }
         internal void Prepare()
         {
+            StorageNavigation.Mark(_menu);
             ShowDescription(false);
             if(_native==null)
             {

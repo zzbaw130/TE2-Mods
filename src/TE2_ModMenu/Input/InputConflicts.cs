@@ -12,8 +12,9 @@ namespace TE2_ModMenu
                     if(!ControllerBinding.TryParse(otherRaw,out otherBinding))otherBinding=InputApi.ControllerDefault(player,joystick,other);
                     if(chosen.Overlaps(otherBinding))return other.DisplayName;
                 }
-                foreach(var map in BindingRuntime.Originals(player)){
-                    if(map.controllerType!=ControllerType.Joystick||map.controllerId!=joystick.id)continue;
+                foreach(var nativeMap in BindingRuntime.Originals(player)){
+                    if(nativeMap.controllerType!=ControllerType.Joystick||nativeMap.controllerId!=joystick.id)continue;
+                    var map=ControllerMenuDefaults.Augment(player,joystick,context,nativeMap);
                     var category=ReInput.mapping.GetMapCategory(map.categoryId);if(category==null||!BindingPolicy.Category(context,category.name))continue;
                     var slots=new System.Collections.Generic.Dictionary<string,int>();
                     var factory=ReInput.mapping.GetControllerMapInstance(joystick,map.categoryId,map.layoutId);

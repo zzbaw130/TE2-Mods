@@ -190,3 +190,4 @@ JSON actions 可声明 scopes 数组：world（场景操作）、inventoryHud（
 InputApi.ReadRightStick(player) 返回已校准、按该玩家当前手柄硬件元素解析的右摇杆 Vector2，上为正Y；没有活动且已分配的手柄时为零。支持 gamepad:RightStickHorizontal / RightStickVertical 全轴语义默认值，不使用固定Xbox按钮/轴编号；页面、死区、长按重复、锁定优先等由界面管理。
 InputApi.FocusUi(player,target) 同步该玩家事件系统及原生设备切换的焦点缓存；target=null 清除焦点与恢复缓存。业务应仅移动自己的界面焦点，并在关闭、切设备、失焦或卸载时释放，不接管其他玩家/弹窗。
 原生 HUD_CycleLeft / HUD_CycleRight 仅在手柄游戏页提供改键，继承/默认映射为空，显式个人改键不被覆盖。右摇杆HUD浏览、工作台跨面板导航属于QoL的界面行为，ModMenu提供设备、场景和焦点能力。ExampleMod 的 InspectSelectedItem 演示同一场景声明及轮询，ReadRightStick/FocusSelected 示例方法不会自行启动导航或装备物品。
+同版本完善：手柄默认把该设备原生随身菜单按钮分配给 Hotkey_CraftingMenu（制作），Open Ingame Menu/档案默认解绑；已有明确的个人改键/解绑仍生效，若个人档案键占用原生入口则不重复给制作分配同一默认键。原生手柄图谱缺少制作动作时，仅在临时映射及编辑器补充真实制作动作ID，键鼠映射、游戏原生存档图谱及配置结构版本不变；编辑器、运行时、冲突检查共用该补充映射。带背包页面及手持位的空间导航仍由QoL实现。

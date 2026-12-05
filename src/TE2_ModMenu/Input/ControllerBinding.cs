@@ -86,6 +86,7 @@ namespace TE2_ModMenu
         internal static ControllerMap Apply(Rewired.Player player,ControllerMap original,string context)
         {
             var joystick=ReInput.controllers.GetJoystick(original.controllerId);if(joystick==null)return null;
+            original=ControllerMenuDefaults.Augment(player,joystick,context,original);
             ControllerMap copy=null,factory=null;var slots=new Dictionary<string,int>();var nativeMovement=new HashSet<int>();
             foreach(var element in original.GetElementMaps())
             {

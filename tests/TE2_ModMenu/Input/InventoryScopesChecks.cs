@@ -51,6 +51,26 @@ internal static class InventoryScopesChecks
         check(InputApi.Available(player,consume),"the owning controller's HUD selection activates its declared action scope");
         InputApi.FocusUi(player,slot);check(events.currentSelectedGameObject==slot&&events.m_RewiredInputModule.m_LastControllerSelected==slot,"public focus handoff synchronizes native restoration references");
         InputApi.FocusUi(player,null);check(events.currentSelectedGameObject==null&&events.m_RewiredInputModule.m_LastControllerSelected==null,"leaving HUD browsing clears both current and cached focus");
+        BindingRuntime.RestoreAll();player.controllers.maps.All.Clear();
+        ReInput.mapping.Actions.Add(new InputAction{id=510,name="Open Ingame Menu"});ReInput.mapping.Actions.Add(new InputAction{id=511,name="Hotkey_CraftingMenu"});
+        var opener=new JoystickMap{controllerId=pad.id,categoryId=1};var openElement=Button(510);opener.Elements.Add(openElement);player.controllers.maps.All.Add(opener);
+        ReInput.mapping.Factories[pad.id+"/1/0"]=opener;
+        var supplied=ControllerMenuDefaults.Augment(player,pad,"游戏",opener);var craftElement=supplied.GetElementMaps().Single(e=>e.actionId==511);
+        string craftId=ControllerBindingStore.Id(player,pad,"游戏",supplied,craftElement,0),profileId=ControllerBindingStore.Id(player,pad,"游戏",opener,openElement,0);
+        check(opener.GetElementMaps().Length==1&&supplied.ContainsAction(511),"a missing controller crafting row is supplied without mutating the native map");
+        check(!ControllerDefaults.MapDefault(player,pad,"游戏","Open Ingame Menu",0).Bound&&ControllerDefaults.MapDefault(player,pad,"游戏","Hotkey_CraftingMenu",0).Element==9,"the inherited self-menu button defaults to crafting instead of profile");
+        var actual=ControllerBindingStore.Apply(player,opener,"游戏");
+        check(actual.ContainsAction(511)&&!actual.ContainsAction(510)&&actual.GetElementMaps().Single(e=>e.actionId==511).elementIdentifierId==9,"runtime applies the same crafting default displayed by the controller editor");
+        var rows=ControllerBindingRows.Build<ControllerBindingRow>(player,pad,"游戏",new ControllerMap[]{opener});
+        check(rows.Any(r=>r.Action=="Hotkey_CraftingMenu"&&r.Visible&&r.Targets.Any(t=>t.Id==craftId)),"the supplied crafting default has a stable native-action configuration identity");
+        check(InputConflicts.Controller(player,pad,consume,chosen,_=>"inherit")!=null,"external-action conflict checks include the supplied native crafting shortcut");
+        pad.ButtonElementIdentifiers.Add(new ControllerElementIdentifier{id=8,name="Y"});var personal=new ControllerBinding{Type=ControllerElementType.Button,Element=8,Range=AxisRange.Positive};
+        ControllerBindingStore.Set(craftId,personal.Serialize());actual=ControllerBindingStore.Apply(player,opener,"游戏");
+        check(actual.GetElementMaps().Single(e=>e.actionId==511).elementIdentifierId==8,"an explicit saved crafting assignment overrides its new default");
+        ControllerBindingStore.Set(craftId,"inherit");ControllerBindingStore.Set(profileId,chosen.Serialize());actual=ControllerBindingStore.Apply(player,opener,"游戏");
+        check(actual.ContainsAction(510)&&!actual.ContainsAction(511),"a saved profile shortcut is retained and its button is not also assigned by a crafting default");
+        ControllerBindingStore.Set(profileId,"inherit");ControllerBindingStore.Set(craftId,ControllerBinding.Empty().Serialize());actual=ControllerBindingStore.Apply(player,opener,"游戏");
+        check(!actual.ContainsAction(511),"an explicitly unbound crafting shortcut stays unbound");
         BindingRuntime.RestoreAll();Gamer.Local.Clear();ExternalBindings.All.Clear();InputApi.Reset();ReInput.controllers.Joysticks.Clear();
     }
 }

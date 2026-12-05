@@ -91,6 +91,8 @@ namespace TE2_Qol
             // 优先读取最上层提示框中的材料/产物，不能穿过它追踪底下的配方材料。
             var card=hit.GetComponentInParent<ItemTooltipCard>();
             if(card!=null){if(card.Owner==null||card.Owner.TrackingGamer!=gamer)return false;item=card.Item;return item!=null;}
+            var detail=hit.GetComponentInParent<ItemTooltipDetails>();
+            if(detail!=null){if(detail.TrackingGamer!=gamer)return false;item=detail.TrackingItem;return item!=null;}
             var craft=hit.GetComponentInParent<CraftIngredientNames>();
             if(craft!=null){if(craft.TrackingGamer!=gamer)return false;item=craft.TrackingItemAt(pointer);return item!=null;}
             var slot=hit.GetComponentInParent<InventoryItem>();
