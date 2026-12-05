@@ -76,6 +76,7 @@ static class Program
         var prefab=Node<ItemContainer>();prefab.gameObject.scene=new(false);prefab.m_MaxSize=99;
         var expanded=Node<Player>();var c=expanded.gameObject.AddComponent<ItemContainer>();c.Owner=expanded;c.m_ContainerType=ItemContainer.ItemContainerType.Inmate;c.m_MaxSize=12;ContainerCapacity.Remember(c);
         Config(6,one,two,three,four);Check(c.m_MaxSize==6,"six-slot configuration overrides a container whose first recorded size was twelve");Check(prefab.m_MaxSize==99,"asset prefabs are excluded from live scene updates");
-        Console.WriteLine(checks+" split-screen inventory checks passed (production snapshots/containers/refresh/hooks; engine boundary stubs, no Unity runtime).");
+        ViewportChecks.Run(Check);
+        Console.WriteLine(checks+" split-screen inventory checks passed (production snapshots/containers/refresh/hooks/viewport/placement; engine boundary stubs, no Unity runtime).");
     }
 }

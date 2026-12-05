@@ -15,9 +15,11 @@ namespace TE2_Qol
             for(int i=0;i<points.Length;i++)if(i!=skip&&Mathf.Abs((horizontal?points[i].x:points[i].y)-edge)<.01f)result.Add(i);return result;
         }
         internal static List<int> Entrance(Vector2[] points,bool horizontal,int hand)
-        {var result=Edge(points,horizontal,!horizontal,horizontal?hand:-1);if(horizontal&&hand>=0&&hand<points.Length)result.Insert(0,hand);return result;}
+        {var result=Edge(points,horizontal,!horizontal,hand);if(hand>=0&&hand<points.Length)result.Insert(0,hand);return result;}
         internal static int Nearest(Vector2[] points,List<int> edge,Vector2 from,bool horizontal)
         {int best=-1;float distance=float.MaxValue;foreach(int i in edge){float next=Mathf.Abs(horizontal?points[i].y-from.y:points[i].x-from.x);if(next<distance){distance=next;best=i;}}return best;}
+        internal static int Closest(Vector2[] points,List<int> candidates,Vector2 from)
+        {int best=-1;float distance=float.MaxValue;foreach(int i in candidates){float next=(points[i]-from).sqrMagnitude;if(next<distance){distance=next;best=i;}}return best;}
     }
     internal sealed class StorageNavigation:MonoBehaviour
     {
@@ -72,7 +74,9 @@ namespace TE2_Qol
             var target=InputApi.GetUiTarget(input);var selected=target!=null?target.GetComponentInParent<InventoryItem>():null;int current=HudBrowseMath.Outside;
             int count=Mathf.Min(_bag.Length-1,Plugin.BackpackCapacity());
             for(int i=-1;i<count;i++)if(_bag[i+1]==selected){current=i;break;}
-            int next=HudBrowseMath.WithHand(count,CapacityPolicy.Columns,current,direction,true,Valid(HudBrowseMath.Hand),Valid,Plugin.BackpackCapacity()==CapacityPolicy.Columns);
+            int handReturn=current==HudBrowseMath.Hand&&direction==BrowseDirection.Left?InventoryPaging.SideHandReturn(menu,Valid):-1;
+            int next=InventoryPaging.SideHand(menu)?HudBrowseMath.WithSideHand(count,CapacityPolicy.Columns,current,direction,Valid(HudBrowseMath.Hand),Valid,handReturn)
+                :HudBrowseMath.WithHand(count,CapacityPolicy.Columns,current,direction,true,Valid(HudBrowseMath.Hand),Valid,Plugin.BackpackCapacity()==CapacityPolicy.Columns);
             if(Valid(next))InputApi.FocusUi(input,_bag[next+1].gameObject);
         }
         private bool Valid(int index)
@@ -99,7 +103,7 @@ namespace TE2_Qol
             if(bag.Count==0){_dirty=false;return;}
             var allLeft=new List<Selectable>();CollectControls(_menu.gameObject,allLeft);
             ClearBetween(allLeft,new HashSet<Selectable>(bag));ClearBetween(bag,new HashSet<Selectable>(allLeft));
-            Canvas.ForceUpdateCanvases();var lp=Points(left,_menu.transform);var bp=Points(bag,_menu.transform);bool horizontal=Plugin.BackpackCapacity()>CapacityPolicy.Columns;
+            Canvas.ForceUpdateCanvases();var lp=Points(left,_menu.transform);var bp=Points(bag,_menu.transform);bool horizontal=InventoryPaging.Horizontal(info.m_PlayerInventoryMenu);
             var slots=BackpackItems.GetValue(info.m_PlayerInventoryMenu) as InventoryItem[];
             var hand=slots!=null&&slots.Length>0&&slots[0]!=null?slots[0].InteractableElement:null;
             int handIndex=hand!=null?bag.IndexOf(hand):-1;

@@ -256,6 +256,8 @@ bool save=Cfg.SaveOnConfigSet;Cfg.SaveOnConfigSet=false;
         private static void RestoreFocus(InventoryRefreshFocus __state){if(__state!=null)__state.Restore();}
         [HarmonyPostfix,HarmonyPatch(typeof(PlayerInventoryMenu),"Update")]
         private static void UpdateMenu(PlayerInventoryMenu __instance){InventoryPaging.Tick(__instance);}
+        [HarmonyPostfix,HarmonyPatch(typeof(PlayerInventoryMenu),"Hide")]
+        private static void InventoryHidden(PlayerInventoryMenu __instance,bool __result){if(__result)InventoryPaging.Hidden(__instance);}
         [HarmonyPrefix,HarmonyPatch(typeof(PlayerInventoryHUD),"PopulateWithItemContainer")]
         private static void HudBefore(PlayerInventoryHUD __instance)
         {

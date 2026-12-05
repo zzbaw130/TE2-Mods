@@ -21,8 +21,10 @@ namespace TE2_Qol
         private Transform _hudScope,_menuScope;
         private bool _needsHudBinding;
         private float _nextHudBinding;
-        private float _nativeMenuX;
-        private bool _pairPositioned;
+        private RelativeUiPlacement _menuPlacement,_mapPlacement;
+        private RectTransform _mapRect;
+        private float _verticalGap;
+        internal bool Stacked{get;private set;}
         internal static NativeInventoryPanels Find(Transform scope)
         {
             RectTransform menu = null, main = null;
@@ -40,7 +42,8 @@ namespace TE2_Qol
                 HiddenList = body.Find("Desk/Hidden Compartment/ItemList") as RectTransform,
                 Splitter = body.Find("Desk/TabSplitter") as RectTransform };
             result.NativeGrid = result.DrawerList.GetComponent<T17GridLayoutGroup>();
-            result._nativeMenuX=menu.anchoredPosition.x;
+            result._menuPlacement=new RelativeUiPlacement(menu);
+            result._verticalGap=Mathf.Max(0f,BoundsIn(menu,main).yMin-BoundsIn(menu,scope as RectTransform).yMax);
             result.NativeCell = result.NativeGrid.cellSize.x;
             result.NativeGap = result.NativeGrid.spacing.x;
             Rect frame = BoundsIn(main, b as RectTransform), title = BoundsIn(main, result.Caption.transform as RectTransform);
@@ -63,6 +66,14 @@ namespace TE2_Qol
             Transform menuScope=canvas!=null?canvas.transform:SafeZone;
             if(!force&&_hudPlayer==player&&_hudScope==hudScope&&_menuScope==menuScope&&_stars.Count>0)return;
             _hudPlayer=player;_hudScope=hudScope;_menuScope=menuScope;
+            var map=player!=null&&HUDMenuFlow.Instance!=null&&HUDMenuFlow.Instance.GetCorrectHUDData(player.m_PlayerCameraManagerBindingID,out data)
+                &&data!=null&&data.m_MiniMapParent!=null?data.m_MiniMapParent.transform.parent as RectTransform:null;
+            if(map!=_mapRect||(_mapPlacement!=null&&_mapPlacement.Target==null)){
+                if(_mapPlacement!=null)_mapPlacement.Restore();_mapRect=map;
+                // Native ShowMinimap toggles this parent, which contains both
+                // the map/clock and its alertness row. Move them together.
+                _mapPlacement=map!=null?new RelativeUiPlacement(map):null;
+            }
             _stars.Clear();_starOwners.Clear();ReadStars(hudScope);if(menuScope!=hudScope)ReadStars(menuScope);
             _needsHudBinding=false;_nextHudBinding=Time.unscaledTime+1f;
         }
@@ -86,30 +97,46 @@ namespace TE2_Qol
             Rect left=BoundsIn(viewport,Background.rectTransform);
             float start,end;
             float minimumSpace=NativeGap*left.width/Background.rectTransform.rect.width;
-            if(!BackpackLayout.TryPair(viewport.rect,left.width,minimumSpace,out start,out end))
+            if(!BackpackLayout.TryPair(PlayerViewport.Bounds(viewport,_hudPlayer),left.width,minimumSpace,out start,out end))
             {RestorePosition();return false;}
             float delta=start-left.xMin;
             if(Mathf.Abs(delta)>.01f)
             {
-                var parent=MenuPanel.parent;
-                Vector3 offset=parent.InverseTransformVector(viewport.TransformVector(new Vector3(delta,0f,0f)));
-                var position=MenuPanel.anchoredPosition;position.x+=offset.x;MenuPanel.anchoredPosition=position;
-                _pairPositioned=true;
+                _menuPlacement.Place(Background.rectTransform,viewport,new Rect(start,left.yMin,left.width,left.height),1f);
             }
             return true;
         }
         internal void RestorePosition()
         {
-            if(!_pairPositioned||MenuPanel==null)return;
-            var position=MenuPanel.anchoredPosition;position.x=_nativeMenuX;MenuPanel.anchoredPosition=position;
-            _pairPositioned=false;
+            if(_menuPlacement!=null)_menuPlacement.Restore();
+            if(_mapPlacement!=null)_mapPlacement.Restore();Stacked=false;
+        }
+        internal BackpackLayout LayoutBackpack(RectTransform root,int capacity)
+        {
+            if((_stars.Count==0||_needsHudBinding||_mapRect==null)&&Time.unscaledTime>=_nextHudBinding)BindHud(_hudPlayer,true);
+            bool stacked=PlayerViewport.Split(_hudPlayer);
+            if(!stacked){if(Stacked)RestorePosition();Stacked=false;return BackpackLayout.Calculate(BackpackArea(root),HorizontalInset,CaptionTopInset,CaptionHeight,capacity,NativeCell,NativeGap);}
+            Stacked=true;
+            Rect viewport=PlayerViewport.Bounds(SafeZone,_hudPlayer);
+            Rect main=_menuPlacement.BoundsOf(MainPanel,SafeZone);
+            float nativeScale=_menuPlacement.NativeScale.x;
+            Rect map=_mapPlacement!=null&&_mapRect!=null?_mapPlacement.BoundsOf(_mapRect,SafeZone)
+                :new Rect(viewport.xMax-NativeCell*3f*nativeScale,viewport.yMax-NativeCell*3f*nativeScale,NativeCell*3f*nativeScale,NativeCell*3f*nativeScale);
+            var layout=SplitBackpackLayout.Calculate(viewport,main.size,map,capacity,_verticalGap*_menuPlacement.NativeScale.y,
+                HorizontalInset*nativeScale,CaptionTopInset*nativeScale,CaptionHeight*nativeScale,NativeCell*nativeScale,NativeGap*nativeScale);
+            _menuPlacement.Place(MainPanel,SafeZone,layout.Main,layout.Scale);
+            if(_mapPlacement!=null&&_mapRect!=null)_mapPlacement.Place(_mapRect,SafeZone,layout.Map,layout.Scale);
+            var bag=layout.Backpack;float factor=ConvertRect(SafeZone,root,new Rect(0,0,1,1)).width;
+            bag.Frame=ConvertRect(SafeZone,root,bag.Frame);bag.Title=ConvertRect(SafeZone,root,bag.Title);
+            bag.Viewport=ConvertRect(SafeZone,root,bag.Viewport);bag.Hand=ConvertRect(SafeZone,root,bag.Hand);
+            bag.Cell*=factor;bag.Gap*=factor;return bag;
         }
         internal Rect BackpackArea(RectTransform root)
         {
             // 只在 HUD 尚未准备好或被替换时重绑；正常每帧只读取已缓存控件的几何信息。
             if((_stars.Count==0||_needsHudBinding)&&Time.unscaledTime>=_nextHudBinding)BindHud(_hudPlayer,true);
             bool paired=PositionPair();
-            Rect left = BoundsIn(root, Background.transform as RectTransform), safe = BoundsIn(root, SafeZone);
+            Rect left = BoundsIn(root, Background.transform as RectTransform), safe = ConvertRect(SafeZone,root,PlayerViewport.SafeBounds(SafeZone,_hudPlayer!=null?_hudPlayer.m_Gamer:null));
             float inset = HorizontalInset * left.width / (Background.transform as RectTransform).rect.width;
             float space = inset - NativeGap;
             float top = safe.yMax;
@@ -127,7 +154,7 @@ namespace TE2_Qol
             Rect area=Rect.MinMaxRect(left.xMax + space, safe.yMin + space, safe.xMax - space, top - space);
             if(paired)
             {
-                Rect viewport=BoundsIn(root,SafeZone.parent as RectTransform);
+                Rect viewport=PlayerViewport.Bounds(root,_hudPlayer);
                 float start,end;
                 if(BackpackLayout.TryPair(viewport,left.width,0f,out start,out end))
                     area=Rect.MinMaxRect(end,area.yMin,end+left.width,area.yMax);
@@ -155,6 +182,12 @@ namespace TE2_Qol
             target.GetWorldCorners(BoundsCorners);
             Vector3 min = root.InverseTransformPoint(BoundsCorners[0]), max = root.InverseTransformPoint(BoundsCorners[2]);
             return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+        }
+        internal static Rect ConvertRect(RectTransform from,RectTransform to,Rect rect)
+        {
+            Vector3 min=to.InverseTransformPoint(from.TransformPoint(new Vector3(rect.xMin,rect.yMin,0)));
+            Vector3 max=to.InverseTransformPoint(from.TransformPoint(new Vector3(rect.xMax,rect.yMax,0)));
+            return Rect.MinMaxRect(min.x,min.y,max.x,max.y);
         }
         internal static void Place(RectTransform target, RectTransform space, Rect area)
         {

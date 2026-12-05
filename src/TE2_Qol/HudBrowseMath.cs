@@ -5,6 +5,22 @@ namespace TE2_Qol
     internal static class HudBrowseMath
     {
         internal const int Hand=-1,Outside=-2;
+        internal static int WithSideHand(int count,int columns,int index,BrowseDirection direction,bool hand,Func<int,bool> valid,int handReturn=-1)
+        {
+            if(index==Hand&&!hand)index=Outside;
+            if(index==Hand){
+                if(direction!=BrowseDirection.Left)return Hand;
+                if(handReturn>=0&&valid(handReturn))return handReturn;
+                // The hand is just outside the upper-right corner; return to the
+                // highest occupied row, then its rightmost occupied cell.
+                for(int row=0;row<(count+columns-1)/columns;row++)
+                    for(int i=Math.Min(count,(row+1)*columns)-1;i>=row*columns;i--)if(valid(i))return i;
+                return Hand;
+            }
+            int next=Move(count,columns,index,direction,valid);
+            if(hand&&index>=0&&next==index&&direction==BrowseDirection.Right)return Hand;
+            return next>=0?next:hand?Hand:Outside;
+        }
         internal static int WithHand(int count,int columns,int index,BrowseDirection direction,bool panel,bool hand,Func<int,bool> valid,bool lower=false)
         {
             if(index==Hand&&!hand)index=Outside;

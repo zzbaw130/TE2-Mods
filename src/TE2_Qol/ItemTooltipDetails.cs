@@ -193,6 +193,7 @@ namespace TE2_Qol
             CloseChild();RestoreLayout();
             if(_layoutVersion!=QolLayoutRefresh.TooltipVersion)RefreshNativeGeometry();
             _owner=owner;_item=item;_gamer=gamer;_parent=parent;_anchorRect=anchor;
+            _tooltip.SetLocalScaleSplit();
             _craftOwner=parent!=null?parent._craftOwner:craft;
             _ownerRect=owner.transform as RectTransform;_ownerCamera=EventCameraFor(_ownerRect);
             _anchorCamera=EventCameraFor(_anchorRect);
@@ -261,7 +262,7 @@ namespace TE2_Qol
             }
             for(int i=ingredientCount;i<_ingredients.Count;i++)_ingredients[i].Root.gameObject.SetActive(false);
             for(int i=info.Recipes.Length;i<_recipeLabels.Count;i++)_recipeLabels[i].gameObject.SetActive(false);
-            var safe=Safe();Rect bounds=NativeInventoryPanels.BoundsIn(_root,safe);
+            var safe=Safe();Rect bounds=NativeInventoryPanels.ConvertRect(safe,_root,PlayerViewport.SafeBounds(safe,gamer));
             _footer.gameObject.SetActive(true);
             float footerHeight=_footerLayout.Measure(_footerArea.width,_gap*.5f,_footerArea.height,gamer,parent==null&&_craftOwner==null);
             float footerExtra=footerHeight-_footerArea.height;
@@ -442,6 +443,8 @@ namespace TE2_Qol
             _tooltipCamera=EventCameraFor(_root);
             var element=_root.GetComponent<LayoutElement>();if(element!=null)element.ignoreLayout=true;
             _root.SetAsLastSibling();
+            PlayerViewport.FitTooltip(_root,safe,_gamer,_root.localScale);
+            Rect safeBounds=PlayerViewport.SafeBounds(safe,_gamer);
             Rect tip=NativeInventoryPanels.BoundsIn(safe,_root),item=NativeInventoryPanels.BoundsIn(safe,_anchorRect);
             _obstacles.Clear();
             if(_direction==ItemTooltipDirection.Automatic&&_parent!=null)
@@ -456,11 +459,11 @@ namespace TE2_Qol
             {
                 if(slot==_owner||!slot.isActiveAndEnabled)continue;
                 Rect areaOfSlot=NativeInventoryPanels.BoundsIn(safe,slot.transform as RectTransform);
-                if(areaOfSlot.width>0f&&areaOfSlot.height>0f&&areaOfSlot.Overlaps(safe.rect))_obstacles.Add(areaOfSlot);
+                if(areaOfSlot.width>0f&&areaOfSlot.height>0f&&areaOfSlot.Overlaps(safeBounds))_obstacles.Add(areaOfSlot);
             }
-            var area=_craftOwner!=null&&_parent==null?ItemTooltipPlacement.FromCraftIngredient(safe.rect,item,tip.size)
-                :_direction==ItemTooltipDirection.Automatic?ItemTooltipPlacement.Calculate(safe.rect,item,tip.size,Vector2.zero,_obstacles)
-                :ItemTooltipPlacement.Fixed(safe.rect,item,tip.size,_direction);
+            var area=_craftOwner!=null&&_parent==null?ItemTooltipPlacement.FromCraftIngredient(safeBounds,item,tip.size)
+                :_direction==ItemTooltipDirection.Automatic?ItemTooltipPlacement.Calculate(safeBounds,item,tip.size,Vector2.zero,_obstacles)
+                :ItemTooltipPlacement.Fixed(safeBounds,item,tip.size,_direction);
             var offset=area.position-tip.position;
             if(offset.sqrMagnitude>0f)_root.position+=safe.TransformVector(new Vector3(offset.x,offset.y,0));
             _transferAnchor=NativeInventoryPanels.BoundsIn(_root,_anchorRect);

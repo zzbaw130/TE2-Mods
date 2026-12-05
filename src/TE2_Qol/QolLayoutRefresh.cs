@@ -31,6 +31,7 @@ namespace TE2_Qol
         internal static void Tick()
         {
             if(!_active)return;
+            if(PlayerViewport.Changed()){_pending=true;_geometryPending=true;}
             if(_width!=Screen.width||_height!=Screen.height)
             {_width=Screen.width;_height=Screen.height;_pending=_geometryPending=true;}
             if(!_pending)return;

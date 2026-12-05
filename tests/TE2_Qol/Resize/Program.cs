@@ -66,7 +66,7 @@ static partial class Program
             var shell=assembly.MainModule.Types.Single(t=>t.Name=="NativeInventoryPanels");
             var position=shell.Methods.Single(m=>m.Name=="PositionPair");
             var calls=position.Body.Instructions.Where(i=>i.Operand is MethodReference).Select(i=>(MethodReference)i.Operand).ToList();
-            Check(calls.Any(m=>m.Name=="TryPair")&&calls.Any(m=>m.Name=="set_anchoredPosition"),"native left panel uses pair formula to move");
+            Check(calls.Any(m=>m.Name=="TryPair")&&calls.Any(m=>m.DeclaringType.Name=="RelativeUiPlacement"&&m.Name=="Place"),"native left panel uses pair formula and reversible placement to move");
             Check(!calls.Any(m=>new[]{"set_sizeDelta","set_localScale","set_anchorMin","set_anchorMax"}.Contains(m.Name)),"pair positioning does not resize native left panel");
             var reset=assembly.MainModule.Types.Single(t=>t.Name=="InventoryPaging").Methods.Single(m=>m.Name=="ResetAll");
             Check(reset.Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.Name=="RestorePosition"),"leaving expanded inventory restores native menu position");
@@ -80,6 +80,7 @@ static partial class Program
     }
     static void Main(string[] args)
     {
+        if(args.Contains("--split-layout")){SplitLayout();return;}
         if(args.Contains("--inventory-controller")){InventoryController();return;}
         if(args.Contains("--map-footer")){MapFooter();return;}
         if(args.Contains("--storage-layout")){StorageLayout();return;}

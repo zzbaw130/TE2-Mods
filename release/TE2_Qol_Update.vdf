@@ -3,5 +3,5 @@
   "appid" "641990"
   "publishedfileid" "3850262117"
   "contentfolder" "D:/Escapists2Mod/release/steam/TE2_Qol"
-  "changenote" "1.37.0：修复本地同屏修改背包容量后其他玩家未同步更新的问题，统一刷新各屏背包布局、手持位与手柄导航。"
+  "changenote" "1.37.0：修复本地同屏容量设置同步，优化各屏主面板、背包、小地图和物品提示的布局，并适配手持位与手柄导航。"
 }

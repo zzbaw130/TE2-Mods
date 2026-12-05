@@ -1,0 +1,56 @@
+using Mono.Cecil;
+using TE2_Qol;
+using UnityEngine;
+
+static partial class Program
+{
+    static void SplitLayout()
+    {
+        var viewports=new[]{new Rect(0,0,588,664),new Rect(588,0,588,664),new Rect(0,0,960,1080),new Rect(960,0,960,1080),
+            new Rect(0,0,960,540),new Rect(960,540,960,540),new Rect(37,19,1720,1440),new Rect(640,360,640,360)};
+        foreach(var viewport in viewports)foreach(int count in new[]{12,18,24,12}){
+            var map=new Rect(viewport.xMax-160,viewport.yMax-180,145,154);
+            var layout=SplitBackpackLayout.Calculate(viewport,new Vector2(346,334),map,count,20,12,10,20,48,4);
+            var bag=layout.Backpack;
+            Check(Inside(viewport,layout.Main)&&Inside(viewport,layout.Map)&&Inside(viewport,bag.Frame)&&Inside(viewport,bag.Hand),"all windows and the side hand remain inside their own offset viewport");
+            Check(Math.Abs(layout.Main.xMin-bag.Frame.xMin)<.01f&&Math.Abs(layout.Main.width-bag.Frame.width)<.01f,"stacked main and backpack retain matching widths and left edges");
+            Check(Math.Abs((viewport.yMax-layout.Main.yMax)-(bag.Frame.yMin-viewport.yMin))<.02f,"main and dynamic backpack form one vertically centered group");
+            Check(Math.Abs(layout.Main.yMin-bag.Frame.yMax-20*layout.Scale)<.02f,"native vertical spacing scales with the group instead of its row count");
+            float middle=layout.Map.xMin-layout.Main.xMax;
+            Check(Math.Abs(layout.Main.xMin-viewport.xMin-2f*middle)<.02f&&Math.Abs(viewport.xMax-layout.Map.xMax-2f*middle)<.02f,"unequal-width main and minimap preserve 2:1:2 horizontal margins");
+            Check(Math.Abs(layout.Map.yMax-map.yMax)<.02f,"minimap keeps its native top for each player's viewport");
+            Check(bag.Hand.xMin>=bag.Frame.xMax&&bag.Hand.yMax<=bag.Frame.yMax+.01f&&!bag.Hand.Overlaps(layout.Map),"hand occupies the backpack's upper-right side below the minimap");
+            Check(bag.Rows==(count+5)/6&&bag.Cell>0&&bag.Gap>=0,"row changes keep positive cells and spacing");
+        }
+        var area=new Rect(0,0,960,1080);var originalMap=new Rect(760,800,160,250);
+        SplitBackpackLayout For(int n)=>SplitBackpackLayout.Calculate(area,new Vector2(414,405),originalMap,n,11.62f,14,12,24,61,4);
+        var two=For(12);var three=For(18);var twoAgain=For(12);
+        Check(three.Main.yMax>two.Main.yMax&&three.Backpack.Frame.yMin<two.Backpack.Frame.yMin,"adding a row moves the centered main up and backpack bottom down");
+        Check(two.Main==twoAgain.Main&&two.Backpack.Frame==twoAgain.Backpack.Frame&&two.Backpack.Hand==twoAgain.Backpack.Hand,"12 to 18 to 12 restores geometry without accumulating offsets");
+        Check(two.Map==three.Map,"row changes leave minimap position and size unchanged when the group fits");
+        Check(ViewportGeometry.Intersect(new Rect(96,54,1728,972),new Rect(0,0,960,1080)).xMax==960,"left tooltip boundary stops exactly at the split divider");
+        Check(ViewportGeometry.Intersect(new Rect(96,54,1728,972),new Rect(960,0,960,1080)).xMin==960,"right tooltip boundary includes the viewport's screen offset");
+        Check(Math.Abs(ViewportGeometry.Fit(new Vector2(800,1000),new Vector2(400,700))-.5f)<.0001f,"oversized tooltip fits both width and height");
+        bool Valid(int i)=>i>=0&&i<18;
+        Check(HudBrowseMath.WithSideHand(18,6,5,BrowseDirection.Right,true,Valid)==HudBrowseMath.Hand,"rightmost backpack cell enters the right-side hand");
+        Check(HudBrowseMath.WithSideHand(18,6,HudBrowseMath.Hand,BrowseDirection.Left,true,Valid)==5,"hand left returns to the nearest upper-right backpack cell");
+        Check(HudBrowseMath.WithSideHand(18,6,5,BrowseDirection.Up,true,Valid)==5,"top row up no longer enters a hand on the right");
+        Check(HudBrowseMath.WithSideHand(18,6,HudBrowseMath.Hand,BrowseDirection.Up,true,Valid)==HudBrowseMath.Hand,"right stick remains inside inventory even when hand up is a left-stick main-panel exit");
+        Check(HudBrowseMath.WithSideHand(18,6,HudBrowseMath.Hand,BrowseDirection.Left,true,i=>i==7||i==8)==8,"hand left skips empty cells and takes the highest occupied row's rightmost item");
+        Check(HudBrowseMath.WithSideHand(18,6,HudBrowseMath.Hand,BrowseDirection.Left,true,i=>i==0||i==11,11)==11,"runtime hand return follows measured spatial distance when a lower row is closer than a sparse top row");
+        Check(HudBrowseMath.WithSideHand(18,6,HudBrowseMath.Outside,BrowseDirection.Right,true,i=>false)==HudBrowseMath.Hand,"hand-only inventory still offers a right-stick entry");
+        var points=new[]{new Vector2(10,100),new Vector2(60,100),new Vector2(110,100),new Vector2(10,40),new Vector2(160,125)};
+        var entrance=PanelNavigationMath.Entrance(points,false,4);
+        Check(entrance.Contains(0)&&entrance.Contains(1)&&entrance.Contains(2)&&entrance.Contains(4),"raised side hand cannot exclude the ordinary first row from upper-panel down navigation");
+        Check(PanelNavigationMath.Closest(points,new List<int>{0,1,2,3},points[4])==2,"hand left selects the nearest item spatially rather than the first item in the same row");
+        using var assembly=AssemblyDefinition.ReadAssembly(Path.Combine(TestPaths.RepoRoot,"src/TE2_Qol/bin/Release/TE2_Qol.dll"));
+        MethodDefinition Method(string type,string method)=>assembly.MainModule.Types.Single(t=>t.Name==type).Methods.Single(m=>m.Name==method);
+        bool Calls(string type,string method,string owner,string name)=>Method(type,method).Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.DeclaringType.Name==owner&&m.Name==name);
+        Check(Calls("PlayerViewport","Bounds","CameraManager","GetCamera")&&Calls("PlayerViewport","Bounds","Camera","get_pixelRect")&&Calls("PlayerViewport","Bounds","RectTransformUtility","ScreenPointToLocalPointInRectangle"),"bounds resolve the player's bound camera and project its pixel rectangle into the destination UI space");
+        Check(Calls("NativeInventoryPanels","LayoutBackpack","SplitBackpackLayout","Calculate")&&Calls("InventoryPaging","Reflow","NativeInventoryPanels","LayoutBackpack"),"all inventory panels use the stacked layout through their shared shell");
+        Check(Calls("ItemTooltipDetails","Position","PlayerViewport","SafeBounds")&&Calls("ItemTooltipDetails","Position","PlayerViewport","FitTooltip")&&Calls("CraftIngredientNames","PositionAtRecipe","PlayerViewport","SafeBounds"),"item, nested and crafting tooltips share the same per-player bounds and fitting path");
+        Check(Calls("PagingPatches","InventoryHidden","InventoryPaging","Hidden")&&Calls("NativeInventoryPanels","RestorePosition","RelativeUiPlacement","Restore"),"closing inventory restores native minimap and main-panel placement");
+        Check(Calls("QolLayoutRefresh","Tick","PlayerViewport","Changed")&&Calls("StorageNavigation","Browse","HudBrowseMath","WithSideHand")&&Calls("StorageNavigation","Browse","InventoryPaging","SideHandReturn")&&Calls("StorageNavigation","LateUpdate","InventoryPaging","Horizontal"),"camera-layout changes invalidate geometry and both sticks use actual layout orientation and spatial hand return");
+        Console.WriteLine(count+" split layout checks passed (viewport/stacking/side hand/navigation/native wiring; no Unity runtime).");
+    }
+}

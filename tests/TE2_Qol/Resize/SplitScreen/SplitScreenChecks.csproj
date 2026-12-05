@@ -6,5 +6,7 @@
     <Compile Include="$(RepoRoot)src/TE2_Qol/PlayerContainerCapacity.cs" />
     <Compile Include="$(RepoRoot)src/TE2_Qol/SplitScreenInventory.cs" />
     <Compile Include="$(RepoRoot)src/TE2_Qol/LiveCapacity.cs" />
+    <Compile Include="$(RepoRoot)src/TE2_Qol/RelativeUiPlacement.cs" />
+    <Compile Include="$(RepoRoot)src/TE2_Qol/PlayerViewport.cs" />
   </ItemGroup>
 </Project>

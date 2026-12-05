@@ -22,12 +22,22 @@ namespace UnityEngine
     {
         public readonly List<Transform> Children=new();private Transform _parent;
         public Transform parent=>_parent;public Vector3 localScale=new(1,1,1);public Quaternion localRotation;
+        public Vector3 localPosition;
+        public Vector3 position{get=>TransformPoint(new());set=>localPosition=parent!=null?parent.InverseTransformPoint(value):value;}
+        public Vector3 TransformPoint(Vector3 value){var p=localPosition+new Vector3(value.x*localScale.x,value.y*localScale.y,value.z*localScale.z);return parent!=null?parent.TransformPoint(p):p;}
+        public Vector3 InverseTransformPoint(Vector3 value){var p=(parent!=null?parent.InverseTransformPoint(value):value)-localPosition;return new(p.x/localScale.x,p.y/localScale.y,p.z/localScale.z);}
+        public Vector3 TransformVector(Vector3 value)=>TransformPoint(value)-TransformPoint(new());
         public void SetParent(Transform value,bool world){_parent?.Children.Remove(this);_parent=value;value?.Children.Add(this);}
         public int GetSiblingIndex()=>_parent?.Children.IndexOf(this)??0;
         public void SetSiblingIndex(int value){if(_parent==null)return;var siblings=_parent.Children;siblings.Remove(this);siblings.Insert(Math.Min(value,siblings.Count),this);}
     }
     public class RectTransform:Transform
-    {public Vector2 anchorMin,anchorMax,pivot,sizeDelta;public Vector3 anchoredPosition3D;}
+    {
+        public Vector2 anchorMin,anchorMax,pivot,sizeDelta;
+        public Vector3 anchoredPosition3D{get=>localPosition;set=>localPosition=value;}
+        public Rect rect=>new(-pivot.x*sizeDelta.x,-pivot.y*sizeDelta.y,sizeDelta.x,sizeDelta.y);
+        public void GetWorldCorners(Vector3[] corners){var r=rect;corners[0]=TransformPoint(new(r.xMin,r.yMin,0));corners[1]=TransformPoint(new(r.xMin,r.yMax,0));corners[2]=TransformPoint(new(r.xMax,r.yMax,0));corners[3]=TransformPoint(new(r.xMax,r.yMin,0));}
+    }
     public class GameObject:Object
     {
         internal static readonly List<GameObject> All=new();internal readonly List<Component> Components=new();
@@ -41,8 +51,17 @@ namespace UnityEngine
         public void SetActive(bool value){activeSelf=value;}
     }
     public readonly record struct Scene(bool Valid){public bool IsValid()=>Valid;}
-    public readonly record struct Vector2(float x,float y){public static Vector2 one=>new(1,1);}
-    public readonly record struct Vector3(float x,float y,float z);
+    public readonly record struct Vector2(float x,float y){public static Vector2 one=>new(1,1);public static Vector2 Min(Vector2 a,Vector2 b)=>new(Math.Min(a.x,b.x),Math.Min(a.y,b.y));public static Vector2 Max(Vector2 a,Vector2 b)=>new(Math.Max(a.x,b.x),Math.Max(a.y,b.y));public static Vector2 operator*(Vector2 a,float s)=>new(a.x*s,a.y*s);public static implicit operator Vector2(Vector3 a)=>new(a.x,a.y);}
+    public readonly record struct Vector3(float x,float y,float z)
+    {public float sqrMagnitude=>x*x+y*y+z*z;public static Vector3 operator+(Vector3 a,Vector3 b)=>new(a.x+b.x,a.y+b.y,a.z+b.z);public static Vector3 operator-(Vector3 a,Vector3 b)=>new(a.x-b.x,a.y-b.y,a.z-b.z);public static Vector3 operator*(Vector3 a,float s)=>new(a.x*s,a.y*s,a.z*s);}
+    public record struct Rect(float x,float y,float width,float height)
+    {public float xMin=>x;public float yMin=>y;public float xMax=>x+width;public float yMax=>y+height;public Vector2 size=>new(width,height);public static Rect MinMaxRect(float l,float b,float r,float t)=>new(l,b,r-l,t-b);}
+    public readonly record struct Matrix4x4(Vector3 Position,Vector3 Scale)
+    {public static Matrix4x4 TRS(Vector3 p,Quaternion q,Vector3 s)=>new(p,s);public Vector3 MultiplyPoint3x4(Vector3 p)=>Position+new Vector3(p.x*Scale.x,p.y*Scale.y,p.z*Scale.z);}
+    public static class Mathf{public static float Min(float a,float b)=>Math.Min(a,b);public static float Max(float a,float b)=>Math.Max(a,b);public static float Abs(float a)=>Math.Abs(a);}
+    public class Camera{public Rect pixelRect;}
+    public static class Screen{public static int width=1920,height=1080;}
+    public static class RectTransformUtility{public static bool ScreenPointToLocalPointInRectangle(RectTransform space,Vector2 pixel,Camera camera,out Vector2 point){point=space.InverseTransformPoint(new(pixel.x,pixel.y,0));return true;}}
     public readonly record struct Quaternion(float x,float y,float z,float w);
     public class RectOffset{public int left,right,top,bottom;public RectOffset(){}public RectOffset(int l,int r,int t,int b){left=l;right=r;top=t;bottom=b;}}
     public enum TextAnchor{UpperLeft,UpperCenter}
@@ -85,7 +104,8 @@ public class PlayerInventoryHUD:BaseMenu
     public void PopulateWithItemContainer(bool init){TE2_Qol.Trace.Add("hud");TE2_Qol.TestUi.Populate(this,TE2_Qol.Plugin.BackpackCapacity());}
 }
 public class DeskMenu:BaseMenu{public void RefreshAllSlotsWithCurrentContainer(){TE2_Qol.Trace.Add("desk");}}
-public class Player:Character{}
+public class Player:Character{public int m_PlayerCameraManagerBindingID;}
+public class Gamer{public Player m_PlayerObject;}
 public class Character:UnityEngine.Component{}
 public class DeskInteraction:UnityEngine.Component{public Character Owner;public Character GetOwner()=>Owner;}
 public class ItemContainer:UnityEngine.Component
@@ -96,11 +116,14 @@ public class ItemContainer:UnityEngine.Component
     public int GetItemCount()=>0;public int GetHiddenItemCount()=>0;
 }
 public class CameraManager
-{public static CameraManager Current=new();public int Count=1;public static CameraManager GetInstance()=>Current;public int GetUsedCameraCount(bool any)=>Count;}
+{public static CameraManager Current=new();public int Count=1;public readonly Dictionary<int,UnityEngine.Camera> Cameras=new();public static CameraManager GetInstance()=>Current;public int GetUsedCameraCount(bool any)=>Count;public UnityEngine.Camera GetCamera(int binding)=>Cameras.GetValueOrDefault(binding);public UnityEngine.Rect[] GetCameraViewportRects()=>Cameras.OrderBy(x=>x.Key).Select(x=>x.Value.pixelRect).ToArray();}
 public class HUDMenuFlow{public class PlayerHUDData{public UnityEngine.Canvas m_ParentObject;}public List<PlayerHUDData> m_PlayersHUDData=new();}
 public class InGameMenuFlow{public class PlayerIGMData{public UnityEngine.Canvas m_ParentObject;}public List<PlayerIGMData> m_PlayersIGMData=new();}
 namespace TE2_Qol
 {
+    internal static class PointerTools{internal static UnityEngine.Camera CameraFor(UnityEngine.RectTransform space)=>null;}
+    internal static class NativeInventoryPanels
+    {internal static UnityEngine.Rect BoundsIn(UnityEngine.RectTransform space,UnityEngine.RectTransform target){var corners=new UnityEngine.Vector3[4];target.GetWorldCorners(corners);var min=space.InverseTransformPoint(corners[0]);var max=space.InverseTransformPoint(corners[2]);return UnityEngine.Rect.MinMaxRect(min.x,min.y,max.x,max.y);}}
     internal static class Trace{internal static List<string> Events=new();internal static void Add(string value)=>Events.Add(value);}
     internal class Setting<T>{public T Value;}
     internal class Config{public bool SaveOnConfigSet;public void Save(){}}

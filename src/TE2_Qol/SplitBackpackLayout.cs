@@ -1,0 +1,34 @@
+using UnityEngine;
+namespace TE2_Qol
+{
+    internal struct SplitBackpackLayout
+    {
+        internal Rect Main,Map;
+        internal BackpackLayout Backpack;
+        internal float Scale;
+        internal static SplitBackpackLayout Calculate(Rect viewport,Vector2 main,Rect map,int capacity,float verticalGap,
+            float inset,float captionInset,float captionHeight,float cell,float gap)
+        {
+            int rows=Mathf.Max(1,(capacity+CapacityPolicy.Columns-1)/CapacityPolicy.Columns);
+            float cellScale=Mathf.Min(1f,(main.x-2f*inset)/(CapacityPolicy.Columns*cell+(CapacityPolicy.Columns-1)*gap));
+            float bagHeight=inset+captionInset+captionHeight+gap+rows*cell*cellScale+(rows-1)*gap*cellScale;
+            float total=main.y+verticalGap+bagHeight;
+            float scale=ViewportGeometry.Fit(new Vector2(main.x+map.width,total),viewport.size);
+            float unit=Mathf.Max(0f,(viewport.width-(main.x+map.width)*scale)/5f);
+            float x=viewport.xMin+unit*2f,top=viewport.yMax-(viewport.height-total*scale)*.5f;
+            var result=new SplitBackpackLayout {Scale=scale,Main=new Rect(x,top-main.y*scale,main.x*scale,main.y*scale)};
+            result.Map=new Rect(result.Main.xMax+unit,map.yMax-map.height*scale,map.width*scale,map.height*scale);
+            // Preserve the original minimap top; only the narrow-viewport fallback changes its scale.
+            result.Map.y=Mathf.Min(viewport.yMax,result.Map.yMax)-result.Map.height;
+            float bagTop=result.Main.yMin-verticalGap*scale;
+            result.Backpack=BackpackLayout.Calculate(new Rect(x,bagTop-bagHeight*scale,main.x*scale,bagHeight*scale),
+                inset*scale,captionInset*scale,captionHeight*scale,capacity,cell*scale,gap*scale);
+            var bag=result.Backpack;
+            float handTop=Mathf.Min(bag.Frame.yMax,result.Map.yMin-bag.Gap);
+            bag.Hand=new Rect(bag.Frame.xMax+bag.Gap,Mathf.Max(viewport.yMin,handTop-bag.Cell),bag.Cell,bag.Cell);
+            // The hand lives below the map in the same right-side column.
+            if(bag.Hand.xMax>viewport.xMax)bag.Hand.x=viewport.xMax-bag.Hand.width;
+            result.Backpack=bag;return result;
+        }
+    }
+}

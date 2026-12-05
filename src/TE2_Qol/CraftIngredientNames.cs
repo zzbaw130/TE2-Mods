@@ -38,6 +38,7 @@ namespace TE2_Qol
         private bool _hasTransition;
         private int _layoutVersion=-1;
         private int _representationIndex;
+        private Vector3 _placementScale;
         private InventoryItem _sourceSlot;
         internal Gamer TrackingGamer {get{return _menu!=null?_menu.CurrentGamer:null;}}
         internal static CraftIngredientNames ControllerRoot(InventoryItem slot)
@@ -134,6 +135,7 @@ namespace TE2_Qol
             Clear();
             if(_layoutVersion!=QolLayoutRefresh.TooltipVersion)RefreshNativeGeometry();
             _recipe=recipe;if(recipe==null)return;
+            _tooltip.SetLocalScaleSplit();
             if(!Active.Contains(this))Active.Add(this);
             float height=0f;bool known=!recipe.m_bHidden||recipe.m_bDiscovered;
             for(int i=0;i<_labels.Length;i++)
@@ -178,7 +180,7 @@ namespace TE2_Qol
                 var element=_root.GetComponent<LayoutElement>();if(element==null)element=_root.gameObject.AddComponent<LayoutElement>();
                 element.ignoreLayout=true;_root.SetAsLastSibling();
             }
-            PositionAtRecipe();
+            _placementScale=_root.localScale;PositionAtRecipe();
         }
         private void ResizeKeepingBottomLeft(float height)
         {
@@ -198,8 +200,9 @@ namespace TE2_Qol
         private void PositionAtRecipe()
         {
             if(_root==null||_safe==null||_recipeSlot==null||_recipe==null)return;
+            PlayerViewport.FitTooltip(_root,_safe,TrackingGamer,_placementScale);
             Rect current=NativeInventoryPanels.BoundsIn(_safe,_root),item=NativeInventoryPanels.BoundsIn(_safe,_recipeSlot);
-            Rect desired=CraftTooltipLayout.Place(_safe.rect,item,current.size);
+            Rect desired=CraftTooltipLayout.Place(PlayerViewport.SafeBounds(_safe,TrackingGamer),item,current.size);
             Vector2 offset=desired.position-current.position;
             if(offset.sqrMagnitude>0f)_root.position+=_safe.TransformVector(new Vector3(offset.x,offset.y,0f));
             if(!_hasTransition||_transitionItem!=item||_transitionTip!=desired)

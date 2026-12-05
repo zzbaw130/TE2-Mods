@@ -99,7 +99,7 @@ static partial class Program
         Check(Calls("StorageNavigation","LateUpdate","Entrance")&&Calls("ItemActionHints","Measure","PlaceLabel"),"production navigation and additional prompts use the regression-tested entrance and centered row placement");
         var preparation=Method("StorageNavigation","Advance").Body.Instructions.Where(i=>i.Operand is MethodReference).Select(i=>(MethodReference)i.Operand).ToList();
         Check(preparation.FindIndex(m=>m.Name=="LateUpdate")>=0&&preparation.FindIndex(m=>m.Name=="LateUpdate")<preparation.FindIndex(m=>m.Name=="Browse"),"invalidated links rebuild before native UI navigation can read them");
-        Check(Calls("InventoryPaging","Apply","set_selectOnUp"),"every backpack refill immediately restores first-row left-stick up links to the hand");
+        Check(Calls("InventoryPaging","Apply","WireNavigation")&&Calls("InventoryPaging","WireNavigation","set_selectOnUp"),"every backpack refill restores native top-hand navigation through the layout-aware wiring helper");
         Check(Calls("PagingPatches","Populate","Capture")&&Calls("PagingPatches","RestoreFocus","Restore"),"native and expanded population both preserve focus and normalize unselected hand visuals");
         var markMenu=assembly.MainModule.Types.Single(t=>t.Name=="StorageNavigation").Methods.Single(m=>m.Name=="Mark"&&m.Parameters[0].ParameterType.Name=="GameMenuBehaviour");
         Check(markMenu.Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.Name=="Register")&&Calls("StorageNavigation","OnEnable","Register"),"cloned navigation components register their own menu rather than retaining an unregistered shell");
