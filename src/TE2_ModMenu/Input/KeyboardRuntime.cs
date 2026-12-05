@@ -23,7 +23,7 @@ namespace TE2_ModMenu
             InputMigration.Upgrade(bindingFile);BindingStore.Initialize(bindingFile);
             Rewired.ReInput.ControllerConnectedEvent+=ControllerChanged;
             Rewired.ReInput.ControllerDisconnectedEvent+=ControllerChanged;
-            foreach(var type in new[]{typeof(ContextPatches),typeof(BindingSavePatches),typeof(NativeDataStorePatches),typeof(KeyboardControlsPatches),typeof(ControllerControlsPatches),typeof(ActionPromptPatches),typeof(BindingPromptPatches),typeof(KeyboardFocusPatches),typeof(InputFocusPatches),typeof(PointerFilterPatches),typeof(ClickOffPatches),typeof(InputOwnershipPatches)})
+            foreach(var type in new[]{typeof(ContextPatches),typeof(BindingSavePatches),typeof(NativeDataStorePatches),typeof(KeyboardControlsPatches),typeof(ControllerControlsPatches),typeof(ActionPromptPatches),typeof(BindingPromptPatches),typeof(KeyboardFocusPatches),typeof(InputFocusPatches),typeof(PointerFilterPatches),typeof(ClickOffPatches)})
             {
                 var patched=harmony.CreateClassProcessor(type,true).Patch();
                 if(patched==null||patched.Count==0)throw new InvalidOperationException("No input patches registered for "+type.Name);
