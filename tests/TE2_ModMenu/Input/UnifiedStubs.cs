@@ -59,13 +59,14 @@ namespace TE2_ModMenu
     internal class ExternalBinding
     {
         internal string Id,Name,OwnerName,Page,ControllerDefault;internal string[] Contexts,SharedInputWith;internal KeyBinding Default;internal InputValueKind Kind;
-        internal bool PollOnly,Enabled=true;internal Action<InputActionEvent> PlayerPressed;
+        internal InputUseScope Scopes;internal string DisplayName=>Name??Id;internal bool PollOnly,Enabled=true;internal Action<InputActionEvent> PlayerPressed;
         internal string OwnerId=>Id.Substring(0,Id.IndexOf('/'));
         internal KeyBinding Binding=>Default;
         internal bool Active(string context)=>Enabled&&Contexts.Contains(context);
     }
     internal static class ExternalBindings
     {
+        internal static bool Shared(string first,string second)=>All.Any(e=>e.SharedInputWith!=null&&((e.Id==first&&e.SharedInputWith.Contains(second))||(e.Id==second&&e.SharedInputWith.Contains(first))));
         internal static List<ExternalBinding> All=new();
         internal static string Identifier(string id)=>id;
         internal static string Context(KeyboardPage p)=>p==KeyboardPage.Game?"游戏":p==KeyboardPage.Map?"地图":p.ToString();
@@ -74,3 +75,5 @@ namespace TE2_ModMenu
         internal static void Add(ExternalBinding binding)=>All.Add(binding);
     }
 }
+
+public class PlayerInventoryHUD:UnityEngine.Component {}

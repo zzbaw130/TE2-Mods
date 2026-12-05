@@ -37,6 +37,7 @@ namespace TE2_ModMenu
         }
         internal static bool Include(string context,string category,string action)
         {
+            if(action=="HUD_CycleLeft"||action=="HUD_CycleRight")return false;
             context=Normalize(context);if(BindingGroups.FixedEscape(action)||context=="游戏"&&BindingGroups.HiddenGame(action))return false;
             if(context=="游戏"&&BindingGroups.Hotkey(action))return true;
             if(!Category(context,category))return false;

@@ -6,7 +6,7 @@ using HarmonyLib;
 using UnityEngine;
 namespace TE2_Qol
 {
-    [BepInDependency(TE2_ModMenu.MenuApi.PluginId,"1.13.0")]
+    [BepInDependency(TE2_ModMenu.MenuApi.PluginId,"1.14.0")]
     [BepInPlugin(Id,"TE2_Qol",SessionFrame.Version)]
     public class Plugin:BaseUnityPlugin,TE2_ModMenu.IModLifecycle
     {

@@ -144,6 +144,7 @@ namespace TE2_ModMenu
             if(extra!=null){Conflict(dialog,extra);return;}
             foreach(var other in _conflicts){
                 if(other==_editing||other.Action==_editing.Action||NativeShared(_editing,other))continue;
+                if(!ActionScopes.CanConflict(_context,_editing.Action,other.Action))continue;
                 foreach(var target in other.Targets)if(chosen.Overlaps(Read(target))){
                     Conflict(dialog,other.Name??other.Action);return;
                 }

@@ -6,6 +6,7 @@ using Rewired;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
+using HarmonyLib;
 
 namespace TE2_ModMenu
 {
@@ -20,6 +21,7 @@ namespace TE2_ModMenu
         public string ControllerDefault {get;set;}
         public InputValueKind Kind {get;set;}
         public string[] SharedInputWith {get;set;}
+        public InputUseScope Scopes {get;set;}
     }
     public sealed class InputActionEvent
     {
@@ -42,15 +44,30 @@ namespace TE2_ModMenu
             if(owner==null||options==null)throw new ArgumentNullException("owner/options");
             if(!Enum.IsDefined(typeof(InputValueKind),options.Kind))throw new ArgumentException("Unknown input value kind.");
             ControllerDefaults.Validate(options.ControllerDefault);
+            ActionScopes.Validate(options.Scopes);
             var contexts=new List<KeyboardPage>();if(options.Contexts!=null)foreach(var page in options.Contexts)contexts.Add((KeyboardPage)page);
             var pageType=(KeyboardPage)options.Page;
             ExternalBindings.Add(new ExternalBinding{Id=owner.Info.Metadata.GUID+"/"+ExternalBindings.Identifier(options.Id),Name=options.Name??options.Id,OwnerName=owner.Info.Metadata.Name,
                 Page=ExternalBindings.Context(pageType),Contexts=ExternalBindings.Contexts(pageType,contexts.ToArray()),Default=ExternalBindings.From(options.KeyboardDefault),
-                ControllerDefault=options.ControllerDefault,Kind=options.Kind,SharedInputWith=options.SharedInputWith,PlayerPressed=pressed,PollOnly=pressed==null});
+                ControllerDefault=options.ControllerDefault,Kind=options.Kind,Scopes=options.Scopes,SharedInputWith=options.SharedInputWith,PlayerPressed=pressed,PollOnly=pressed==null});
         }
         internal static ExternalBinding Find(string fullId){return ExternalBindings.All.Find(delegate(ExternalBinding action){return action.Id==fullId;});}
         public static bool IsContext(Rewired.Player player,InputPage page){return KeyboardApi.IsContext(player,(KeyboardPage)page);}
         public static bool IsController(Rewired.Player player){return ControllerDevices.Current(player)!=null;}
+        /// <summary>Calibrated, hardware-resolved right stick of this player's active gamepad; up is positive Y.</summary>
+        public static Vector2 ReadRightStick(Rewired.Player player){return GamepadStick.Read(player);}
+        /// <summary>Synchronize the owning event system and native device-switch focus caches.</summary>
+        public static void FocusUi(Rewired.Player player,GameObject target)
+        {
+            if(player==null)return;
+            var gamer=GamerFor(player);var manager=T17EventSystemsManager.Instance;var events=manager!=null&&gamer!=null?manager.GetEventSystemForGamer(gamer):null;if(events==null)return;
+            var module=events.m_RewiredInputModule as T17RewiredStandaloneInputModule;
+            if(target!=null){if(!target.activeInHierarchy)return;if(module!=null)MenuFocusMemory.Handoff(module,events,target);events.SetSelectedGameObject(target,true);}
+            else{
+                if(module!=null){AccessTools.Field(typeof(T17RewiredStandaloneInputModule),"m_LastMouseHoveredObject").SetValue(module,null);AccessTools.Field(typeof(T17RewiredStandaloneInputModule),"m_LastControllerSelected").SetValue(module,null);}
+                events.ForceDeselectSelectionObject();
+            }
+        }
         /// <summary>Inherit native actions and saved mappings on keyboard/mouse and controllers. Dispose when the feature stops.</summary>
         public static IDisposable RegisterInputInheritance(BaseUnityPlugin owner,string id,InputPage target,InputPage source,string[] actions,Func<bool> enabled,Func<InGameRootMenu,bool> available)
         {
@@ -86,6 +103,7 @@ namespace TE2_ModMenu
         }
         internal static bool Available(Rewired.Player player,ExternalBinding action)
         {
+            if(!ActionScopes.Allows(player,action))return false;
             if(!KeyboardRuntime.Focused||BindingCaptureLock.Blocked||!action.Active(BindingRuntime.Context(player)))return false;
             var start=GlobalStart.GetInstance();if(start==null||start.GetMode()!=GlobalStart.GLOBALSTART_MODE.IN_LEVEL)return false;
             Gamer gamer=GamerFor(player);if(gamer==null||gamer.m_eCharacterSelectionStage!=Gamer.CharacterSelectionStage.EnabledInGame||T17DialogBoxManager.HasDialogsForGamer(gamer))return false;
@@ -128,6 +146,6 @@ namespace TE2_ModMenu
             down=Math.Abs(value)>=0.5f&&Math.Abs(previous)<0.5f;
             if(kind==InputValueKind.Button)value=Math.Abs(value);
         }
-        internal static void Reset(){Samples.Clear();Targets.Clear();PhysicalBindings.Clear();}
+        internal static void Reset(){Samples.Clear();Targets.Clear();PhysicalBindings.Clear();GamepadStick.Reset();}
     }
 }

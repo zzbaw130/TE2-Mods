@@ -48,6 +48,7 @@ namespace TE2_ModMenu
         internal static bool Include(string context,string category,string action)
         {
             context=BindingPolicy.Normalize(context);
+            if(context=="游戏"&&(action=="HUD_CycleLeft"||action=="HUD_CycleRight"))return BindingPolicy.Category(context,category);
             if(context=="游戏"&&action=="UI_Close")return BindingPolicy.Category(context,category);
             if((BindingPolicy.Self(context)||context==BindingPolicy.InteractionContext)&&category=="UI"&&Navigation(action))return true;
             return BindingPolicy.Include(context,category,action);

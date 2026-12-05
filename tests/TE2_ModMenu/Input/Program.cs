@@ -112,4 +112,5 @@ BindingViewChecks.Run(Check);
 UnifiedInputChecks.Run(Check);
 ControllerInteractionChecks.Run(Check);
 ControllerDefaultsChecks.Run(Check);
+InventoryScopesChecks.Run(Check);
 Console.WriteLine(passed+" grouped binding, controller and runtime checks passed.");

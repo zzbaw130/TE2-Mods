@@ -69,6 +69,7 @@ namespace TE2_ModMenu
             }
         }
         internal string[] Contexts,LegacyBindingIds,SharedInputWith;
+        internal InputUseScope Scopes;
         internal bool PollOnly;
         internal KeyBinding Default;
         internal Action Pressed,Registered;
@@ -112,6 +113,8 @@ namespace TE2_ModMenu
                 entry.Localization=texts;entry.NameKey=texts.Reference(item["nameKey"]);entry.OwnerNameKey=ownerNameKey;
                 var legacyIds=item["legacyBindingIds"] as JArray;if(legacyIds!=null){var values=new List<string>();foreach(var value in legacyIds){string text=(string)value;if(string.IsNullOrEmpty(text))throw new FormatException("Legacy binding id required.");values.Add(text);}entry.LegacyBindingIds=values.ToArray();}
                 var shared=item["sharedInputWith"] as JArray;if(shared!=null){var values=new List<string>();foreach(var value in shared)values.Add((string)value);entry.SharedInputWith=values.ToArray();}
+                var scopes=item["scopes"] as JArray;if(item["scopes"]!=null&&scopes==null)throw new FormatException("scopes must be an array.");
+                if(scopes!=null){if(scopes.Count==0)throw new FormatException("scopes must not be empty.");foreach(var value in scopes)entry.Scopes|=ActionScopes.Parse((string)value);}
                 if(item["onRegistered"]!=null)entry.Registered=Handler((string)item["onRegistered"],assembly);
                 var legacy=item["legacy"] as JObject;
                 if(legacy!=null)

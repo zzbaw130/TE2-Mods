@@ -80,6 +80,7 @@ static partial class Program
     }
     static void Main(string[] args)
     {
+        if(args.Contains("--inventory-controller")){InventoryController();return;}
         if(args.Contains("--map-footer")){MapFooter();return;}
         if(args.Contains("--storage-layout")){StorageLayout();return;}
         var gate=new LayoutRefreshGate();

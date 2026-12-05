@@ -7,7 +7,7 @@ namespace TE2_ModMenu
         {
             foreach(var context in editing.Contexts){
                 foreach(var other in ExternalBindings.All){
-                    if(other==editing||!other.Active(context)||ExternalBindings.Shared(editing.Id,other.Id))continue;
+                    if(other==editing||!other.Active(context)||!ActionScopes.Overlap(editing.Scopes,other.Scopes)||ExternalBindings.Shared(editing.Id,other.Id))continue;
                     ControllerBinding otherBinding;string otherRaw=read(InputApi.ControllerId(player,joystick,other));
                     if(!ControllerBinding.TryParse(otherRaw,out otherBinding))otherBinding=InputApi.ControllerDefault(player,joystick,other);
                     if(chosen.Overlaps(otherBinding))return other.DisplayName;
@@ -20,6 +20,7 @@ namespace TE2_ModMenu
                     foreach(var element in map.GetElementMaps()){
                         var action=ReInput.mapping.GetAction(element.actionId);if(action==null)continue;
                         string group=element.actionId+"/"+element.axisContribution;int slot;slots.TryGetValue(group,out slot);slots[group]=slot+1;
+                        if(!ActionScopes.NativeRelevant(context,action.name)||!ActionScopes.Overlap(editing.Scopes,ActionScopes.Native(context,action.name)))continue;
                         if(ExternalBindings.Shared(editing.Id,action.name))continue;
                         string raw=read(ControllerBindingStore.Id(player,joystick,context,map,element,slot));
                         var original=ControllerBindingStore.Find(factory,element.actionId,element.axisContribution,slot);

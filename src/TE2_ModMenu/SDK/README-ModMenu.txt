@@ -1,8 +1,8 @@
-TE2_ModMenu 1.13.0 —— 模组配置、统一输入、动态提示、配置迁移与生命周期 SDK
+TE2_ModMenu 1.14.0 —— 模组配置、统一输入、动态提示、配置迁移与生命周期 SDK
 
 接入与构建
 需要 BepInEx 5.4.21 x86、游戏原版程序集；目标 net35 / C# 7.3 / Unity 5.5。
-业务模组依赖 [BepInDependency(MenuApi.PluginId,"1.13.0")]，自己的 DLL 和 名称.modmenu.json 放在同一目录；每个模组独立声明。
+业务模组依赖 [BepInDependency(MenuApi.PluginId,"1.14.0")]，自己的 DLL 和 名称.modmenu.json 放在同一目录；每个模组独立声明。
 Awake 中调用 var menu=MenuApi.Load(this,"ExampleMod.modmenu.json")；menu.Get<float>("Gameplay","Rate") 返回菜单使用的同一个 ConfigEntry<float>。
 统一声明负责配置、绑定与显示；游戏业务、玩家归属、房主权限、物品状态仍由模组检查。
 完整可编译示例在 SDK/ExampleMod：Plugin.cs、ExampleMod.modmenu.json，以及独立展示复杂转换的 MigrationExample.cs。
@@ -182,3 +182,11 @@ Generation/GetSessionToken(actorId) 用于失效业务缓存；发行版本与�
 
 验证范围
 本版本以 Release 构建、隔离输入/配置迁移检查和 SDK 示例编译验证；未启动游戏或安装 DLL，未声称 Xbox/PS/Switch 真机均已测试。
+
+动作使用场景与手柄导航（1.14.0）
+JSON actions 可声明 scopes 数组：world（场景操作）、inventoryHud（背包HUD）、inventoryPanel（随身/容器物品界面）、menu（菜单）、map（地图）。省略时沿用原有宽泛范围；空数组、未知名称或非数组会被拒绝。C# 使用 InputActionOptions.Scopes 的 InputUseScope 标志组合，默认 Any。它是在 contexts 页面之外进一步约束输入，不改变动作ID、按键档案或配置结构版本。
+例如消耗品动作使用 contexts:["game"]、scopes:["inventoryHud"]；追踪物品使用 contexts:["game","self","interaction"]、scopes:["inventoryHud","inventoryPanel"]。两类设备共用场景声明。运行时 InputApi.Read 会在场景外失效，重入时不会把一直按住的键当作新按下。游戏页按当前玩家的手柄选中/鼠标最上层命中区分场景与背包HUD，随身/容器页归为物品面板；业务代码仍须检查具体物品、可用性和归属。
+键鼠与手柄编辑器按声明的场景是否可能重叠判断冲突，不拿改键界面当前没有选中物品作为允许共享的理由。原生UI_Save等只用于其他页面的动作不再阻止背包改键；两个同时作用于同一背包物品的动作仍会冲突。SharedInputWith 只声明允许复用输入，实际优先级/消费仍由业务实现；不要为消除提示把所有动作声明为共享。
+InputApi.ReadRightStick(player) 返回已校准、按该玩家当前手柄硬件元素解析的右摇杆 Vector2，上为正Y；没有活动且已分配的手柄时为零。支持 gamepad:RightStickHorizontal / RightStickVertical 全轴语义默认值，不使用固定Xbox按钮/轴编号；页面、死区、长按重复、锁定优先等由界面管理。
+InputApi.FocusUi(player,target) 同步该玩家事件系统及原生设备切换的焦点缓存；target=null 清除焦点与恢复缓存。业务应仅移动自己的界面焦点，并在关闭、切设备、失焦或卸载时释放，不接管其他玩家/弹窗。
+原生 HUD_CycleLeft / HUD_CycleRight 仅在手柄游戏页提供改键，继承/默认映射为空，显式个人改键不被覆盖。右摇杆HUD浏览、工作台跨面板导航属于QoL的界面行为，ModMenu提供设备、场景和焦点能力。ExampleMod 的 InspectSelectedItem 演示同一场景声明及轮询，ReadRightStick/FocusSelected 示例方法不会自行启动导航或装备物品。

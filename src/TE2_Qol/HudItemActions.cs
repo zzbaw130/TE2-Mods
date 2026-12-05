@@ -76,9 +76,9 @@ namespace TE2_Qol
         private void Tick()
         {
             var input=_player.m_Gamer.m_RewiredPlayer;var use=InputApi.Read(input,Plugin.Id,"UseBackpackConsumable");
-            bool dropDown=input.GetButtonDown("UI_Drop");
+            bool dropDown=!HudControllerBrowser.Browsing(_player)&&input.GetButtonDown("UI_Drop");
             if(!_gesture.Pressed&&!use.Down&&!dropDown)return;
-            InventoryItem slot=null;Item item=null;bool valid=CanAct()&&Resolve(out slot,out item);
+            InventoryItem slot=null;Item item=null;bool valid=CanAct()&&!HudControllerBrowser.Cancelling(_player)&&Resolve(out slot,out item);
             if(!_gesture.Pressed){
                 if(!valid)return;
                 _slot=slot;_item=item;_invalidated=false;_gesture.Begin(dropDown,use.Down);InventoryDiscardInput.CancelHudHold(_player);
@@ -110,18 +110,18 @@ namespace TE2_Qol
     {
         private static readonly System.Reflection.MethodInfo Consume=AccessTools.Method(typeof(Player),"ReturnFalseAndCheckInteractionInputProcessed");
         [HarmonyPrefix,HarmonyPatch(typeof(Player),"ProcessInput")]
-        private static void InputStart(Player __instance){HudItemActions.Advance(__instance);}
+        private static void InputStart(Player __instance){HudControllerBrowser.Advance(__instance);HudItemActions.Advance(__instance);}
         [HarmonyPrefix,HarmonyPatch(typeof(Player),"ProcessUseItem")]
         private static bool Use(Player __instance,ref bool __result)
-        {if(!HudItemActions.ConsumesMouse(__instance))return true;__result=false;return false;}
+        {if(!HudControllerBrowser.BlocksWorld(__instance)&&!HudItemActions.ConsumesMouse(__instance))return true;__result=false;return false;}
         [HarmonyPrefix,HarmonyPatch(typeof(Player),"ProcessDropItemHUD")]
         private static bool Drop(Player __instance,ref bool __result)
-        {if(!HudItemActions.ConsumesMouse(__instance))return true;__result=false;return false;}
+        {if(!HudControllerBrowser.BlocksWorld(__instance)&&!HudItemActions.ConsumesMouse(__instance))return true;__result=false;return false;}
         [HarmonyPrefix,HarmonyPatch(typeof(Player),"ProcessBlock")]
         private static bool Block(Player __instance,ref bool __result)
-        {if(!HudItemActions.ConsumesMouse(__instance))return true;__instance.CombatBlock(false);__result=false;return false;}
+        {if(!HudControllerBrowser.BlocksWorld(__instance)&&!HudItemActions.ConsumesMouse(__instance))return true;__instance.CombatBlock(false);__result=false;return false;}
         [HarmonyPrefix,HarmonyPatch(typeof(Player),"ProcessInteractions")]
         private static bool Interaction(Player __instance,ref bool __result)
-        {if(!HudItemActions.ConsumesMouse(__instance))return true;__result=(bool)Consume.Invoke(__instance,null);return false;}
+        {if(!HudControllerBrowser.BlocksWorld(__instance)&&!HudItemActions.ConsumesMouse(__instance))return true;__result=(bool)Consume.Invoke(__instance,null);return false;}
     }
 }

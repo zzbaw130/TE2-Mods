@@ -5,7 +5,7 @@ using TE2_ModMenu;
 namespace ExampleMod
 {
  [BepInPlugin("ExampleMod","ExampleMod","1.0.0")]
- [BepInDependency(MenuApi.PluginId,"1.13.0")]
+ [BepInDependency(MenuApi.PluginId,"1.14.0")]
  public sealed class Plugin:BaseUnityPlugin
  {
   internal static ConfigEntry<float> Rate;internal static ConfigEntry<bool> ShowHints;internal static MenuConfig Menu;
@@ -22,6 +22,13 @@ namespace ExampleMod
   // with that UI's owning player; the framework handles devices and input gates.
   public static float ReadPreviewAxis(Rewired.Player player)
   {return InputApi.Read(player,"ExampleMod","PreviewAxis").Value;}
+  // Scope gates are applied by InputApi; validate the concrete target/ownership too.
+  public static InputActionState ReadInventoryInput(Rewired.Player player)
+  {return InputApi.Read(player,"ExampleMod","InspectSelectedItem");}
+  public static UnityEngine.Vector2 ReadRightStick(Rewired.Player player)
+  {return InputApi.ReadRightStick(player);}
+  public static void FocusSelected(Rewired.Player player,UnityEngine.GameObject target)
+  {InputApi.FocusUi(player,target);}
   // Optional: call only if your map feature owns the native Tag behavior.
   // Keep the handle and Dispose it in Stop. Not enabled by this demo.
   public IDisposable AttachMapTagInputs()

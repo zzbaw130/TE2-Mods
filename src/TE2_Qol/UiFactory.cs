@@ -53,8 +53,8 @@ namespace TE2_Qol
                 var btn = item.InteractableElement;
                 var nav = btn.navigation;
                 nav.mode = UnityEngine.UI.Navigation.Mode.Explicit;
-                nav.selectOnLeft = i > 0 ? items[i - 1].InteractableElement : null;
-                nav.selectOnRight = i + 1 < items.Length ? items[i + 1].InteractableElement : null;
+                nav.selectOnLeft = i % columns > 0 ? items[i - 1].InteractableElement : null;
+                nav.selectOnRight = i % columns + 1 < columns && i + 1 < items.Length ? items[i + 1].InteractableElement : null;
                 nav.selectOnUp = i - columns >= 0 ? items[i - columns].InteractableElement : null;
                 nav.selectOnDown = i + columns < items.Length ? items[i + columns].InteractableElement : null;
                 btn.navigation = nav;

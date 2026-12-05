@@ -264,7 +264,11 @@
       ],
       "default": "Mouse2",
       "pollOnly": true,
-      "controllerDefault": "None"
+      "controllerDefault": "None",
+      "scopes": [
+        "inventoryHud",
+        "inventoryPanel"
+      ]
     },
     {
       "id": "ToggleNpcNames",
@@ -314,7 +318,10 @@
         "Block"
       ],
       "nameKey": "Actions.UseBackpackConsumable",
-      "controllerDefault": "None"
+      "controllerDefault": "None",
+      "scopes": [
+        "inventoryHud"
+      ]
     }
   ],
   "localization": {

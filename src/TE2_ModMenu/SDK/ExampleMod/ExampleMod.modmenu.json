@@ -75,6 +75,23 @@
       "pollOnly": true,
       "default": "None",
       "controllerDefault": "None"
+    },
+    {
+      "id": "InspectSelectedItem",
+      "name": "查看选中物品",
+      "page": "game",
+      "contexts": [
+        "game",
+        "self",
+        "interaction"
+      ],
+      "scopes": [
+        "inventoryHud",
+        "inventoryPanel"
+      ],
+      "default": "None",
+      "controllerDefault": "None",
+      "pollOnly": true
     }
   ]
 }

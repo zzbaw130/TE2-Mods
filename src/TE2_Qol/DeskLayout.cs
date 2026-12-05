@@ -166,6 +166,7 @@ namespace TE2_Qol
         }
         internal static void Apply(DeskMenu desk,string reason)
         {
+            StorageNavigation.Mark(desk);
             if(desk==null)return;Capture(desk);State s;if(!States.TryGetValue(desk,out s))return;
             UpdateMaximum(desk,s);
             if(!Customized(desk)){Restore(desk);DeskTitleText.Restore(desk);return;}

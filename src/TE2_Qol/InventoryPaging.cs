@@ -33,6 +33,7 @@ namespace TE2_Qol
         }
         internal static void RestoreNative(PlayerInventoryMenu menu)
         {
+            StorageNavigation.Mark(menu);
             ResetAll(menu); NativeInventoryState.Restore(menu,"m_InventoryItems");
         }
         internal static void Apply(PlayerInventoryMenu menu,ItemContainer container,Player player)
@@ -93,7 +94,7 @@ namespace TE2_Qol
                 panel.Player.OnEquipedItemChanged=(Character.CharacterEvent)Delegate.Remove(panel.Player.OnEquipedItemChanged,new Character.CharacterEvent(menu.RefreshAllSlotsWithCurrentContainer));
                 panel.Player.OnEquipedItemChanged=(Character.CharacterEvent)Delegate.Combine(panel.Player.OnEquipedItemChanged,new Character.CharacterEvent(menu.RefreshAllSlotsWithCurrentContainer));
             }
-            Reflow(panel,false);UiFactory.WireNavigation(panel.Items,SlotsPerPage);
+            Reflow(panel,false);UiFactory.WireNavigation(panel.Items,SlotsPerPage);StorageNavigation.Mark(menu);
             if(hand.InteractableElement!=null)
             {
                 var nav=hand.InteractableElement.navigation;nav.mode=Navigation.Mode.Explicit;
@@ -165,7 +166,7 @@ namespace TE2_Qol
             }
         }
         internal static void RefreshGeometry(PlayerInventoryMenu menu)
-        {Panel panel;if(Panels.TryGetValue(menu,out panel))Reflow(panel,true);}
+        {Panel panel;if(Panels.TryGetValue(menu,out panel))Reflow(panel,true);StorageNavigation.Mark(menu);}
         internal static void ResetAll(PlayerInventoryMenu menu)
         {
             RetryAfter.Remove(menu);

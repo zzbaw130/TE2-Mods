@@ -240,6 +240,7 @@ namespace TE2_ModMenu
             foreach(var other in _conflicts)
             {
                 if(other==_editing||other.Action==_editing.Action&&other.Pole==_editing.Pole||SharedGesture(other.Action,_editing.Action))continue;
+                if(!ActionScopes.CanConflict(_context,_editing.Action,other.Action))continue;
                 foreach(var target in other.Targets)
                 {
                     var existing=Read(target,other.Action);if(existing.Key==KeyCode.None||existing.Serialize()!=binding.Serialize())continue;
@@ -255,7 +256,7 @@ namespace TE2_ModMenu
             if(editing==null)return null;
             foreach(var other in ExternalBindings.All)
             {
-                if(other==editing||SharedGesture(editing.Id,other.Id))continue;bool overlap=false;foreach(var context in editing.Contexts)if(other.Active(context)){overlap=true;break;}
+                if(other==editing||SharedGesture(editing.Id,other.Id))continue;bool overlap=false;foreach(var context in editing.Contexts)if(other.Active(context)&&ActionScopes.CanConflict(context,editing.Id,other.Id)){overlap=true;break;}
                 if(overlap){var target=new Target{Id=other.StoreId,Context=other.Page,Original=other.Default};if(Read(target,other.Id).Serialize()==chosen.Serialize())return other.DisplayName;}
             }
             var maps=BindingRuntime.Originals(_menu.CurrentGamer.m_RewiredPlayer);
@@ -271,6 +272,7 @@ namespace TE2_ModMenu
                         var action=ReInput.mapping.GetAction(element.actionId);if(action==null)continue;
                         string group=action.id+"/"+element.axisContribution;int slot;slots.TryGetValue(group,out slot);slots[group]=slot+1;
                         if(!BindingPolicy.Include(context,category.name,action.name)||SharedGesture(editing.Id,action.name))continue;
+                        if(!ActionScopes.CanConflict(context,editing.Id,action.name))continue;
                         string scope=BindingPolicy.Scope(context,category.name,action.name);var target=new Target{Id=BindingStore.Id(scope,map,action.id,element.axisContribution,slot),Context=scope,Original=BindingRuntime.From(element,map.controllerType)};
                         if(Read(target,action.name).Serialize()==chosen.Serialize())return BindingDescriptions.Caption(action.name,string.Empty,element.axisContribution==Pole.Positive,element.elementType==ControllerElementType.Axis);
                     }

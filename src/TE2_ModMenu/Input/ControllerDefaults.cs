@@ -10,7 +10,7 @@ namespace TE2_ModMenu
     {
         internal const string Prefix="gamepad:";
         internal static bool Known(string role)
-        {return role=="LeftShoulder"||role=="RightShoulder"||role=="RightStickPress"||role=="RightStickUp"||role=="RightStickDown"||role=="DPadLeft"||role=="DPadRight";}
+        {return role=="LeftShoulder"||role=="RightShoulder"||role=="RightStickPress"||role=="RightStickUp"||role=="RightStickDown"||role=="RightStickHorizontal"||role=="RightStickVertical"||role=="DPadLeft"||role=="DPadRight";}
         internal static void Validate(string value)
         {if(value!=null&&value.StartsWith(Prefix,StringComparison.Ordinal)&&!Known(value.Substring(Prefix.Length)))throw new FormatException("Unknown gamepad default: "+value);}
         private static string Normalize(string value)
@@ -31,16 +31,24 @@ namespace TE2_ModMenu
                     element=Find(joystick.AxisElementIdentifiers,"Right Stick Y","Right Stick Vertical","Right Joystick Y","Right Thumb Y","Right Analog Y","Right Analog Stick Y","RS Y","Right Y");axis=true;
                     bool inverted=ControllerMovement.Default(player,joystick,"Move_Vertical",null).Invert;
                     range=(role=="RightStickUp")!=inverted?AxisRange.Positive:AxisRange.Negative;break;
+                case "RightStickHorizontal":case "RightStickVertical":
+                    bool vertical=role=="RightStickVertical";
+                    element=vertical?Find(joystick.AxisElementIdentifiers,"Right Stick Y","Right Stick Vertical","Right Joystick Y","Right Thumb Y","Right Analog Y","Right Analog Stick Y","RS Y","Right Y")
+                        :Find(joystick.AxisElementIdentifiers,"Right Stick X","Right Stick Horizontal","Right Joystick X","Right Thumb X","Right Analog X","Right Analog Stick X","RS X","Right X");
+                    if(element==null)return ControllerBinding.Empty();
+                    return new ControllerBinding{Type=ControllerElementType.Axis,Element=element.id,Range=AxisRange.Full,Invert=ControllerMovement.Default(player,joystick,vertical?"Move_Vertical":"Move_Horizontal",null).Invert};
             }
             return element!=null?new ControllerBinding{Type=axis?ControllerElementType.Axis:ControllerElementType.Button,Element=element.id,Range=range}:ControllerBinding.Empty();
         }
         internal static string MapRole(string context,string action)
         {
-            if(BindingPolicy.Normalize(context)!="地图")return null;
+            context=BindingPolicy.Normalize(context);
+            if(context=="游戏"&&(action=="HUD_CycleLeft"||action=="HUD_CycleRight"))return "None";
+            if(context!="地图")return null;
             switch(action){case "CycleFilter2":return "DPadLeft";case "CycleFilter1":return "DPadRight";case "ZoomIn":return "RightStickUp";case "ZoomOut":return "RightStickDown";default:return null;}
         }
         internal static ControllerBinding MapDefault(Rewired.Player player,Joystick joystick,string context,string action,int slot)
-        {string role=MapRole(context,action);return role==null?null:slot==0?Resolve(player,joystick,role):ControllerBinding.Empty();}
+        {string role=MapRole(context,action);return role==null?null:role!="None"&&slot==0?Resolve(player,joystick,role):ControllerBinding.Empty();}
         internal static ControllerBinding Effective(Rewired.Player player,Joystick joystick,string context,string raw,ActionElementMap original,ActionElementMap factory,int slot)
         {
             if(raw=="inherit"||raw=="native"){
