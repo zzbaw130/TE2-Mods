@@ -193,3 +193,5 @@ InputApi.FocusUi(player,target) 同步该玩家事件系统及原生设备切换
 同版本完善：手柄默认把该设备原生随身菜单按钮分配给 Hotkey_CraftingMenu（制作），Open Ingame Menu/档案默认解绑；已有明确的个人改键/解绑仍生效，若个人档案键占用原生入口则不重复给制作分配同一默认键。原生手柄图谱缺少制作动作时，仅在临时映射及编辑器补充真实制作动作ID，键鼠映射、游戏原生存档图谱及配置结构版本不变；编辑器、运行时、冲突检查共用该补充映射。带背包页面及手持位的空间导航仍由QoL实现。
 设备专属动作：JSON actions 可用 controllerOnly:true，C# 使用 InputActionOptions.ControllerOnly=true。只在手柄改键页显示，键鼠改键/冲突列表不加入该动作，InputApi.Read不会读取它的键鼠绑定，KeyboardApi.GetBinding也返回未绑定；省略时继续两种设备共用。ExampleMod.InspectSelectedItem展示手柄独有的选中物品轮询，其他示例动作仍为统一输入。
 gamepad:FaceNorth是顶部面键语义默认值：Xbox Y、PS三角、Switch X，按设备的硬件标识和元素名称解析，不固定按钮编号；无法识别则未绑定，允许玩家自行修改。选中物品动作的scopes不与原生CombatTargetting/Tag/ShowNamePlates等场景动作冲突，实际复用时业务须消费原生场景输入直到松开（QoL的物品追踪/tooltip提供实例）；同一选中物品上的确认、返回、丢弃等仍检查真实冲突。SharedInputWith只用于明确实现优先级的复用，框架不会自行替业务屏蔽所有原生方法。
+
+同版本默认映射修正：游戏页隐藏的 TertiaryInteraction 与键鼠默认规则一致，继承/原生默认改为未绑定，避免残留的顶部面键先吞掉制作快捷键；显式保存的手柄键位不覆盖。附近物体互动与菜单快捷键的消费先后由业务处理，QoL在游戏页为制作/档案/日志/地图/暂停保留完整按键周期，HUD/tooltip浏览仍先消费自己的输入；框架不全局禁用场景互动。

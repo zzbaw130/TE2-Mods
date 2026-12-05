@@ -14,7 +14,8 @@ namespace TE2_Qol
         [HarmonyPrefix]
         private static bool Guard(Player __instance,MethodBase __originalMethod,ref bool __result)
         {
-            if(!HudControllerBrowser.BlocksWorld(__instance))return true;
+            if(!HudControllerBrowser.BlocksWorld(__instance)
+                &&(ControllerMenuInput.OpensMenu(__originalMethod.Name)||!ControllerMenuInput.Reserved(__instance)))return true;
             if(__originalMethod.Name=="ProcessShowSelfMenu")Traverse.Create(__instance).Field("m_bInventoryRequested").SetValue(false);
             __result=false;return false;
         }

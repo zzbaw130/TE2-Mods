@@ -681,6 +681,7 @@
         "zh-CN": "正在确认其他客户端的暂停支持，请稍后再试。",
         "en": "Checking whether other clients support pause. Please try again shortly."
       },
+      "Hints.TrackItem": {"zh-CN": "追踪", "en": "Track"},
       "Actions.TrackItem": {
         "zh-CN": "追踪当前物品",
         "en": "Track current item"

@@ -209,7 +209,7 @@ namespace TE2_Qol
             if(parent!=null||_craftOwner!=null)
             {
                 tooltip.m_ItemName.gameObject.SetActive(true);tooltip.m_ItemName.SetLocalisedTextCatchAll(item.m_ItemLocalizationTag);
-                tooltip.SetTooltipBackground(item.IsContraband());_footer.gameObject.SetActive(false);
+                tooltip.SetTooltipBackground(item.IsContraband());
             }
             // 分类名称在正文中与对应内容一起展示，回收原先堆叠标签的高度。
             if(tooltip.m_ItemType!=null)tooltip.m_ItemType.gameObject.SetActive(false);
@@ -262,7 +262,8 @@ namespace TE2_Qol
             for(int i=ingredientCount;i<_ingredients.Count;i++)_ingredients[i].Root.gameObject.SetActive(false);
             for(int i=info.Recipes.Length;i<_recipeLabels.Count;i++)_recipeLabels[i].gameObject.SetActive(false);
             var safe=Safe();Rect bounds=NativeInventoryPanels.BoundsIn(_root,safe);
-            float footerHeight=_footerLayout.Measure(_footerArea.width,_gap*.5f,_footerArea.height);
+            _footer.gameObject.SetActive(true);
+            float footerHeight=_footerLayout.Measure(_footerArea.width,_gap*.5f,_footerArea.height,gamer,parent==null&&_craftOwner==null);
             float footerExtra=footerHeight-_footerArea.height;
             float maximum=bounds.height-_frame.height+_reclaimedTypeHeight-_gap*4f-footerExtra;
             var layout=ItemTooltipLayout.Calculate(_frame,_typeArea,_footerArea,_gap,total,maximum,_reclaimedTypeHeight);
@@ -509,6 +510,7 @@ namespace TE2_Qol
         internal void Stop()
         {
             Release();
+            if(_footerLayout!=null)_footerLayout.Destroy();
             if(_surface!=null)UnityEngine.Object.DestroyImmediate(_surface.gameObject);
             if(_viewport!=null)UnityEngine.Object.DestroyImmediate(_viewport.gameObject);
             if(_productViewport!=null)UnityEngine.Object.DestroyImmediate(_productViewport.gameObject);
@@ -587,9 +589,10 @@ namespace TE2_Qol
         {
             if(_item==null)return;
             if(QolLayoutRefresh.Pending)return;
+            if(_owner==null||!_owner.isActiveAndEnabled){Close();return;}
+            if(_footerLayout.DeviceChanged(_gamer)){BindCore(_tooltip,_owner,_item,_gamer,_parent,_anchorRect,_craftOwner);return;}
             if(_parent!=null)return;
             if(_layoutVersion!=QolLayoutRefresh.TooltipVersion)RefreshGeometry();
-            if(_owner==null||!_owner.isActiveAndEnabled){Close();return;}
             if(!UsesMouse()){if(!ControllerPinned)CloseChild();return;}
             Vector2 pointer=CurrentPointer();
             Prune(pointer);

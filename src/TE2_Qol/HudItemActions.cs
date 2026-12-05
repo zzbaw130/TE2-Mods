@@ -114,15 +114,15 @@ namespace TE2_Qol
         private static void InputStart(Player __instance){TooltipControllerBrowser.Advance(__instance);HudControllerBrowser.Advance(__instance);HudItemActions.Advance(__instance);}
         [HarmonyPrefix,HarmonyPatch(typeof(Player),"ProcessUseItem")]
         private static bool Use(Player __instance,ref bool __result)
-        {if(!HudControllerBrowser.BlocksWorld(__instance)&&!HudItemActions.ConsumesMouse(__instance))return true;__result=false;return false;}
+        {if(!HudControllerBrowser.BlocksWorld(__instance)&&!HudItemActions.ConsumesMouse(__instance)&&!ControllerMenuInput.Reserved(__instance))return true;__result=false;return false;}
         [HarmonyPrefix,HarmonyPatch(typeof(Player),"ProcessDropItemHUD")]
         private static bool Drop(Player __instance,ref bool __result)
-        {if(!HudControllerBrowser.BlocksWorld(__instance)&&!HudItemActions.ConsumesMouse(__instance))return true;__result=false;return false;}
+        {if(!HudControllerBrowser.BlocksWorld(__instance)&&!HudItemActions.ConsumesMouse(__instance)&&!ControllerMenuInput.Reserved(__instance))return true;__result=false;return false;}
         [HarmonyPrefix,HarmonyPatch(typeof(Player),"ProcessBlock")]
         private static bool Block(Player __instance,ref bool __result)
-        {if(!HudControllerBrowser.BlocksWorld(__instance)&&!HudItemActions.ConsumesMouse(__instance))return true;__instance.CombatBlock(false);__result=false;return false;}
+        {if(!HudControllerBrowser.BlocksWorld(__instance)&&!HudItemActions.ConsumesMouse(__instance)&&!ControllerMenuInput.Reserved(__instance))return true;__instance.CombatBlock(false);__result=false;return false;}
         [HarmonyPrefix,HarmonyPatch(typeof(Player),"ProcessInteractions")]
         private static bool Interaction(Player __instance,ref bool __result)
-        {if(!HudControllerBrowser.BlocksWorld(__instance)&&!HudItemActions.ConsumesMouse(__instance))return true;__result=(bool)Consume.Invoke(__instance,null);return false;}
+        {if(!HudControllerBrowser.BlocksWorld(__instance)&&!HudItemActions.ConsumesMouse(__instance)&&!ControllerMenuInput.Reserved(__instance))return true;__result=(bool)Consume.Invoke(__instance,null);return false;}
     }
 }

@@ -14,6 +14,7 @@ namespace TE2_Qol
             internal Rect Bounds;
         }
         private CraftingTooltip _tooltip;
+        private ItemActionHints _hints;
         private RectTransform _root,_footer,_recipeSlot,_safe;
         private RectState _nativeRect;
         private T17Image _nativeBackground;private bool _backgroundEnabled;
@@ -121,6 +122,7 @@ namespace TE2_Qol
                 text.verticalOverflow=VerticalWrapMode.Overflow;text.resizeTextForBestFit=false;
                 text.raycastTarget=false;text.supportRichText=false;go.SetActive(false);_labels[i]=text;
             }
+            _hints=new ItemActionHints(_root,_reference);
             Localization.OnLanguageChanged+=(Localization.LocalizationEvent)LanguageChanged;
             _ready=true;
             _layoutVersion=QolLayoutRefresh.TooltipVersion;
@@ -155,16 +157,18 @@ namespace TE2_Qol
                 height=Mathf.Max(height,measured);
             }
             var layout=CraftTooltipLayout.Calculate(_frame,_icons,_footerBounds,height);
-            ResizeKeepingBottomLeft(_frame.height+layout.AddedHeight);
+            float hintsHeight=_hints.Measure(TrackingGamer,_footerBounds.width,_fontSize*.25f)+_fontSize*.5f;
+            ResizeKeepingBottomLeft(_frame.height+layout.AddedHeight+hintsHeight);
+            _hints.Place(_footerBounds.xMin-_root.rect.xMin,_root.rect.height-(_footerBounds.yMin-_frame.yMin)-hintsHeight+_fontSize*.25f);
             float shift=_root.rect.yMin-_frame.yMin;
             foreach(var child in _children)
             {
                 Rect bounds=child.State.Target==_footer?layout.Footer:child.Bounds;
-                bounds.y+=shift+(child.State.Target==_footer?0f:layout.AddedHeight);NativeInventoryPanels.Place(child.State.Target,_root,bounds);
+                bounds.y+=shift+hintsHeight+(child.State.Target==_footer?0f:layout.AddedHeight);NativeInventoryPanels.Place(child.State.Target,_root,bounds);
             }
             for(int i=0;i<_labels.Length;i++)
             {
-                Rect bounds=layout.Labels[i];bounds.y+=shift;
+                Rect bounds=layout.Labels[i];bounds.y+=shift+hintsHeight;
                 NativeInventoryPanels.Place(_labels[i].rectTransform,_root,bounds);
             }
             if(_safe!=null)
@@ -186,7 +190,7 @@ namespace TE2_Qol
         {
             if(_slots!=null)foreach(var slot in _slots)if(slot!=null){var card=slot.GetComponent<ItemTooltipCard>();if(card!=null){card.SelectController(false);card.Item=null;}}
             var ingredient=_ingredientTooltip;_ingredientTooltip=null;if(ingredient!=null)ingredient.CloseIngredient();
-            _recipe=null;_hasTransition=false;Active.Remove(this);if(!_ready||_root==null)return;
+            _recipe=null;_hasTransition=false;if(_hints!=null)_hints.Hide();Active.Remove(this);if(!_ready||_root==null)return;
             ResizeKeepingBottomLeft(_frame.height);
             foreach(var child in _children)if(child.State.Target!=null)child.State.CopyLayoutTo(child.State.Target);
             foreach(var text in _labels)if(text!=null){text.text=string.Empty;text.gameObject.SetActive(false);}
@@ -256,6 +260,7 @@ namespace TE2_Qol
         {
             if(!_ready)return;
             if(QolLayoutRefresh.Pending)return;
+            if(_recipe!=null&&_hints.DeviceChanged(TrackingGamer)){SetRecipe(_recipe);return;}
             if(_recipe!=null&&_layoutVersion!=QolLayoutRefresh.TooltipVersion)RefreshGeometry();
             PositionAtRecipe();
             var gamer=TrackingGamer;
@@ -313,6 +318,7 @@ namespace TE2_Qol
         internal void Stop()
         {
             Clear();RestoreParent();
+            if(_hints!=null)_hints.Destroy();
             if(_nativeRect!=null)_nativeRect.Restore();
             foreach(var child in _children)child.State.Restore();
             if(_nativeBackground!=null)_nativeBackground.enabled=_backgroundEnabled;

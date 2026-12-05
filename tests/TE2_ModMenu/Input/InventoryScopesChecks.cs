@@ -9,7 +9,7 @@ internal static class InventoryScopesChecks
         BindingRuntime.RestoreAll();Gamer.Local.Clear();ExternalBindings.All.Clear();InputApi.Reset();ReInput.controllers.Joysticks.Clear();
         ReInput.mapping.Actions.Clear();ReInput.mapping.Categories.Clear();ReInput.mapping.Factories.Clear();
         ReInput.mapping.Categories.Add(new InputMapCategory{id=1,name="UI"});
-        foreach(var pair in new[]{(501,"UI_Save"),(502,"PrimaryInteraction"),(503,"UI_Drop"),(504,"HUD_CycleLeft"),(505,"HUD_CycleRight")})ReInput.mapping.Actions.Add(new InputAction{id=pair.Item1,name=pair.Item2});
+        foreach(var pair in new[]{(501,"UI_Save"),(502,"PrimaryInteraction"),(503,"UI_Drop"),(504,"HUD_CycleLeft"),(505,"HUD_CycleRight"),(507,"TertiaryInteraction")})ReInput.mapping.Actions.Add(new InputAction{id=pair.Item1,name=pair.Item2});
         var player=new Rewired.Player{id=1990};var pad=new Joystick{id=1991,hardwareIdentifier="fixture",hardwareTypeGuid=Guid.NewGuid()};
         pad.ButtonElementIdentifiers.Add(new ControllerElementIdentifier{id=9,name="X"});
         pad.AxisElementIdentifiers.Add(new ControllerElementIdentifier{id=41,name="Right Stick X"});pad.AxisElementIdentifiers.Add(new ControllerElementIdentifier{id=49,name="Right Stick Y"});
@@ -38,6 +38,9 @@ internal static class InventoryScopesChecks
         check(ActionScopes.Overlap(InputUseScope.Any,InputUseScope.InventoryHud)&&!ActionScopes.Overlap(InputUseScope.World,InputUseScope.InventoryHud),"legacy declarations stay broad while declared disjoint scopes do not overlap");
         check(!BindingPolicy.Include("游戏","UI","HUD_CycleLeft")&&ControllerBindingPolicy.Include("游戏","UI","HUD_CycleLeft"),"cycle controls are offered only in controller settings");
         check(!ControllerDefaults.MapDefault(player,pad,"游戏","HUD_CycleLeft",0).Bound&&!ControllerDefaults.MapDefault(player,pad,"游戏","HUD_CycleRight",1).Bound,"all inherited controller cycle slots default to unbound");
+        var tertiary=Button(507);
+        check(!ControllerDefaults.Effective(player,pad,"游戏","inherit",tertiary,null,0).Bound&&!ControllerDefaults.Effective(player,pad,"游戏","native",tertiary,null,1).Bound,"hidden inherited tertiary interaction cannot retain the crafting face button");
+        check(ControllerDefaults.Effective(player,pad,"游戏",chosen.Serialize(),tertiary,null,0).Element==9,"explicit tertiary remaps remain user-owned");
         var cycle=Button(504);check(!ControllerDefaults.Effective(player,pad,"游戏","inherit",cycle,null,0).Bound&&ControllerDefaults.Effective(player,pad,"游戏",chosen.Serialize(),cycle,null,0).Element==9,"cycle default changes preserve explicit user bindings");
         pad.Values[41]=.75f;pad.Values[49]=-.8f;var stick=InputApi.ReadRightStick(player);
         check(Math.Abs(stick.x-.75f)<.001f&&Math.Abs(stick.y+.8f)<.001f,"right-stick navigation reads the calibrated device axes by semantic identifiers");

@@ -38,6 +38,16 @@ var pageRoot=source2.gameObject.AddComponent<InGameRootMenu>();Frame("EnterToolt
 var guard=typeof(HudInputIsolationPatches).GetMethod("Guard",System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic);
 HudControllerBrowser.HudActive=true;foreach(var action in HudInputIsolationPatches.Actions){object[] call={player,typeof(Player).GetMethod(action),true};Check(!(bool)guard.Invoke(null,call)&&!(bool)call[2],"HUD context blocks unrelated native action: "+action);}player.m_bInventoryRequested=true;object[] pending={player,typeof(Player).GetMethod("ProcessShowSelfMenu"),true};guard.Invoke(null,pending);Check(!player.m_bInventoryRequested,"a swallowed self-menu request cannot open after leaving the HUD");
 HudControllerBrowser.HudActive=false;object[] normal={player,typeof(Player).GetMethod("ProcessShowSelfMenu"),false};Check((bool)guard.Invoke(null,normal),"outside the HUD or tooltip the native menu opener remains available");
+foreach(string shortcut in ControllerMenuInput.Shortcuts){
+ pad.Keys.Clear();pad.Keys[shortcut]=new(){Down=true,Held=true};pad.Page=InputPage.Game;pad.Controller=true;
+ Check(ControllerMenuInput.Reserved(player),"menu key reserves its down/hold: "+shortcut);
+ foreach(string action in HudInputIsolationPatches.Actions){object[] call={player,typeof(Player).GetMethod(action),false};bool allow=(bool)guard.Invoke(null,call);Check(allow==ControllerMenuInput.OpensMenu(action),"only menu openers run before a reserved shortcut: "+shortcut+"/"+action);}
+ pad.Keys[shortcut]=new(){Up=true};Check(ControllerMenuInput.Reserved(player),"menu release cannot be swallowed by a nearby object: "+shortcut);
+ pad.Controller=false;Check(!ControllerMenuInput.Reserved(player),"keyboard native behavior stays available: "+shortcut);pad.Controller=true;
+ pad.Page=InputPage.Self;Check(!ControllerMenuInput.Reserved(player),"UI page interactions are not scene menu shortcuts: "+shortcut);pad.Page=InputPage.Game;
+}
+pad.Keys.Clear();Check(!ControllerMenuInput.Reserved(player),"menu priority ends on neutral input");
+StorageFocusChecks.Run(Check);
 pad.LeftStick=new(.7f,-.6f);Check(TooltipControllerPatches.Axis(pad,"Move_Horizontal")==.7f,"leaving tooltip navigation restores ordinary movement axes");
 var points=new[]{new Vector2(0,100),new Vector2(100,100),new Vector2(0,0)};
 Check(TooltipNavigationMath.Move(points,1,BrowseDirection.Down)==2&&TooltipNavigationMath.Move(points,0,BrowseDirection.Left)==0,"spatial navigation permits a diagonal lower neighbor and stays at real edges");

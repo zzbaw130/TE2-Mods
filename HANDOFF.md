@@ -667,3 +667,9 @@ HUD穿透原因：旧TooltipControllerPatches仅保护战斗锁定/标记/名称
 样式：移除Outline，NativeRecipeSlotStyle从原版配方按钮读取highlightedSprite及ColorTint，物品/材料格高亮统一用该背景皮肤和颜色，离开后还原自身背景；不调用原版onClick或转移/制作。tooltip仍只读右摇杆；OwnerFixedUpdate精确替换四处轴读取，仅在tooltip导航期间屏蔽CombatTarget轴，人物Move轴原样返回，保留左摇杆正常移动及完整原生fixed update。
 
 Release构建0警告0错误；Tooltip57项直接执行生产浏览器/输入隔离/数据解析（含选中即预览、右摇杆、左摇杆原移动、配方纯数据格与空格残留ID、父层预览、12个HUD输入入口和吞掉待打开请求），物品入口/原生几何77、存储布局37、布局刷新39、Input358，共568项相关离线检查通过，另verify-detailed-ui.ps1通过。原生元数据核对全部隔离入口签名、四处轴读取及原版高亮资产入口；使用说明、测试说明和累计中文changelog同步，发行DLL/说明与最新输出一致，无个人配置/日志或测试缓存。不把引擎边界替身、图形属性读取检查当成Unity视觉或真实手柄实测。
+
+## 2026-12-06：物品提示与手柄存储/菜单快捷键修复
+- ModMenu 1.14.0 / QoL 1.37.0 保持版本：物品/制作配方/子tooltip追加追踪提示（两设备）与Tooltip提示（仅手柄），保留原有提示，使用统一动态绑定图标。
+- StorageTransferFocus在确认提交前记录实际物品实例，等待权威入库与UI刷新；存空背包后转到工作台该物品，必要时转隐藏分区；原版/智能存放共用，不重复发起请求，离页/设备变化/弹窗/后续主动导航取消恢复。
+- 原因：原版ProcessInteractions早于菜单处理，隐藏TertiaryInteraction的继承Y会吞输入；ModMenu解除该默认映射（保留显式改键），QoL让游戏页原生菜单快捷键完整周期优先于场景互动。键鼠不变，tooltip仍只用右摇杆，左摇杆保持移动。
+- 本轮仅构建发布目录与本地提交，未安装、未上传、未实机验证。

@@ -69,6 +69,7 @@ namespace TE2_Qol
         private static bool Submit(T17Button __instance)
         {
             if(__instance==null||!Plugin.Focused||!T17RewiredStandaloneInputModule.ShouldSelectableAcceptSubmit(__instance))return true;
+            StorageTransferFocus.Arm(__instance);
             return DeskLeftClick.Activate(__instance,Plugin.SmartStorage.Value,null);
         }
     }
