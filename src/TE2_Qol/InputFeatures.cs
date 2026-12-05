@@ -10,6 +10,7 @@ namespace TE2_Qol
   private static IDisposable _pointer,_profile,_dropSelf,_dropInteraction;
   internal static void Initialize(Plugin owner,MenuConfig menu)
   {
+   HudUseTrace.Reset();Plugin.Log.LogInfo("[HUD use diag] enabled; build=hand-focus-scope; raw input / scoped input / native item use");
    Plugin.MapZoomStep=menu.Get<float>("地图","鼠标缩放量");Plugin.Walking=menu.Get<bool>("操作","个人菜单移动");
    SelfMenuMovement.Initialize(owner);
    _dropSelf=KeyboardApi.RegisterInputInheritance(owner,"BackpackDropSelf",KeyboardPage.Self,KeyboardPage.Game,new[]{"UI_Drop"},delegate{return true;},delegate(InGameRootMenu root){return Plugin.Focused;});
@@ -23,6 +24,6 @@ namespace TE2_Qol
     Plugin.Log.LogInfo("[input patch] "+type.Name+": "+hooks.Count);
    }
   }
-  internal static void Shutdown(){TooltipControllerBrowser.StopAll();SelfMenuMovement.Shutdown();foreach(var handle in new[]{_pointer,_profile,_dropSelf,_dropInteraction})if(handle!=null)handle.Dispose();if(_harmony!=null)_harmony.UnpatchSelf();}
+  internal static void Shutdown(){TooltipControllerBrowser.StopAll();HudUseTrace.Reset();SelfMenuMovement.Shutdown();foreach(var handle in new[]{_pointer,_profile,_dropSelf,_dropInteraction})if(handle!=null)handle.Dispose();if(_harmony!=null)_harmony.UnpatchSelf();}
  }
 }

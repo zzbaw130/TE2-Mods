@@ -97,6 +97,13 @@ static partial class Program
         foreach(string method in new[]{"Use","Drop","Block","Interaction"})Check(Calls("HudActionPatches",method,"Reserved"),"scene processing respects native menu shortcut priority: "+method);
         Check(Calls("HudControllerPatches","Update","ConsumesMouse")&&Calls("HudControllerPatches","Update","Advance")&&Calls("HudControllerPatches","Prepare","Advance")&&Calls("InventoryDiscardPatches","HudClick","ConsumesMouse"),"HUD and UI updates prepare quick-use before native equipment processing");
         Check(Calls("StorageNavigation","LateUpdate","Entrance")&&Calls("ItemActionHints","Measure","PlaceLabel"),"production navigation and additional prompts use the regression-tested entrance and centered row placement");
+        var preparation=Method("StorageNavigation","Advance").Body.Instructions.Where(i=>i.Operand is MethodReference).Select(i=>(MethodReference)i.Operand).ToList();
+        Check(preparation.FindIndex(m=>m.Name=="LateUpdate")>=0&&preparation.FindIndex(m=>m.Name=="LateUpdate")<preparation.FindIndex(m=>m.Name=="Browse"),"invalidated links rebuild before native UI navigation can read them");
+        Check(Calls("InventoryPaging","Apply","set_selectOnUp"),"every backpack refill immediately restores first-row left-stick up links to the hand");
+        Check(Calls("PagingPatches","Populate","Capture")&&Calls("PagingPatches","RestoreFocus","Restore"),"native and expanded population both preserve focus and normalize unselected hand visuals");
+        Check(Calls("MultiTagInput","CanWorld","AllowsWorld")&&Calls("GameplayInputContext","AllowsWorld","IsScope")&&Calls("GameplayInputContext","AllowsWorld","BlocksWorld"),"custom multitags use the same runtime HUD scope and release protection as native world actions");
+        using(var ui=AssemblyDefinition.ReadAssembly(Path.Combine(TestPaths.GameRoot,"TheEscapists2_Data/Managed/UnityEngine.UI.dll")))
+            Check(ui.MainModule.Types.Single(t=>t.Name=="Selectable").Methods.Any(m=>m.Name=="InstantClearState"&&m.Parameters.Count==0),"the game's UI exposes the native visual reset without synthesized deselection events");
         using var native=AssemblyDefinition.ReadAssembly(Path.Combine(TestPaths.GameRoot,"TheEscapists2_Data/Managed/Assembly-CSharp.dll"));
         var module=native.MainModule.Types.Single(t=>t.FullName=="Rewired.Integration.UnityUI.RewiredStandaloneInputModule");
         Check(module.Methods.Any(m=>m.Name=="GetRawMoveVector")&&module.Methods.Any(m=>m.Name=="SendSubmitEventToSelectedObject"),"installed game exposes the scoped native UI hook targets");

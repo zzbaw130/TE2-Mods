@@ -680,3 +680,10 @@ Release构建0警告0错误；Tooltip57项直接执行生产浏览器/输入隔�
 - 新提示行原本使用左上pivot，但原生内嵌图标以文字中心为锚，导致半行偏移；同时Text.preferredHeight测量原始[IN=...]模板虚增高度。ItemPromptLayout统一读取T17已解析字符串测量，新增文字保留中心pivot并按上左行定位，装饰图标不参与射线。原有提示文字及绑定不变。
 - HUD独立使用键原先也受0.2秒鼠标短击限制，改为按下使用一次并保护到松开；共享丢弃键保留原有短按使用/长按丢弃。原生HUD Update/UI Process之前先推进手势，并拦截该手势的原生OnItemClicked装备分支，防止抢走使用目标；不改物品可用性/归属/按键配置，不增加面板快捷使用。
 - 相关验证使用生产HUD手势/使用器、提示测量与引擎边界替身，以及真实DLL导航/原生入口检查；未作Unity视觉或真实手柄实测。
+
+## 2026-12-06：同版本手持位导航/刷新高亮、Tag穿透与快捷使用临时诊断
+- 基线0d98a3e，ModMenu 1.14.0 / QoL 1.37.0不变；个人release/upload_steam.py未读未暂存，不安装/启动游戏/上传/推送。用户明确允许消耗品测试临时日志，测完再要求删除；本轮不把日志加入或替身测试当成实机快捷使用修复。
+- InventoryPaging.Apply立即设置普通第一行向上到手持的链接，StorageNavigation.Advance先重建dirty链接再处理输入，避免刷新重置后依赖LateUpdate一帧空档。PagingPatches为原生与扩容Populate统一捕获/还原左侧有效焦点；InventoryRefreshFocus对未实际选中的手持按钮调用原生Selectable.InstantClearState清理残留视觉，不合成OnDeselect，不改键鼠悬停或真正手持高亮。
+- 原因已证实：MultiTagInput直接轮询Tag，未走已有Player.ProcessTagTile隔离。新增ModMenu InputApi.IsScope复用ActionScopes.Current，SDK文档与ExampleMod.ReadWorldTag说明原生轮询自行守门；QoL GameplayInputContext同时检查world场景、HUD/tooltip释放保护、物品使用及菜单输入，多标记World分支统一接入，地图分支保留。
+- 临时诊断集中HudUseTrace（加载build=hand-focus-scope；前缀[HUD use diag]）：物理键/按钮Down即使统一输入被屏蔽也可记录，比较设备/绑定/场景/目标与Down/Held/Up；HudItemActions记录拒绝阶段，HudItemUse记录逐项资格、native CanUse及Use调用结果。帧去重，中立不刷日志，Shutdown清理缓存。快捷使用行为范围与上一轮保持，仅加证据，不猜测游戏实机阻断原因；未来删诊断时同时移除这些调用/初始化和相应诊断测试。
+- 验证：Release和SDK示例构建0警告0错误；Input365、Tooltip/焦点/诊断185、导航及真实原生接口99、迁移/SDK51，共700项相关离线检查通过，另verify-detailed-ui通过。发行输出与源码构建/说明一致；未进行Unity/真实手柄/快捷使用实机确认。

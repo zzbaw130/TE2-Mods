@@ -48,15 +48,16 @@ namespace TE2_ModMenu
             if(b!=null?!b.Active(context):!NativeRelevant(context,second))return false;
             return Overlap(a!=null?a.Scopes:Native(context,first),b!=null?b.Scopes:Native(context,second));
         }
-        internal static bool Allows(Rewired.Player player,ExternalBinding action)
+        internal static InputUseScope Current(Rewired.Player player)
         {
-            if(action.Scopes==InputUseScope.Any)return true;
             string context=BindingRuntime.Context(player);var scope=Page(context);
             if(context=="游戏"){
                 var target=InputApi.GetUiTarget(player);
                 scope=target!=null&&target.GetComponentInParent<PlayerInventoryHUD>()!=null?InputUseScope.InventoryHud:InputUseScope.World;
             }
-            return Overlap(action.Scopes,scope);
+            return scope;
         }
+        internal static bool Allows(Rewired.Player player,ExternalBinding action)
+        {return action.Scopes==InputUseScope.Any||Overlap(action.Scopes,Current(player));}
     }
 }

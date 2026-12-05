@@ -11,18 +11,22 @@ namespace TE2_Qol
         }
         internal static bool TryUse(Player player,Item item)
         {
-            if(!Owned(player,item)||item.IsInUse()||item.m_ItemData==null||!item.m_ItemData.IsConsumable()
-                ||!item.IsImmediateUse()||!player.CheckInputEnabled(Player.PlayerInputs.UseItem))return false;
+            if(!Owned(player,item))return Reject(player,"item missing or no longer owned");
+            if(item.IsInUse())return Reject(player,"item already in use");
+            if(item.m_ItemData==null||!item.m_ItemData.IsConsumable())return Reject(player,"item is not a consumable");
+            if(!item.IsImmediateUse())return Reject(player,"item is not immediate-use");
+            if(!player.CheckInputEnabled(Player.PlayerInputs.UseItem))return Reject(player,"native UseItem input disabled");
             var allowed=(ItemData)Allowed.GetValue(player);
-            if(allowed!=null&&allowed.m_ItemDataID!=item.ItemDataID)return false;
+            if(allowed!=null&&allowed.m_ItemDataID!=item.ItemDataID)return Reject(player,"native allowed-item restriction="+allowed.m_ItemDataID+" actual="+item.ItemDataID);
             // Backpack items normally have a null owner. Bind for immediate native
             // consumption without equipping, transferring, or replacing the hand.
             var owner=item.GetOwner();var data=item.m_ItemData;bool changed=owner!=player;
             try
             {
                 if(changed)item.SetOwner(player);
-                if(!item.CanUse())return false;
-                item.Use();return true;
+                if(!item.CanUse())return Reject(player,"native Item.CanUse returned false for item="+item.ItemDataID);
+                HudUseTrace.Write(player,"calling native Item.Use item="+item.ItemDataID+" temporaryOwner="+changed);
+                item.Use();HudUseTrace.Write(player,"native Item.Use returned inUse="+(item!=null&&item.IsInUse())+" owned="+Owned(player,item));return true;
             }
             finally
             {
@@ -30,5 +34,6 @@ namespace TE2_Qol
                 if(changed&&item!=null&&item.m_ItemData==data&&item.GetOwner()==player)item.SetOwner(owner);
             }
         }
+        private static bool Reject(Player player,string reason){HudUseTrace.Write(player,"reject "+reason);return false;}
     }
 }

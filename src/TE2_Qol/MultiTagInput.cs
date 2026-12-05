@@ -38,7 +38,7 @@ namespace TE2_Qol
         private static bool CanWorld(Player player)
         {
             var gamer=player.m_Gamer;
-            if(gamer==null||!KeyboardApi.IsContext(gamer.m_RewiredPlayer,KeyboardPage.Game)||!player.CheckInputEnabled(Player.PlayerInputs.TagTile)
+            if(gamer==null||!GameplayInputContext.AllowsWorld(player)||!KeyboardApi.IsContext(gamer.m_RewiredPlayer,KeyboardPage.Game)||!player.CheckInputEnabled(Player.PlayerInputs.TagTile)
                 ||player.IsBrowsingMainMap||player.IsBrowsingHudMenu||player.IsBrowsingPauseMenu||player.GetIsImmobilised()||player.IsInteracting()
                 ||InGameMenuFlow.Instance==null||InGameMenuFlow.Instance.AnyMenusOpen(player.m_PlayerCameraManagerBindingID))return false;
             var events=T17EventSystemsManager.Instance!=null?T17EventSystemsManager.Instance.GetEventSystemForGamer(gamer):null;

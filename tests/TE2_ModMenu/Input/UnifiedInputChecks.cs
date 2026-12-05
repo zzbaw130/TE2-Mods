@@ -53,6 +53,12 @@ internal static class UnifiedInputChecks
         InputApi.ReadController(pa,new ControllerBinding{Type=ControllerElementType.Axis,Element=10,Range=AxisRange.Negative},InputValueKind.Button,out float value,out bool down);check(value>0.7f,"signed axis/trigger can drive a button action");
         var selectedA=new GameObject("A selected");var selectedB=new GameObject("B selected");var hover=new GameObject("top mouse hit");eventsA.currentSelectedGameObject=selectedA;eventsB.currentSelectedGameObject=selectedB;eventsA.Hits.Add(new UnityEngine.EventSystems.RaycastResult{gameObject=hover});
         check(InputApi.GetUiTarget(a)==selectedA&&InputApi.GetUiTarget(b)==selectedB,"controller UI target belongs to its own player's focus");a.controllers.Last=a.controllers.Mouse;check(InputApi.GetUiTarget(a)==hover,"mouse UI target is the topmost raycast result");
+        a.controllers.Last=pa;selectedA.AddComponent<PlayerInventoryHUD>();
+        check(InputApi.IsScope(a,InputUseScope.InventoryHud)&&!InputApi.IsScope(a,InputUseScope.World),"public scope queries gate native controller polling with the same HUD scene as declared actions");
+        a.controllers.Last=a.controllers.Mouse;check(InputApi.IsScope(a,InputUseScope.World),"mouse scope follows its topmost hit rather than old controller selection");hover.AddComponent<PlayerInventoryHUD>();
+        check(InputApi.IsScope(a,InputUseScope.InventoryHud)&&!InputApi.IsScope(a,InputUseScope.World),"mouse HUD hits also suppress raw world polling");
+        check(!InputApi.IsScope(null,InputUseScope.World),"a scope query cannot manufacture an unowned player context");
+        check(!InputApi.IsScope(new Rewired.Player{id=99999},InputUseScope.World),"unregistered input players have no gameplay use scope");
         Time.frameCount++;T17EventSystem.State=T17EventSystem.InputCateogryStates.InGameMainMap;check(!InputApi.Read(a,"fixture","Toggle").Held,"actions respect their declared interface contexts");
         GlobalStart.Instance.Mode=GlobalStart.GLOBALSTART_MODE.FRONTEND;Time.frameCount++;check(!InputApi.Read(a,"fixture","Axis").Held,"game actions do not run in the frontend");GlobalStart.Instance.Mode=GlobalStart.GLOBALSTART_MODE.IN_LEVEL;
         var localized=new GameObject("localized owner A").AddComponent<T17Text>();localized.m_bTagFound=true;

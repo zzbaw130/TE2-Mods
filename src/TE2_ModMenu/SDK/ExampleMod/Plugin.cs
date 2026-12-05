@@ -29,6 +29,9 @@ namespace ExampleMod
   {return InputApi.ReadRightStick(player);}
   public static void FocusSelected(Rewired.Player player,UnityEngine.GameObject target)
   {InputApi.FocusUi(player,target);}
+  // Raw native polling must respect the same runtime scope as declared actions.
+  public static bool ReadWorldTag(Rewired.Player player)
+  {return InputApi.IsScope(player,InputUseScope.World)&&InputApi.IsContext(player,InputPage.Game)&&player.GetButtonDown("Tag");}
   // Optional: call only if your map feature owns the native Tag behavior.
   // Keep the handle and Dispose it in Stop. Not enabled by this demo.
   public IDisposable AttachMapTagInputs()

@@ -243,13 +243,16 @@ bool save=Cfg.SaveOnConfigSet;Cfg.SaveOnConfigSet=false;
     internal static class PagingPatches
     {
         [HarmonyPrefix,HarmonyPatch(typeof(PlayerInventoryMenu),"PopulateWithItemContainer")]
-        private static bool Populate(PlayerInventoryMenu __instance,ref ItemContainer container,Player player)
+        private static bool Populate(PlayerInventoryMenu __instance,ref ItemContainer container,Player player,out InventoryRefreshFocus __state)
         {
+            __state=InventoryRefreshFocus.Capture(__instance);
             if(InventoryPaging.UseNative(__instance,container)){InventoryPaging.RestoreNative(__instance);if(container!=null)ContainerCapacity.SetBackpack(container);return true;}
             try{Traverse.Create(__instance).Field("m_CurrentContainer").SetValue(container);InventoryPaging.Apply(__instance,container,player);}
             catch(Exception e){Plugin.Log.LogError("[inventory] "+e);}
             return false;
         }
+        [HarmonyPostfix,HarmonyPatch(typeof(PlayerInventoryMenu),"PopulateWithItemContainer")]
+        private static void RestoreFocus(InventoryRefreshFocus __state){if(__state!=null)__state.Restore();}
         [HarmonyPostfix,HarmonyPatch(typeof(PlayerInventoryMenu),"Update")]
         private static void UpdateMenu(PlayerInventoryMenu __instance){InventoryPaging.Tick(__instance);}
         [HarmonyPrefix,HarmonyPatch(typeof(PlayerInventoryHUD),"PopulateWithItemContainer")]

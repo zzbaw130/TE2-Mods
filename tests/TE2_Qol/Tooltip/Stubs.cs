@@ -2,12 +2,12 @@ using System.Reflection;
 using System.Reflection.Emit;
 using UnityEngine;
 namespace UnityEngine {
- public class Object {}
+ public class Object {public string name="fixture";}
  public class Component:Object {public GameObject gameObject;public Transform transform=>gameObject.transform;public T GetComponent<T>() where T:class=>gameObject.GetComponent<T>();public T GetComponentInParent<T>() where T:class {for(var t=transform;t!=null;t=t.parent){var c=t.gameObject.GetComponent<T>();if(c!=null)return c;}return null;}public T[] GetComponentsInChildren<T>(bool all) where T:class=>gameObject.GetComponentsInChildren<T>(all);}
  public class MonoBehaviour:Component {public bool enabled=true;public bool isActiveAndEnabled=>enabled&&gameObject.activeInHierarchy;}
  public class Transform:Component {public Transform parent;public Vector3 position;}
  public class RectTransform:Transform {public Vector2 Point,anchorMin,anchorMax,pivot,sizeDelta,anchoredPosition;}
- public class GameObject:Object {public bool activeInHierarchy=true;public RectTransform transform;private List<Component> components=new();public List<GameObject> Children=new();public T[] GetComponentsInChildren<T>(bool all) where T:class=>components.OfType<T>().Concat(Children.SelectMany(c=>c.GetComponentsInChildren<T>(all))).ToArray();public GameObject(){transform=new RectTransform{gameObject=this};}public T GetComponent<T>() where T:class=>components.OfType<T>().FirstOrDefault();public T GetComponentInParent<T>() where T:class=>GetComponent<T>();public T AddComponent<T>() where T:Component,new(){var c=new T{gameObject=this};components.Add(c);return c;}}
+ public class GameObject:Object {public bool activeInHierarchy=true;public RectTransform transform;private List<Component> components=new();public List<GameObject> Children=new();public T[] GetComponentsInChildren<T>(bool all) where T:class=>components.OfType<T>().Concat(Children.SelectMany(c=>c.GetComponentsInChildren<T>(all))).ToArray();public GameObject(){transform=new RectTransform{gameObject=this};}public T GetComponent<T>() where T:class=>components.OfType<T>().FirstOrDefault();public T GetComponentInParent<T>() where T:class=>transform.GetComponentInParent<T>();public T AddComponent<T>() where T:Component,new(){var c=new T{gameObject=this};components.Add(c);return c;}}
  public struct Vector2 {public static Vector2 up=>new(0,1);public float sqrMagnitude=>x*x+y*y;public float x,y;public Vector2(float x,float y){this.x=x;this.y=y;}public static Vector2 operator-(Vector2 a,Vector2 b)=>new(a.x-b.x,a.y-b.y);}
  public struct Vector3 {}
  public class Camera {}
@@ -18,9 +18,11 @@ namespace UnityEngine {
  public static class Mathf {public static float Abs(float v)=>Math.Abs(v);public static float Max(float a,float b)=>Math.Max(a,b);public static float Clamp01(float v)=>Math.Clamp(v,0,1);}
  public static class Time {public static int frameCount;public static float unscaledTime;public static float unscaledDeltaTime=.02f;}
 }
-namespace Rewired {public class Player {public Controllers controllers=new();public int FocusCount;public bool Controller=true;public TE2_ModMenu.InputPage Page;public GameObject Target;public Vector2 Stick,LeftStick;public Dictionary<string,TE2_ModMenu.InputActionState> Keys=new();public float GetAxis(string a)=>a.StartsWith("Move_")?(a.EndsWith("Horizontal")?LeftStick.x:LeftStick.y):(a.EndsWith("Horizontal")?Stick.x:Stick.y);public bool GetButton(string a)=>Keys.GetValueOrDefault(a).Held;public bool GetButtonDown(string a)=>Keys.GetValueOrDefault(a).Down;public bool GetButtonUp(string a)=>Keys.GetValueOrDefault(a).Up;}}
+namespace Rewired {public class Player {public Controllers controllers=new();public int id;public int FocusCount;public bool Controller=true;public TE2_ModMenu.InputPage Page;public GameObject Target;public Vector2 Stick,LeftStick;public Dictionary<string,TE2_ModMenu.InputActionState> Keys=new();public float GetAxis(string a)=>a.StartsWith("Move_")?(a.EndsWith("Horizontal")?LeftStick.x:LeftStick.y):(a.EndsWith("Horizontal")?Stick.x:Stick.y);public bool GetButton(string a)=>Keys.GetValueOrDefault(a).Held;public bool GetButtonDown(string a)=>Keys.GetValueOrDefault(a).Down;public bool GetButtonUp(string a)=>Keys.GetValueOrDefault(a).Up;}}
 namespace TE2_ModMenu {
- public static class InputApi {public static bool IsController(Rewired.Player p)=>p.Controller;public static bool IsContext(Rewired.Player p,InputPage page)=>p.Page==page;public static InputActionState Read(Rewired.Player p,string owner,string action)=>p.Keys.GetValueOrDefault(action);public static GameObject GetUiTarget(Rewired.Player p)=>p.Target;public static Vector2 ReadRightStick(Rewired.Player p)=>p.Stick;public static void FocusUi(Rewired.Player p,GameObject target){p.Target=target;p.FocusCount++;}}
+ [Flags]public enum InputUseScope {Any=0,World=1,InventoryHud=2,InventoryPanel=4,Menu=8,Map=16}
+ public static class InputApi {public static bool IsController(Rewired.Player p)=>p!=null&&p.Controller;
+ public static bool IsScope(Rewired.Player p,InputUseScope scope){if(p==null)return false;var current=p.Page==InputPage.Game?(p.Target!=null&&p.Target.GetComponentInParent<PlayerInventoryHUD>()!=null?InputUseScope.InventoryHud:InputUseScope.World):InputUseScope.InventoryPanel;return scope==InputUseScope.Any||(scope&current)!=0;}public static bool IsContext(Rewired.Player p,InputPage page)=>p.Page==page;public static InputActionState Read(Rewired.Player p,string owner,string action)=>p.Keys.GetValueOrDefault(action);public static GameObject GetUiTarget(Rewired.Player p)=>p.Target;public static Vector2 ReadRightStick(Rewired.Player p)=>p.Stick;public static void FocusUi(Rewired.Player p,GameObject target){p.Target=target;p.FocusCount++;foreach(var e in T17EventSystem.All)if(e.Input==p)e.currentSelectedGameObject=target;}}
 }
 public class Player:MonoBehaviour {
  public PlayerInventoryHUD m_PlayerInventoryHUD;public ItemData m_AllowedUsableItem;public int m_PlayerCameraManagerBindingID;public float m_DropItemHoldTime=.5f;public bool Immobilized,Interacting;public int Dropped;public bool GetIsImmobilised()=>Immobilized;public bool IsInteracting()=>Interacting;public enum PlayerInputs {UseItem,DropItemHUD}
@@ -48,7 +50,7 @@ namespace HarmonyLib {
 }
 namespace TE2_Qol {
  internal static class HudControllerBrowser {internal static void Advance(Player p){}internal static bool HudActive;internal static bool Browsing(Player p)=>HudActive;internal static bool Cancelling(Player p)=>false;internal static bool BlocksWorld(Player p)=>TooltipControllerBrowser.Blocks(p)||HudActive&&p!=null&&p.m_Gamer.m_RewiredPlayer.Controller;}
- internal static class Plugin {internal static bool Focused=true;internal const string Id="fixture";internal static Logger Log=new();internal class Logger {internal void LogError(string message)=>throw new Exception(message);}}
+ internal static class Plugin {internal static bool Focused=true;internal const string Id="fixture";internal static Logger Log=new();internal class Logger {internal List<string> Messages=new();internal void LogInfo(string message){Messages.Add(message);}internal void LogError(string message)=>throw new Exception(message);}}
  internal static class NativeInventoryPanels {internal static Rect BoundsIn(RectTransform space,RectTransform card)=>new(){center=card.Point};}
  internal class ItemTooltipCard:MonoBehaviour {internal ItemData Item;internal bool Selected;internal ItemTooltipDetails Next;internal void SelectController(bool selected)=>Selected=selected;}
  internal class ItemTooltipDetails:MonoBehaviour {
@@ -69,8 +71,8 @@ namespace TE2_Qol {
  }
 }
 
-public class T17Button:UnityEngine.MonoBehaviour {public bool m_bCanInteractWithMouse=true;public bool Interactable=true;public bool IsActive()=>gameObject.activeInHierarchy;public bool IsInteractable()=>Interactable;}
-public class PlayerInventoryMenu:UnityEngine.MonoBehaviour {}
+public class T17Button:UnityEngine.UI.Selectable {public bool m_bCanInteractWithMouse=true;}
+public class PlayerInventoryMenu:UnityEngine.MonoBehaviour {public Gamer CurrentGamer;public T17EventSystem CachedEventSystem;public InventoryItem[] m_InventoryItems;}
 public class DeskMenu:BaseMenuBehaviour {public DeskInfo Info;public bool Split,Hidden;public List<InventoryItem> Slots=new();public InventoryItem[] GetComponentsInChildren<T>(bool all)=>Slots.ToArray();}
 public class DeskInfo {public Player m_Player;public ItemContainer m_MenuRepresentativeContainer;}
 public class Item {public ItemData m_ItemData=new();public int ItemDataID=>m_ItemData.m_ItemDataID;public bool Busy,Immediate=true,Usable=true;public int Used;private Player owner;public bool IsInUse()=>Busy;public bool IsImmediateUse()=>Immediate;public Player GetOwner()=>owner;public void SetOwner(Player p){owner=p;}public bool CanUse()=>Usable;public void Use(){Used++;}public NetView m_NetView=new();}
@@ -83,12 +85,12 @@ namespace TE2_Qol {
 
 }
 
-namespace Rewired {public class Controllers {public Mouse Mouse=new();}public class Mouse {public UnityEngine.Vector2 screenPosition;}}
+namespace Rewired {public class Controllers {public Mouse Mouse=new();public List<Joystick> Joysticks=new();}public class Element {public string name;public int id;}public class Joystick {public string name="pad";public List<Element> ButtonElementIdentifiers=new();public HashSet<int> Down=new(),Up=new(),Held=new();public bool GetButtonDownById(int id)=>Down.Contains(id);public bool GetButtonUpById(int id)=>Up.Contains(id);public bool GetButtonById(int id)=>Held.Contains(id);}public class Mouse {public UnityEngine.Vector2 screenPosition;}}
 namespace UnityEngine.EventSystems {
  public struct RaycastResult {public GameObject gameObject;}
  public class PointerEventData {public PointerEventData(T17EventSystem events){}public Vector2 position;}
 }
-public class T17EventSystem {public GameObject Hit;public void RaycastAll(UnityEngine.EventSystems.PointerEventData data,List<UnityEngine.EventSystems.RaycastResult> hits){if(Hit!=null)hits.Add(new(){gameObject=Hit});}}
+public class T17EventSystem {public static List<T17EventSystem> All=new();public T17EventSystem(){All.Add(this);}public Rewired.Player Input;public GameObject currentSelectedGameObject;public static string GetStateForRewiredPlayer(Rewired.Player p)=>p.Page.ToString();public GameObject Hit;public void RaycastAll(UnityEngine.EventSystems.PointerEventData data,List<UnityEngine.EventSystems.RaycastResult> hits){if(Hit!=null)hits.Add(new(){gameObject=Hit});}}
 public class PlayerInventoryHUD:UnityEngine.MonoBehaviour {public T17EventSystem CachedEventSystem=new();}
 public class InGameMenuFlow {public static InGameMenuFlow Instance=new();public bool Open;public bool AnyMenusOpen(int id)=>Open;}
 public class TrackedUI {public void SetPressAndHoldPercentage(float value,Vector3 position){}public void HidePressAndHold(){}}
@@ -98,3 +100,10 @@ namespace TE2_Qol {internal static class InventoryDiscardInput {internal static 
 public struct TextGenerationSettings {public bool resizeTextForBestFit;public Vector2 Size;}
 public class PromptTextGenerator {public string Measured;public TextGenerationSettings Settings;public float Height=20;public float GetPreferredHeight(string text,TextGenerationSettings settings){Measured=text;Settings=settings;return Height;}}
 public class T17Text {private string m_MarkedUpString;public string text;public int fontSize=20;public float lineSpacing=1,pixelsPerUnit=1;public PromptTextGenerator cachedTextGeneratorForLayout=new();public void SetRendered(string raw,string rendered){text=raw;m_MarkedUpString=rendered;}public TextGenerationSettings GetGenerationSettings(Vector2 size)=>new(){Size=size};}
+
+namespace UnityEngine.UI {public class Selectable:MonoBehaviour {public bool Interactable=true,Highlight;public int Cleared;public bool IsActive()=>gameObject.activeInHierarchy;public bool IsInteractable()=>Interactable;private void InstantClearState(){Cleared++;Highlight=false;}}}
+namespace TE2_ModMenu {
+ public class KeyBinding {public bool Down,Up;public override string ToString()=>"Mouse1";}
+ public static class KeyboardApi {public static KeyBinding Use=new();public static KeyBinding GetBinding(string owner,string action)=>Use;}
+ public static class PromptApi {public static string GetBindingLabel(Rewired.Player player,string owner,string action)=>"X";}
+}

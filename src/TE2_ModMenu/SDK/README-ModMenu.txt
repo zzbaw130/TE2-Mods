@@ -195,3 +195,5 @@ InputApi.FocusUi(player,target) 同步该玩家事件系统及原生设备切换
 gamepad:FaceNorth是顶部面键语义默认值：Xbox Y、PS三角、Switch X，按设备的硬件标识和元素名称解析，不固定按钮编号；无法识别则未绑定，允许玩家自行修改。选中物品动作的scopes不与原生CombatTargetting/Tag/ShowNamePlates等场景动作冲突，实际复用时业务须消费原生场景输入直到松开（QoL的物品追踪/tooltip提供实例）；同一选中物品上的确认、返回、丢弃等仍检查真实冲突。SharedInputWith只用于明确实现优先级的复用，框架不会自行替业务屏蔽所有原生方法。
 
 同版本默认映射修正：游戏页隐藏的 TertiaryInteraction 与键鼠默认规则一致，继承/原生默认改为未绑定，避免残留的顶部面键先吞掉制作快捷键；显式保存的手柄键位不覆盖。附近物体互动与菜单快捷键的消费先后由业务处理，QoL在游戏页为制作/档案/日志/地图/暂停保留完整按键周期，HUD/tooltip浏览仍先消费自己的输入；框架不全局禁用场景互动。
+
+原生轮询的场景查询：InputApi.IsScope(player,InputUseScope.World / InventoryHud / InventoryPanel / Menu / Map) 使用与声明动作scopes相同的实时判定，支持标志组合；没有有效玩家返回false。游戏页区分该玩家手柄实际选中物体与鼠标最上层命中，物品面板按随身/交互上下文判断。该接口只查询使用场景，仍须由业务检查生命周期、失焦、对话框及释放保护。绕过InputApi.Read直接读取GetButton/GetAxis时，必须自行检查此场景，否则“允许同键、不同场景”的声明无法阻止自己的原生轮询穿透。ExampleMod.ReadWorldTag提供可选查询示例，不自动接管游戏标记；QoL多标记同时遵守此查询及HUD/tooltip松开保护。

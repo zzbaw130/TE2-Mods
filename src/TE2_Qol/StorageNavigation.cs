@@ -41,7 +41,7 @@ namespace TE2_Qol
                 if(view==null||!view.isActiveAndEnabled||view._menu==null||!view._menu.HasPerformedFirstTimeInitialise())continue;
                 var info=Information(view._menu);if(info.m_Player!=player||view._frame==Time.frameCount)continue;
                 view._frame=Time.frameCount;view._player=player;
-                try{view.Browse(info.m_PlayerInventoryMenu);}catch(System.Exception e){view._stick.Reset(true);Plugin.Log.LogError("[storage controller] "+e);}
+                try{view.LateUpdate();view.Browse(info.m_PlayerInventoryMenu);}catch(System.Exception e){view._stick.Reset(true);Plugin.Log.LogError("[storage controller] "+e);}
             }
         }
         private void Browse(PlayerInventoryMenu menu)

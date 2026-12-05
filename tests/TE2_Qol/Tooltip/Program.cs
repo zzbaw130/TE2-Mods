@@ -49,6 +49,7 @@ foreach(string shortcut in ControllerMenuInput.Shortcuts){
 pad.Keys.Clear();Check(!ControllerMenuInput.Reserved(player),"menu priority ends on neutral input");
 StorageFocusChecks.Run(Check);
 HudUseChecks.Run(Check);
+InventoryFocusChecks.Run(Check);
 var hintText=new T17Text();hintText.SetRendered("[IN=mod:fixture/TrackItem] Track","<quad name=stick size=20 width=1 /> Track");
 Check(ItemPromptLayout.Height(hintText,240)==20&&hintText.cachedTextGeneratorForLayout.Measured.StartsWith("<quad"),"hint sizing measures native rendered quads, never raw action tokens");
 Check(hintText.cachedTextGeneratorForLayout.Settings.Size.x==240&&!hintText.cachedTextGeneratorForLayout.Settings.resizeTextForBestFit,"hint measurement uses the available row width with native font size");

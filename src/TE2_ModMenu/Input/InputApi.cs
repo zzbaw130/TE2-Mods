@@ -55,6 +55,9 @@ namespace TE2_ModMenu
         internal static ExternalBinding Find(string fullId){return ExternalBindings.All.Find(delegate(ExternalBinding action){return action.Id==fullId;});}
         public static bool IsContext(Rewired.Player player,InputPage page){return KeyboardApi.IsContext(player,(KeyboardPage)page);}
         public static bool IsController(Rewired.Player player){return ControllerDevices.Current(player)!=null;}
+        /// <summary>Current UI use scope, shared with declared-action polling. Raw native polling must check this too.</summary>
+        public static bool IsScope(Rewired.Player player,InputUseScope scope)
+        {return player!=null&&ReInput.isReady&&GamerFor(player)!=null&&ActionScopes.Overlap(scope,ActionScopes.Current(player));}
         /// <summary>Calibrated, hardware-resolved right stick of this player's active gamepad; up is positive Y.</summary>
         public static Vector2 ReadRightStick(Rewired.Player player){return GamepadStick.Read(player);}
         /// <summary>Synchronize the owning event system and native device-switch focus caches.</summary>

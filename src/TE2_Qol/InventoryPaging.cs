@@ -99,6 +99,10 @@ namespace TE2_Qol
             {
                 var nav=hand.InteractableElement.navigation;nav.mode=Navigation.Mode.Explicit;
                 nav.selectOnDown=panel.Items.Length>0?panel.Items[0].InteractableElement:null;hand.InteractableElement.navigation=nav;
+                for(int i=0;i<Mathf.Min(SlotsPerPage,panel.Items.Length);i++){
+                    var button=panel.Items[i].InteractableElement;if(button==null)continue;
+                    var upper=button.navigation;upper.selectOnUp=hand.InteractableElement;button.navigation=upper;
+                }
             }
         }
         private static void StyleSlot(Panel panel,InventoryItem slot)
