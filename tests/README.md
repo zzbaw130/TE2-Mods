@@ -7,7 +7,7 @@
 | TE2_AutoLoad | AutoLoadChecks.csproj | 预加载同步、Steam/Mock配置/环境切换、失败保护、隔离安装 |
 | TE2_ChatCheat | ChatCheatChecks.csproj | 指令、权限、生成回调、补全、本地化及原生接口 |
 | TE2_ModMenu/Menu | ModMenuChecks.csproj | 配置菜单、事务、文本输入 |
-| TE2_ModMenu/Input | BindingGroupsChecks.csproj | 键鼠分组、映射和上下文；手柄档案隔离、设备切换、轴与按钮录入、松开保护、临时映射及原版保存恢复、实际DLL原生入口检查；不再需要外部临时目录参数 |
+| TE2_ModMenu/Input | BindingGroupsChecks.csproj | 键鼠分组、映射和上下文；手柄档案隔离、设备切换、轴与按钮录入、松开保护、临时映射及原版保存恢复、右侧图标替换／分页焦点／精简合并行、实际DLL原生入口检查；不再需要外部临时目录参数 |
 | TE2_Qol/Sources | QolSourceChecks.csproj | 来源策略/分类/词条，保留原版提取的两个小型fixture |
 | TE2_Qol/Pause | PauseChecks.csproj | 仅保留当前PauseState的权威、修订、过期/非法载荷校验 |
 | TE2_Qol/Native | 3个verify-*.ps1 | NPC页签、提示布局、只读追踪原生接口检查 |

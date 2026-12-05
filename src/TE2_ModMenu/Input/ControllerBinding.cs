@@ -48,13 +48,9 @@ namespace TE2_ModMenu
         internal static bool Include(string context,string category,string action)
         {
             context=BindingPolicy.Normalize(context);
-            if(!BindingPolicy.Category(context,category))return false;
-            if(context==BindingPolicy.SelfContext||context==BindingPolicy.InteractionContext)return Navigation(action);
-            if(context=="地图")return category=="MainMap"&&action!="OpenMainMap"||BindingPolicy.MapAction(action);
-            if(context=="小游戏")return category=="MiniGames"||BindingPolicy.MiniAction(action);
-            if(Navigation(action)||BindingPolicy.MiniAction(action)||BindingPolicy.MapAction(action))return false;
-            if(category=="MainMap")return action=="OpenMainMap";
-            return category!="InGameMouse";
+            if(context=="游戏"&&action=="UI_Close")return BindingPolicy.Category(context,category);
+            if((BindingPolicy.Self(context)||context==BindingPolicy.InteractionContext)&&category=="UI"&&Navigation(action))return true;
+            return BindingPolicy.Include(context,category,action);
         }
     }
 

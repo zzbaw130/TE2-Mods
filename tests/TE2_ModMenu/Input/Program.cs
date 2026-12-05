@@ -108,4 +108,5 @@ BindingStore.Set(BindingCatalog.CloseBindingId,"114:0");BindingRuntime.Tick();Ch
 Check(!KeyboardFocusPolicy.UiAction("UI_Close","UI_Horizontal","UI_Vertical","UI_Submit","UI_Cancel"),"close never requests keyboard navigation focus");
 
 ControllerChecks.Run(Check);
+BindingViewChecks.Run(Check);
 Console.WriteLine(passed+" grouped binding, controller and runtime checks passed.");

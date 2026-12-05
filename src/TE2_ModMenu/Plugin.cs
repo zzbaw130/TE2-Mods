@@ -4,12 +4,12 @@ using BepInEx.Logging;
 using HarmonyLib;
 namespace TE2_ModMenu
 {
- [BepInPlugin(MenuApi.PluginId,"TE2_ModMenu","1.10.0")]
+ [BepInPlugin(MenuApi.PluginId,"TE2_ModMenu","1.10.1")]
  [BepInIncompatibility("te2_KeyboardTweak")]
  public sealed class Plugin:BaseUnityPlugin
  {
  internal static ManualLogSource Log;private Harmony _harmony;private bool _guest;private IDisposable _network;
- private void Awake(){Log=Logger;NetworkApi.Initialize();_network=NetworkApi.Register(this,"settings-v1",HostSettingsSync.Receive);_harmony=new Harmony(MenuApi.PluginId);var menu=MenuApi.Load(this,"TE2_ModMenu.modmenu.json");KeyboardRuntime.Initialize(menu,_harmony);var result=_harmony.CreateClassProcessor(typeof(ModTabPatches),true).Patch();if(result==null||result.Count==0)throw new InvalidOperationException("No menu hooks registered");var configHooks=_harmony.CreateClassProcessor(typeof(ConfigSavePatches),true).Patch();if(configHooks==null||configHooks.Count!=1)throw new InvalidOperationException("Config save hook missing");Logger.LogInfo("TE2_ModMenu 1.10.0 loaded; "+result.Count+" native menu hooks");}
+ private void Awake(){Log=Logger;NetworkApi.Initialize();_network=NetworkApi.Register(this,"settings-v1",HostSettingsSync.Receive);_harmony=new Harmony(MenuApi.PluginId);var menu=MenuApi.Load(this,"TE2_ModMenu.modmenu.json");KeyboardRuntime.Initialize(menu,_harmony);var result=_harmony.CreateClassProcessor(typeof(ModTabPatches),true).Patch();if(result==null||result.Count==0)throw new InvalidOperationException("No menu hooks registered");var configHooks=_harmony.CreateClassProcessor(typeof(ConfigSavePatches),true).Patch();if(configHooks==null||configHooks.Count!=1)throw new InvalidOperationException("Config save hook missing");Logger.LogInfo("TE2_ModMenu 1.10.1 loaded; "+result.Count+" native menu hooks");}
  private void Start(){ExternalBindings.Discover();}
  private void OnApplicationFocus(bool focused){KeyboardRuntime.Focus(focused);}
  private void Update(){KeyboardRuntime.Tick();NetworkApi.Tick();HostSettingsSync.Tick();bool guest=Authority.Guest;if(guest!=_guest){_guest=guest;ModMenuPage.RefreshProvider(null);}}

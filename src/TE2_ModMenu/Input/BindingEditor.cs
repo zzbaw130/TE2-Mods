@@ -75,7 +75,11 @@ namespace TE2_ModMenu
         internal void Populate()
         {
             if(_menu.m_DesktopPanelScrollView==null||!_menu.m_DesktopPanelScrollView.HasPerformedFirstTimeInitialise())return;
-            SelectDevice();_firstRow=null;
+            int focus=-1;var events=_menu.CachedEventSystem;
+            if(events!=null)for(int i=0;i<_viewRows.Count;i++)if(_viewRows[i]!=null&&_viewRows[i].gameObject==events.currentSelectedGameObject){focus=i;break;}
+            SelectDevice();if(_joystick!=null&&focus<0)focus=0;
+            if(focus>=0&&events!=null)events.SetSelectedGameObject(null);
+            _viewRows.Clear();
             _menu.m_DesktopPanelScrollView.ClearContents();
             var native=AccessTools.Field(typeof(OptionsControlsMenu),"m_CurrentAttachedControlMapEntries").GetValue(_menu) as List<ControlsRemapEntry>;if(native!=null)native.Clear();
             Add("当前界面",BindingPolicy.Label(_context)+" ▶",delegate{_page=(_page+1)%BindingPolicy.Contexts.Length;_context=BindingPolicy.Contexts[_page];Populate();});
@@ -83,13 +87,15 @@ namespace TE2_ModMenu
             Add("当前设备",_joystick!=null?_joystick.name:"键盘／鼠标",null);
             if(_joystick!=null){
                 Add("按键设置","选择条目后重新绑定或清空；录入时仅接受当前手柄，其他输入无效。",null);
-                _controllerEditor.Build(_menu,_joystick,_context);_controllerEditor.Populate(Add);return;
+                _controllerEditor.Build(_menu,_joystick,_context);_controllerEditor.Populate(Add);
             }
-            Add("按键设置","点击改键，删除或退格键清空，Esc取消。通用按键在游戏界面设置。",null);
-            BuildRows(BindingRuntime.Originals(_menu.CurrentGamer.m_RewiredPlayer));
-            // Populate the native scroll list in display order so its cached
-            // selection indices and visual row order stay in agreement.
-            foreach(var entry in _rows){var row=entry;row.Text=Add(row.Name,string.Empty,delegate{Edit(row);});Display(row);}
+            else{
+                Add("按键设置","点击改键，删除或退格键清空，Esc取消。通用按键在游戏界面设置。",null);
+                BuildRows(BindingRuntime.Originals(_menu.CurrentGamer.m_RewiredPlayer));
+                // Keep native cached selection indices and visual order aligned.
+                foreach(var entry in _rows){var row=entry;row.Text=Add(row.Name,string.Empty,delegate{Edit(row);});Display(row);}
+            }
+            BindingListNavigation.Rebuild(_menu,_viewRows,focus);
         }
         private void BuildRows(List<ControllerMap> maps)
         {
@@ -171,7 +177,7 @@ namespace TE2_ModMenu
         {
             var go=UnityEngine.Object.Instantiate(_menu.m_ControlsRemapEntryPrefab);go.name="KeyboardTweak_Binding";
             var entry=go.GetComponent<ControlsRemapEntry>();entry.enabled=false;var marker=go.AddComponent<KeyboardBindingRow>();
-            if(_firstRow==null&&click!=null)_firstRow=go.GetComponent<T17Button>();
+            var rowButton=go.GetComponent<T17Button>();if(rowButton!=null){rowButton.interactable=click!=null;if(click!=null)_viewRows.Add(rowButton);}
             var label=entry.ControlMapAction;var text=entry.ControlMapInput;
             foreach(var button in go.GetComponentsInChildren<Button>(true)){button.onClick=new Button.ButtonClickedEvent();if(click!=null)button.onClick.AddListener(click);}
             label.SetNonLocalizedText(title,false);text.SetNonLocalizedText(value,false);label.horizontalOverflow=text.horizontalOverflow=HorizontalWrapMode.Wrap;label.verticalOverflow=text.verticalOverflow=VerticalWrapMode.Overflow;label.resizeTextForBestFit=text.resizeTextForBestFit=false;

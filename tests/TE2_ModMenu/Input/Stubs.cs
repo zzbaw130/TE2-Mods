@@ -4,7 +4,7 @@ namespace UnityEngine {
  public static class Input {public static bool anyKey=>Keys.Count>0;public static Vector2 mouseScrollDelta;public static HashSet<KeyCode> Keys=new HashSet<KeyCode>();public static bool GetKey(KeyCode k){return Keys.Contains(k);}public static bool GetKeyDown(KeyCode k){return GetKey(k);}public static bool GetKeyUp(KeyCode k){return false;}}
  public static class Time {public static int frameCount;}
  public struct Vector2 {public float x,y;public Vector2(float x,float y){this.x=x;this.y=y;}}
- public class GameObject {public bool activeInHierarchy=true;}
+ public partial class GameObject {public bool activeInHierarchy=true;}
 }
 namespace BepInEx.Configuration {
  public class ConfigEntry<T>{public T Value;public ConfigEntry(T v){Value=v;}}
@@ -57,7 +57,7 @@ public class Player {public Gamer m_Gamer;}
 public class Page {public T GetComponent<T>() where T:new(){return new T();}}
 public class CraftingMenu:Page{}public class JournalMenu:Page{}public class CharacterMenu:Page{}
 public class InGameRootMenu {public enum InGameMenuTypeToOpen{MainSelf,Desk,Inmate}public InGameMenuTypeToOpen m_CurrentInGameMenuType;public UnityEngine.GameObject gameObject=new UnityEngine.GameObject();public Page Current=new CraftingMenu();public Page GetCurrentOpenMenu(){return Current;}}
-public class T17EventSystem {public enum InputCateogryStates{Disabled,MainFrontend,Frontend,InGame,InGameMouseOnHUD,InGameMenu,InGamePaused,InGameMainMap,Dialogbox,MiniGames,InputField,PlayerSelect,Assignment,LevelEditor,Cutscenes}public static InputCateogryStates State;public Gamer AssignedGamer;public static InputCateogryStates GetStateForRewiredPlayer(Rewired.Player input){return State;}}
+public class T17EventSystem {public enum InputCateogryStates{Disabled,MainFrontend,Frontend,InGame,InGameMouseOnHUD,InGameMenu,InGamePaused,InGameMainMap,Dialogbox,MiniGames,InputField,PlayerSelect,Assignment,LevelEditor,Cutscenes}public static InputCateogryStates State;public UnityEngine.GameObject currentSelectedGameObject;public int SelectionCalls;public void SetSelectedGameObject(UnityEngine.GameObject go){SelectionCalls++;currentSelectedGameObject=go;}public Gamer AssignedGamer;public static InputCateogryStates GetStateForRewiredPlayer(Rewired.Player input){return State;}}
 public class T17TabPanel {public Gamer CurrentGamer;}
 public class T17RewiredStandaloneInputModule {public static void ForceTextRefresh(){}public T GetComponent<T>() where T:new(){return new T();}}
 public static class Localization {private static string m_LastTranslatedInput;public static void SetCache(string value){m_LastTranslatedInput=value;}public static string Cache(){return m_LastTranslatedInput;}public static string GetPCInputTranslation(string s){return s;}}

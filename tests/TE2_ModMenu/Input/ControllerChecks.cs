@@ -78,7 +78,7 @@ internal static class ControllerChecks
         check(Current(player,xbox,1).GetElementMaps().Single().elementIdentifierId==11,"self-menu navigation uses its custom axis");
         root.m_CurrentInGameMenuType=InGameRootMenu.InGameMenuTypeToOpen.Desk;BindingRuntime.Root(root,Gamer.Local[0]);
         check(Current(player,xbox,1).GetElementMaps().Single().elementIdentifierId==10,"interaction-menu navigation keeps its native axis");
-        check(ControllerBindingPolicy.Include("地图","Default","CloseMap")&&ControllerBindingPolicy.Include("游戏","Default","TertiaryInteraction")&&ControllerBindingPolicy.Include("游戏","Default","Pause"),"controller list retains actions suppressed by keyboard presets");
+        check(!ControllerBindingPolicy.Include("地图","Default","CloseMap")&&!ControllerBindingPolicy.Include("游戏","Default","TertiaryInteraction")&&!ControllerBindingPolicy.Include("游戏","Default","Pause"),"controller list shares the simplified keyboard visibility rules");
         check(ControllerBindingPolicy.Include("随身","UI","UI_NextPage")&&!ControllerBindingPolicy.Include("随身","InGame","Attack"),"controller page-navigation visibility respects interface categories");
 
         T17EventSystem.State=T17EventSystem.InputCateogryStates.InGame;ControllerBindingStore.Set(firstId,button.Serialize());BindingRuntime.Tick();

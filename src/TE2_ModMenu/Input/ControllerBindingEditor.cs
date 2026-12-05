@@ -8,12 +8,11 @@ namespace TE2_ModMenu
 {
     internal sealed class ControllerBindingEditor
     {
-        private sealed class Target {internal string Id,Scope;internal ActionElementMap Original,Factory;}
-        private sealed class Row
+        private sealed class Row:ControllerBindingRow
         {
-            internal int Action;internal string Name;internal Pole Pole;internal bool FullAxis;
-            internal T17Text Text;internal Image Icon;
-            internal readonly List<Target> Targets=new List<Target>();
+            public Row(){}
+            internal string Name;
+            internal T17Text Text;
         }
         private readonly Dictionary<string,string> _pending=new Dictionary<string,string>();
         private readonly List<Row> _rows=new List<Row>(),_conflicts=new List<Row>();
@@ -23,51 +22,26 @@ namespace TE2_ModMenu
         internal bool Dirty {get{return _pending.Count>0;}}
         internal void Discard(){Close();_pending.Clear();}
         internal void Apply(){foreach(var entry in _pending)ControllerBindingStore.Set(entry.Key,entry.Value);_pending.Clear();}
-        private string Raw(Target target){string raw;return _pending.TryGetValue(target.Id,out raw)?raw:ControllerBindingStore.Raw(target.Id);}
-        private ControllerBinding Read(Target target){return ControllerBindingStore.Read(Raw(target),target.Original,target.Factory);}
+        private string Raw(ControllerBindingTarget target){string raw;return _pending.TryGetValue(target.Id,out raw)?raw:ControllerBindingStore.Raw(target.Id);}
+        private ControllerBinding Read(ControllerBindingTarget target){return ControllerBindingStore.Read(Raw(target),target.Original,target.Factory);}
         private void Queue(Row row,string raw)
-        {foreach(var target in row.Targets){if(raw==ControllerBindingStore.Raw(target.Id))_pending.Remove(target.Id);else _pending[target.Id]=raw;}Display(row);}
+        {foreach(var value in ControllerBindingRows.Assign(row,raw)){if(value.Value==ControllerBindingStore.Raw(value.Key))_pending.Remove(value.Key);else _pending[value.Key]=value.Value;}Display(row);}
 
         internal void Build(OptionsControlsMenu menu,Joystick joystick,string context)
         {
-            _menu=menu;var player=menu.CurrentGamer.m_RewiredPlayer;_player=player;_joystick=joystick;_context=context;_rows.Clear();_conflicts.Clear();var index=new Dictionary<string,Row>();
-            foreach(var map in BindingRuntime.Originals(player)){
-                if(map.controllerType!=ControllerType.Joystick||map.controllerId!=joystick.id)continue;
-                var category=ReInput.mapping.GetMapCategory(map.categoryId);if(category==null||!BindingPolicy.Category(context,category.name))continue;
-                var factory=ReInput.mapping.GetControllerMapInstance(joystick,map.categoryId,map.layoutId);var slots=new Dictionary<string,int>();
-                foreach(var element in map.GetElementMaps()){
-                    var action=ReInput.mapping.GetAction(element.actionId);if(action==null)continue;
-                    string group=element.actionId+"/"+element.axisContribution;int slot;slots.TryGetValue(group,out slot);slots[group]=slot+1;
-                    bool visible=ControllerBindingPolicy.Include(context,category.name,action.name);
-                    bool full=element.elementType==ControllerElementType.Axis&&element.axisRange==AxisRange.Full;
-                    string scope=ControllerBindingPolicy.Scope(context,category.name,action.name),key=scope+"/"+map.layoutId+"/"+group+"/"+slot+"/"+full;
-                    Row row;if(!index.TryGetValue(key,out row)){
-                        string localized;Localization.Get(("Text.RewiredAction."+action.name).Replace(" ",string.Empty),out localized,Localization.GameSupportedLanguages.Unset);
-                        // Keyboard captions intentionally fold several actions; a
-                        // controller keeps the game's individual native actions.
-                        string name=Caption(action,localized,element.axisContribution,full);
-                        if(full)name=FullAxisName(action.name,name);
-                        if(slot>0)name+="（备用"+slot+"）";
-                        if(map.layoutId!=0){var layout=ReInput.mapping.GetJoystickLayout(map.layoutId);if(layout!=null)name+="（"+layout.name+"）";}
-                        row=new Row{Action=action.id,Name=name,Pole=element.axisContribution,FullAxis=full};index.Add(key,row);_conflicts.Add(row);
-                    }
-                    if(visible&&!_rows.Contains(row))_rows.Add(row);
-                    row.Targets.Add(new Target{Id=ControllerBindingStore.Id(player,joystick,context,map,element,slot),Scope=scope,Original=element,
-                        Factory=ControllerBindingStore.Find(factory,element.actionId,element.axisContribution,slot)});
-                }
+            _menu=menu;_player=menu.CurrentGamer.m_RewiredPlayer;_joystick=joystick;_context=context;_rows.Clear();_conflicts.Clear();
+            foreach(var row in ControllerBindingRows.Build<Row>(_player,joystick,context,BindingRuntime.Originals(_player))){
+                _conflicts.Add(row);
+                string localized;Localization.Get(("Text.RewiredAction."+row.Action).Replace(" ",string.Empty),out localized,Localization.GameSupportedLanguages.Unset);
+                row.Name=BindingDescriptions.Caption(row.Action,localized,row.Pole==Pole.Positive,row.FullAxis);
+                if(string.IsNullOrEmpty(row.Name)||!row.Visible)continue;
+                if(row.FullAxis)row.Name=FullAxisName(row.Action,row.Name);
+                if(row.Layout!=0){var layout=ReInput.mapping.GetJoystickLayout(row.Layout);if(layout!=null)row.Name+="（"+layout.name+"）";}
+                _rows.Add(row);
             }
         }
         private static string FullAxisName(string action,string fallback)
         {if(action.EndsWith("Horizontal"))return action.StartsWith("Combat")?"左右切换目标":action.StartsWith("UI_")?"左右选择":"左右移动";if(action.EndsWith("Vertical"))return action.StartsWith("Combat")?"上下切换目标":action.StartsWith("UI_")?"上下选择":"上下移动";return fallback;}
-        private static string Caption(InputAction action,string localized,Pole pole,bool full)
-        {
-            switch(action.name){
-                case "PrimaryInteraction":return "主要互动";case "Pickup":return "拾取";case "Open":return "打开";
-                case "SecondaryInteraction":return "次要互动";case "Use":return "使用手持物品";case "UI_Close":return "关闭界面";
-                case "Open Ingame Menu":return "打开随身界面";case "UI_PrevPage":return "上一页";case "UI_NextPage":return "下一页";
-                default:return BindingDescriptions.Caption(action.name,localized,pole==Pole.Positive,full)??action.name;
-            }
-        }
         internal void Populate(Func<string,string,UnityEngine.Events.UnityAction,T17Text> add)
         {
             if(_rows.Count==0){add("此手柄没有可编辑的原版映射","请确认手柄已分配给当前玩家。",null);return;}
@@ -86,15 +60,13 @@ namespace TE2_ModMenu
         }
         private void Display(Row row)
         {
-            if(row.Text==null)return;var labels=new List<string>();ControllerBinding first=null;
-            foreach(var target in row.Targets){var binding=Read(target);string name=Label(binding);if(!labels.Contains(name))labels.Add(name);if(first==null&&binding.Bound)first=binding;}
-            var icon=first!=null?TextIconManager.GetIconData(_joystick.hardwareTypeGuid,first.Element,first.Range,row.Text.fontSize):null;
-            if(icon!=null&&icon.Sprite!=null){
-                if(row.Icon==null){var go=new GameObject("ControllerBindingGlyph",typeof(RectTransform),typeof(Image));go.transform.SetParent(row.Text.transform,false);row.Icon=go.GetComponent<Image>();row.Icon.raycastTarget=false;row.Icon.preserveAspect=true;}
-                row.Icon.sprite=icon.Sprite;row.Icon.gameObject.SetActive(true);var rect=row.Icon.rectTransform;
-                float size=row.Text.fontSize*1.35f;rect.anchorMin=rect.anchorMax=new Vector2(0,0.5f);rect.pivot=new Vector2(0,0.5f);rect.anchoredPosition=Vector2.zero;rect.sizeDelta=new Vector2(size,size);
-            }else if(row.Icon!=null)row.Icon.gameObject.SetActive(false);
-            row.Text.SetNonLocalizedText((icon!=null&&icon.Sprite!=null?"     ":string.Empty)+string.Join(" / ",labels.ToArray()),false);
+            if(row.Text==null)return;var parts=new List<ControllerBindingValue.Part>();
+            foreach(var binding in ControllerBindingRows.Values(row,Read)){
+                var icon=TextIconManager.GetIconData(_joystick.hardwareTypeGuid,binding.Element,binding.Range,row.Text.fontSize);
+                parts.Add(new ControllerBindingValue.Part{Text=Label(binding),Glyph=icon!=null?icon.Sprite:null});
+            }
+            if(parts.Count==0)parts.Add(new ControllerBindingValue.Part{Text="未绑定"});
+            ControllerBindingValue.Show(row.Text,parts);
             BindingEditor.FitRow(row.Text);
         }
         private void Edit(Row row)
@@ -135,7 +107,7 @@ namespace TE2_ModMenu
             foreach(var other in _conflicts){
                 if(other==_editing||other.Action==_editing.Action||NativeShared(_editing,other))continue;
                 foreach(var target in other.Targets)if(chosen.Overlaps(Read(target))){
-                    dialog.Initialize(false,false,false,"按键冲突","此界面已由“"+other.Name+"”使用该输入，请松开后选择其他输入。12秒无操作自动取消。",string.Empty,string.Empty,string.Empty,T17DialogBox.Symbols.Warning,false,false,ErrorDialogHandler.Type.None);
+                    dialog.Initialize(false,false,false,"按键冲突","此界面已由“"+(other.Name??other.Action)+"”使用该输入，请松开后选择其他输入。12秒无操作自动取消。",string.Empty,string.Empty,string.Empty,T17DialogBox.Symbols.Warning,false,false,ErrorDialogHandler.Type.None);
                     dialog.OnUpdate=Poll;_capture=new ControllerInputCapture(_joystick,_editing.FullAxis,Read(_editing.Targets[0]).Invert);_frame=Time.frameCount;_deadline=Time.realtimeSinceStartup+12;return;
                 }
             }

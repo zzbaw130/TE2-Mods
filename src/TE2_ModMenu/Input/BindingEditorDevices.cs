@@ -10,7 +10,7 @@ namespace TE2_ModMenu
         private readonly ControllerBindingEditor _controllerEditor=new ControllerBindingEditor();
         private static readonly List<BindingEditor> ActiveEditors=new List<BindingEditor>();
         private Joystick _joystick;private Rewired.Player _devicePlayer;private bool _deviceInitialized;
-        private T17Button _firstRow;private int _deviceSwitchFrame=-1;
+        private readonly List<T17Button> _viewRows=new List<T17Button>();private int _deviceSwitchFrame=-1;
         private bool SelectDevice()
         {
             if(_menu==null||_menu.CurrentGamer==null||!ReInput.isReady)return false;
@@ -26,10 +26,6 @@ namespace TE2_ModMenu
             if(!isActiveAndEnabled||_menu==null||!_menu.gameObject.activeInHierarchy||BindingCaptureLock.Blocked||T17DialogBoxManager.HasAnyOpenDialogs())return false;
             if(!SelectDevice())return false;
             Populate();
-            if(_firstRow!=null){
-                _menu.m_TopSelectable=_firstRow;
-                if(_joystick!=null&&_menu.CachedEventSystem!=null){_menu.CachedEventSystem.SetSelectedGameObject(_firstRow.gameObject);_menu.m_DesktopPanelScrollView.ScrollToEntry(_firstRow.gameObject,true);}
-            }
             return true;
         }
         private void Update()
