@@ -697,3 +697,10 @@ Release构建0警告0错误；Tooltip57项直接执行生产浏览器/输入隔�
 - 从游戏真实UnityEngine.UI.Selectable反编译确认：InstantClearState只清除指针/选中标志及即时显示，未写m_CurrentSelectionState；navigation等属性刷新经InternalEvaluateAndTransitionToSelectionState再次读取该缓存，所以旧Highlighted会重现。上轮仅验证即时画面的替身不完整，现按真实UI行为补齐其缓存与属性刷新模型，先复现旧生产代码失败。
 - InventoryRefreshFocus在未实际选中手持位时，Clear后继续调用原生UpdateSelectionState(null)和InternalEvaluateAndTransitionToSelectionState(true)，同步内部状态及显示，包含禁用/重新启用路径；实际手持焦点和键鼠继续保留。不添加持续强制刷新、不合成OnDeselect/点击、不改变物品和其他已正常的操作。
 - 验证与安装：Release构建0警告0错误；旧代码在新增“清除后刷新属性”用例上失败，修复后188项状态/焦点检查及102项实际DLL/原生UI检查通过。游戏进程未运行；仅QoL DLL和说明有差异并已安装，ModMenu无文件更新。安装后逐文件核对ModMenu 7份、QoL 3份与发行目录一致，两个DLL与Release构建一致；临时消耗品日志保留，不上传/推送，未作Unity实机验证。
+
+## 2026-12-06：同版本手柄物品默认键位、3秒录入与组合键可行性
+- 基线248b7c7，ModMenu 1.14.0 / QoL 1.37.0不变；仅改已授权的默认值与手柄录入时限，组合键只分析，不实现。继续保留临时消耗品诊断；个人release/upload_steam.py不读不暂存。验证后自动安装测试版，不上传/推送、不启动或结束游戏。
+- 新语义gamepad:LeftStickPress与FaceWest按Rewired元素名称解析；QoL TrackItem默认左摇杆按下，UseBackpackConsumable默认物理左侧面键（Xbox X/PS方块/Switch Y）。现有动作身份/键鼠默认/配置版本不变，显式个人改键和解绑保留。未知设备元素不猜编号。SDK说明与示例注释同步。
+- ControllerBindingEditor录入最长3秒，自初次BeginCapture固定截止；Conflict不再延长截止时间，更新正文文案，沿用关闭/焦点恢复及松开保护。键鼠录入时限未变。
+- 组合键现状：Keyboard KeyBinding已有主键+ModifierKeyFlags的保存、录入、轮询和原生ElementAssignment映射；支持Ctrl/Shift/Alt/Command等多修饰键。Capture(Mouse*)刻意清除修饰键，普通双键未支持。手柄j1格式仅单元素/轴，ControllerInputCapture取首个输入，Assignment与图标也是单元素；扩展可行但需保存兼容、录入、冲突、图标、多动作优先级及原版动作转发共同改造。后续应保留旧单键格式，只给新组合扩展表示；当前没有实现或承诺已有手柄组合功能。
+- 验证/安装：Release及SDK示例构建0警告0错误；Input390、迁移/声明/SDK53共443项相关离线检查通过，含三品牌物理位置、声明默认值加载、显式改键/解绑保留、恢复默认、固定3秒截止与既有键盘修饰组合。游戏未运行；已安装ModMenu差异3份、QoL差异2份，全部7/3份随包文件字节核对一致，DLL及声明与构建/源码一致；个人配置未改，不上传/推送，未做手柄实机验证。

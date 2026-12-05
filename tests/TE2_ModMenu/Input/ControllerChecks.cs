@@ -121,6 +121,10 @@ internal static class ControllerChecks
         check(patches.Methods.Count(m=>m.CustomAttributes.Any(a=>a.AttributeType.Name=="HarmonyPrefix"))==3,"built DLL contains unified panel and input capture hooks");
         bool Calls(string type,string method,string called)=>plugin.MainModule.Types.Single(t=>t.Name==type).Methods.Single(m=>m.Name==method).Body.Instructions.Any(i=>i.Operand is MethodReference r&&r.Name==called);
         check(Calls("ControllerBindingEditor","Display","GetIconData"),"glyph lookup uses actual physical element");
+        var editor=plugin.MainModule.Types.Single(t=>t.Name=="ControllerBindingEditor");
+        check(Convert.ToSingle(editor.Fields.Single(f=>f.Name=="CaptureSeconds").Constant)==3f,"the controller recording session has a three-second upper limit");
+        check(!editor.Methods.Single(m=>m.Name=="Conflict").Body.Instructions.Any(i=>i.OpCode.Code==Mono.Cecil.Cil.Code.Stfld&&i.Operand is FieldReference f&&f.Name=="_deadline"),"conflicting input cannot restart or extend the three-second recording deadline");
+        check(new[]{"Tick","Poll"}.All(name=>editor.Methods.Single(m=>m.Name==name).Body.Instructions.Any(i=>i.Operand is FieldReference f&&f.Name=="_deadline")),"normal dialog updates and capture polling both enforce that same deadline");
         check(Calls("ControllerBindingEditor","BeginCapture","Show"),"recording dialog reopens after native Confirm hides it");
         check(plugin.MainModule.Types.Single(t=>t.Name=="ControllerBindingEditor").Methods.Single(m=>m.Name=="Poll").Body.Instructions.Any(i=>i.Operand is FieldReference f&&f.Name=="Focused"),"recording honors application focus");
         check(Calls("BindingEditor","Poll","DesktopKey"),"built keyboard editor rejects joystick KeyCodes");

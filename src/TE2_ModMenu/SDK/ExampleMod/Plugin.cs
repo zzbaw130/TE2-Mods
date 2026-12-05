@@ -22,6 +22,8 @@ namespace ExampleMod
   // with that UI's owning player; the framework handles devices and input gates.
   public static float ReadPreviewAxis(Rewired.Player player)
   {return InputApi.Read(player,"ExampleMod","PreviewAxis").Value;}
+  // Physical defaults can use gamepad:LeftStickPress (LS/L3) or
+  // gamepad:FaceWest (Xbox X / PS Square / Switch Y), without button indices.
   // This JSON action is controller-only; scope gates still require validating ownership.
   public static InputActionState ReadInventoryInput(Rewired.Player player)
   {return InputApi.Read(player,"ExampleMod","InspectSelectedItem");}

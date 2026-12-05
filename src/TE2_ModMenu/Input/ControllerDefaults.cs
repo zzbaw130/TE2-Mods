@@ -10,7 +10,7 @@ namespace TE2_ModMenu
     {
         internal const string Prefix="gamepad:";
         internal static bool Known(string role)
-        {return role=="FaceNorth"||role=="LeftShoulder"||role=="RightShoulder"||role=="RightStickPress"||role=="RightStickUp"||role=="RightStickDown"||role=="RightStickHorizontal"||role=="RightStickVertical"||role=="DPadLeft"||role=="DPadRight";}
+        {return role=="FaceNorth"||role=="FaceWest"||role=="LeftShoulder"||role=="RightShoulder"||role=="LeftStickPress"||role=="RightStickPress"||role=="RightStickUp"||role=="RightStickDown"||role=="RightStickHorizontal"||role=="RightStickVertical"||role=="DPadLeft"||role=="DPadRight";}
         internal static void Validate(string value)
         {if(value!=null&&value.StartsWith(Prefix,StringComparison.Ordinal)&&!Known(value.Substring(Prefix.Length)))throw new FormatException("Unknown gamepad default: "+value);}
         private static string Normalize(string value)
@@ -24,8 +24,12 @@ namespace TE2_ModMenu
                 case "FaceNorth":
                     element=Find(joystick.ButtonElementIdentifiers,"Action Top","Action Upper","North Button","Triangle");
                     if(element==null){string hardware=Normalize(joystick.hardwareIdentifier);bool nintendo=hardware.Contains("switch")||hardware.Contains("nintendo");element=Find(joystick.ButtonElementIdentifiers,nintendo?"X":"Y");}break;
+                case "FaceWest":
+                    element=Find(joystick.ButtonElementIdentifiers,"Action Left","Action West","West Button","Square");
+                    if(element==null){string hardware=Normalize(joystick.hardwareIdentifier);bool nintendo=hardware.Contains("switch")||hardware.Contains("nintendo");element=Find(joystick.ButtonElementIdentifiers,nintendo?"Y":"X");}break;
                 case "LeftShoulder":element=Find(joystick.ButtonElementIdentifiers,"Left Shoulder","Left Shoulder Button","Left Bumper","LB","L1","L");break;
                 case "RightShoulder":element=Find(joystick.ButtonElementIdentifiers,"Right Shoulder","Right Shoulder Button","Right Bumper","RB","R1","R");break;
+                case "LeftStickPress":element=Find(joystick.ButtonElementIdentifiers,"Left Stick Button","Left Stick Click","Left Stick Press","Left Stick","Left Thumbstick Button","Left Thumb Button","Left Thumb","L3","LS");break;
                 case "RightStickPress":element=Find(joystick.ButtonElementIdentifiers,"Right Stick Button","Right Stick Click","Right Stick Press","Right Stick","Right Thumbstick Button","Right Thumb Button","Right Thumb","R3","RS");break;
                 case "DPadLeft":case "DPadRight":
                     element=role=="DPadLeft"?Find(joystick.ButtonElementIdentifiers,"D-Pad Left","DPad Left","Hat Left"):Find(joystick.ButtonElementIdentifiers,"D-Pad Right","DPad Right","Hat Right");

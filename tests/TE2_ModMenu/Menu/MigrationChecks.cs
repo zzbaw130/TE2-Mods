@@ -67,6 +67,8 @@ partial class Program
         action.PlayerPressed(new InputActionEvent());Check(UnifiedActionFixture.Calls==1,"typed handler receives the unified input event");
         Fails(()=>ExternalBindings.Parse(json.Replace("\"axis\"","\"unknown\""),"fixture",Assembly.GetExecutingAssembly()),"unknown logical input kind is rejected");
         Check(ExternalBindings.Parse(json.Replace("\"Tag\"","\"gamepad:LeftShoulder\""),"fixture",Assembly.GetExecutingAssembly())[0].ControllerDefault=="gamepad:LeftShoulder","semantic controller defaults are accepted without per-device button numbers");
+        foreach(string role in new[]{"gamepad:LeftStickPress","gamepad:FaceWest"})
+            Check(ExternalBindings.Parse(json.Replace("\"Tag\"","\""+role+"\""),"fixture",Assembly.GetExecutingAssembly())[0].ControllerDefault==role,"item action semantic default parses through the public manifest loader: "+role);
         Fails(()=>ExternalBindings.Parse(json.Replace("\"Tag\"","\"gamepad:Typo\""),"fixture",Assembly.GetExecutingAssembly()),"unknown semantic controller defaults are rejected");
         string scoped=json.Replace("\"page\":\"map\"","\"page\":\"game\",\"scopes\":[\"inventoryHud\",\"inventoryPanel\"]");
         Check(ExternalBindings.Parse(scoped,"fixture",Assembly.GetExecutingAssembly())[0].Scopes==(InputUseScope.InventoryHud|InputUseScope.InventoryPanel),"JSON declares reusable focus scopes independently of input pages");

@@ -29,7 +29,7 @@ name/nameKey 控制显示名，不改身份；动作列表显示“模组名-动
 default 为键鼠初始快捷键，例如 F10、P + LeftControl、Mouse1；省略或 None 表示未绑定。
 controllerDefault 为可选的原版 Rewired 动作名，例如 Tag 或 UI_Submit。它从该玩家该手柄的现有原生映射解析默认物理输入；不写死 Xbox/PS/Switch 的按钮编号。
 省略或 None 表示手柄初始未绑定，玩家仍能在设置中绑定。原版没有该动作或映射时也保持未绑定。
-1.13.0起也可声明硬件语义默认值：gamepad:LeftShoulder、gamepad:RightShoulder、gamepad:RightStickPress、gamepad:RightStickUp、gamepad:RightStickDown、gamepad:DPadLeft、gamepad:DPadRight。
+支持硬件语义默认值：gamepad:LeftShoulder、gamepad:RightShoulder、gamepad:LeftStickPress、gamepad:RightStickPress、gamepad:FaceWest、gamepad:RightStickUp、gamepad:RightStickDown、gamepad:DPadLeft、gamepad:DPadRight。
 例如 "controllerDefault":"gamepad:LeftShoulder"。JSON和InputActionOptions.ControllerDefault使用相同格式；未知语义名称会报错。
 语义通过实际Rewired物理元素名称解析，支持Xbox肩键/PS的L1、R1、R3/Switch肩键等别名及按钮/轴形式的十字键，不共用物理编号；右摇杆上下沿用原生垂直轴方向约定。原生硬件定义缺少可识别名称时保持未绑定，不猜其他厂商编号。
 这些值只是默认值，显式改绑和清空优先；恢复默认后才重新采用声明值，提示仍按实际绑定查原生图标。
@@ -197,3 +197,7 @@ gamepad:FaceNorth是顶部面键语义默认值：Xbox Y、PS三角、Switch X�
 同版本默认映射修正：游戏页隐藏的 TertiaryInteraction 与键鼠默认规则一致，继承/原生默认改为未绑定，避免残留的顶部面键先吞掉制作快捷键；显式保存的手柄键位不覆盖。附近物体互动与菜单快捷键的消费先后由业务处理，QoL在游戏页为制作/档案/日志/地图/暂停保留完整按键周期，HUD/tooltip浏览仍先消费自己的输入；框架不全局禁用场景互动。
 
 原生轮询的场景查询：InputApi.IsScope(player,InputUseScope.World / InventoryHud / InventoryPanel / Menu / Map) 使用与声明动作scopes相同的实时判定，支持标志组合；没有有效玩家返回false。游戏页区分该玩家手柄实际选中物体与鼠标最上层命中，物品面板按随身/交互上下文判断。该接口只查询使用场景，仍须由业务检查生命周期、失焦、对话框及释放保护。绕过InputApi.Read直接读取GetButton/GetAxis时，必须自行检查此场景，否则“允许同键、不同场景”的声明无法阻止自己的原生轮询穿透。ExampleMod.ReadWorldTag提供可选查询示例，不自动接管游戏标记；QoL多标记同时遵守此查询及HUD/tooltip松开保护。
+
+物品操作默认位置：gamepad:LeftStickPress为左摇杆按下（Xbox LS、PS L3、Switch左摇杆按下）；gamepad:FaceWest为物理左侧面键（Xbox X、PS方块、Switch Y），优先按原生元素语义/形状解析，再按设备字母布局匹配。两者适用于JSON与InputActionOptions.ControllerDefault，未知元素保持未绑定；不会覆盖显式个人改键或解绑，恢复默认/继承时采用新默认。
+手柄改键从进入录入开始最长3秒；冲突只重新等待松开及选键，不延长本次截止时间。超时继续使用原有关闭和焦点恢复流程，仅允许当前手柄录入；键鼠录入时限不变。
+现有组合能力：键盘录入、KeyBinding保存/轮询及原生映射已有Ctrl/Shift/Alt/Command等修饰键加一个主键的基础支持，可同时按多个修饰键。鼠标录入当前忽略修饰键，任意两个普通键和手柄组合键尚未实现。组合扩展还需统一处理主键单独动作与组合动作的优先级、录入等待、冲突及提示；不要据此声明手柄组合支持。

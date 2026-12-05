@@ -8,6 +8,7 @@ namespace TE2_ModMenu
 {
     internal sealed class ControllerBindingEditor
     {
+        private const float CaptureSeconds=3f;
         private sealed class Row:ControllerBindingRow
         {
             public Row(){}
@@ -128,9 +129,9 @@ namespace TE2_ModMenu
             if(_dialog==null){_restoreTarget=_returnTarget;_returnTarget=null;_editing=null;BindingCaptureLock.SuppressCancel();return;}
             _dialog.SetGamerForEventSystem(_menu.CurrentGamer,_menu.CachedEventSystem);
             _wasActive=false;
-            var original=Read(_editing.Targets[0]);_capture=new ControllerInputCapture(_joystick,_editing.FullAxis,original.Invert);_deadline=Time.realtimeSinceStartup+12;_frame=Time.frameCount;
-            _dialog.Initialize(false,false,false,"设置手柄按键",_editing.Name+"：先松开按键和摇杆，再"+(_editing.FullAxis?"推动要绑定的摇杆轴":"按下手柄按键或推动摇杆")+"。只接受此手柄输入；12秒无操作自动取消。",string.Empty,string.Empty,string.Empty,T17DialogBox.Symbols.Keybinding,false,false,ErrorDialogHandler.Type.None);
-            BindingDialogView.Configure(_dialog,"设置手柄按键",_editing.Name+"：先松开按键和摇杆，再"+(_editing.FullAxis?"推动要绑定的摇杆轴":"按下手柄按键或推动摇杆")+"。只接受此手柄输入；12秒无操作自动取消。",null,null,null);
+            var original=Read(_editing.Targets[0]);_capture=new ControllerInputCapture(_joystick,_editing.FullAxis,original.Invert);_deadline=Time.realtimeSinceStartup+CaptureSeconds;_frame=Time.frameCount;
+            _dialog.Initialize(false,false,false,"设置手柄按键",_editing.Name+"：先松开按键和摇杆，再"+(_editing.FullAxis?"推动要绑定的摇杆轴":"按下手柄按键或推动摇杆")+"。只接受此手柄输入；3秒内未完成绑定自动取消。",string.Empty,string.Empty,string.Empty,T17DialogBox.Symbols.Keybinding,false,false,ErrorDialogHandler.Type.None);
+            BindingDialogView.Configure(_dialog,"设置手柄按键",_editing.Name+"：先松开按键和摇杆，再"+(_editing.FullAxis?"推动要绑定的摇杆轴":"按下手柄按键或推动摇杆")+"。只接受此手柄输入；3秒内未完成绑定自动取消。",null,null,null);
             _dialog.OnConfirm=null;_dialog.OnDecline=null;_dialog.OnCancel=null;_dialog.OnUpdate=Poll;BindingCaptureLock.Begin(_joystick);_dialog.Show();
         }
         private static bool NativeShared(Row a,Row b)
@@ -153,9 +154,9 @@ namespace TE2_ModMenu
         }
         private void Conflict(T17DialogBox dialog,string name)
         {
-            dialog.Initialize(false,false,false,"按键冲突","活动界面已由“"+name+"”使用该输入，请松开后选择其他输入。12秒无操作自动取消。",string.Empty,string.Empty,string.Empty,T17DialogBox.Symbols.Warning,false,false,ErrorDialogHandler.Type.None);
-            BindingDialogView.Configure(dialog,"按键冲突","活动界面已由“"+name+"”使用该输入，请松开后选择其他输入。12秒无操作自动取消。",null,null,null);
-            dialog.OnUpdate=Poll;_capture=new ControllerInputCapture(_joystick,_editing.FullAxis,Read(_editing.Targets[0]).Invert);_frame=Time.frameCount;_deadline=Time.realtimeSinceStartup+12;
+            dialog.Initialize(false,false,false,"按键冲突","活动界面已由“"+name+"”使用该输入，请在剩余录入时间内松开并选择其他输入；超时自动取消。",string.Empty,string.Empty,string.Empty,T17DialogBox.Symbols.Warning,false,false,ErrorDialogHandler.Type.None);
+            BindingDialogView.Configure(dialog,"按键冲突","活动界面已由“"+name+"”使用该输入，请在剩余录入时间内松开并选择其他输入；超时自动取消。",null,null,null);
+            dialog.OnUpdate=Poll;_capture=new ControllerInputCapture(_joystick,_editing.FullAxis,Read(_editing.Targets[0]).Invert);_frame=Time.frameCount;
         }
         internal void Close()
         {

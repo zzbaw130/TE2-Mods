@@ -277,7 +277,7 @@
       ],
       "default": "Mouse2",
       "pollOnly": true,
-      "controllerDefault": "None",
+      "controllerDefault": "gamepad:LeftStickPress",
       "scopes": [
         "inventoryHud",
         "inventoryPanel"
@@ -331,7 +331,7 @@
         "Block"
       ],
       "nameKey": "Actions.UseBackpackConsumable",
-      "controllerDefault": "None",
+      "controllerDefault": "gamepad:FaceWest",
       "scopes": [
         "inventoryHud"
       ]
