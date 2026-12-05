@@ -2,7 +2,7 @@ using TE2_Qol;
 using UnityEngine;
 using Mono.Cecil;
 
-static class Program
+static partial class Program
 {
     static int count;
     static void Check(bool condition,string message){if(!condition)throw new Exception(message);count++;}
@@ -80,6 +80,7 @@ static class Program
     }
     static void Main(string[] args)
     {
+        if(args.Contains("--map-footer")){MapFooter();return;}
         if(args.Contains("--storage-layout")){StorageLayout();return;}
         var gate=new LayoutRefreshGate();
         Check(gate.NeedsRefresh(1,true),"first display reflows");gate.Complete(1);

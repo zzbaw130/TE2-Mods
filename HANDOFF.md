@@ -37,7 +37,7 @@
 | 项目 | 当前发行版本 | 说明 |
 | --- | --- | --- |
 | TE2_ModMenu | 1.13.0 | 修复改键弹窗B返回/焦点及重复关闭，语义化手柄默认值、地图默认映射 |
-| TE2_Qol | 1.36.0 | 右摇杆步进缩放、肩键显隐、统一中键/右摇杆按下的选定NPC操作 |
+| TE2_Qol | 1.36.1 | 地图底栏按溢出缩小文字/图标，右摇杆恢复原版连续缩放 |
 | TE2_ChatCheat | 1.5.0 | 聊天 add 指令和统一 Start/Stop |
 | TE2_Lan | 1.3.2 | 中文入口“自定义”，一个目标地址/端口 |
 | TE2_LanServer | 1.0.4 | 独立 Photon 后端，固定 SDK 4.1.1.9 |
@@ -531,3 +531,14 @@ ToggleNpcNames默认gamepad:LeftShoulder，ToggleLandmarks默认gamepad:RightSho
 正式ModMenu/QoL和源码/发行SDK示例Release构建0警告0错误；输入324、控制器配置/弹窗40、迁移/SDK45、文本28、菜单声明/事务122、地图43，共602项相关离线检查通过。新增实际关闭适配器的Cancel/Decline单次Hide、排队释放、B抑制恢复；不同编号的Xbox/PS/Switch语义解析、原生上下方向、肩键备用槽清理、显式覆盖/解绑保留、扳机来源录入约束，以及校准轴/重复输入源；摇杆缩放回中/死区/重复/反向/步长和单一NPC输入路径。替身和IL/几何检查不代替Unity手柄实测，本次游戏仍为旧运行会话，未声称现场复测通过。
 
 版本ModMenu1.13.0、QoL1.36.0，SDK/QoL依赖和两个累计简短中文changelog同步，仅更新两个release/steam包。最终重建去掉发行SDK编译产生的bin/obj，核对包版本、依赖、SDK源码一致及无个人配置/日志/临时文件；源码、测试和说明形成本地Git提交，个人上传脚本差异保留。
+
+
+## QoL 1.36.1：地图底栏自适应与原版连续缩放（2026-12-05）
+
+用户要求地图提示放不下时自适应缩字，右摇杆恢复原版连续缩放；本次不调整缩放速度或尺度，只说明加快连续缩放需改什么。基线4f60789，保留release/upload_steam.py个人差异，不读内容、不暂存；ModMenu保持1.13.0，依赖不变。仅构建发行包，未安装、启动/关闭游戏、AutoLoad同步、上传或推送。
+
+新增MapLegendFit/MapLegendLayout，仅处理Legend08与Legend08_PC。原生CheckMarkup(string)完成后按已解析的键名、翻译和inline quad测量实际宽高，限制到提示栏矩形与屏幕/所属Canvas相机可视范围；能放下保留原字号，溢出选择最大可用字号，同时按比例调整quad size和ImageData.Size，保留图标宽高比。测量按内容/原生字号/区域缓存，原生每次重解析前恢复图标基准，避免连续缩小；复用图标状态，不逐帧分配整套记录。改键/设备/翻译变化和分辨率/父区域变化重新适配；共用提示栏切到其他菜单前、隐藏/清理时恢复原生样式与图标，不把地图字号带到其他页面。不新增配置或迁移。
+
+删除MapZoomRepeat/MapZoomState。鼠标滚轮仍在地图命中范围内使用MapZoomMath及原“地图/鼠标缩放量”；MapControls.NativeButton只排除Mouse，手柄与键盘重新交回MainMap.Update的原生Held连续缩放及声音/上下限。未写m_mapZoomSpeed、m_MinMapZoom、m_MaxMapZoom或修改UV换算。原版每帧缩放变化为m_mapZoomSpeed乘UpdateManager.deltaTime（原有暂停地图补丁仍使用未缩放时间），要加快连续缩放应调m_mapZoomSpeed；源码初始2f可被场景/预制体覆盖，不能断言运行值，倍率增加不改变缩放范围。
+
+QoL正式Release构建0警告0错误；Sources --input-prompts 39项、Resize --map-footer 19项，共58项相关离线检查通过，覆盖文本/图标同比例适配及恢复、长键名与高度约束、原生解析/共享页清理、鼠标步进与控制器原生连续路径。更新说明、测试入口、累计中文changelog及版本1.36.1；发行DLL实际BepInPlugin1.36.1、ModMenu依赖1.13.0，检查两个发行目录无bin/obj/个人cfg/log/tmp。未进行Unity手柄实测；游戏已安装版本仍以上述一次性安装记录为准。
