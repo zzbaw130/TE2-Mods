@@ -562,3 +562,14 @@ MapControls.NativeButton在当前输入为手柄时直接返回原版Rewired.Pla
 用户明确要求安装最新版ModMenu与修复后的QoL1.36.1，再测试右摇杆连续缩放及键鼠/手柄底栏适配，暂不上传。已从当前release/steam的两个插件目录复制全部10个文件（含声明、QoL说明、ModMenu SDK）到游戏BepInEx/plugins各自目录；发行DLL事先逐字节确认与最新Release构建一致，安装后全部文件与发行源逐字节一致，Cecil核对实际游戏BepInPlugin为ModMenu1.13.0、QoL1.36.1，包含a757f18的同功能修复。未安装预览图、加载器或其他模组，未清理目录。
 
 安装前未检测到TheEscapists2进程，未启动/关闭游戏。安装前后BepInEx/config下全部7个现有文件的路径及字节保持一致；未修改存档、个人配置或上传脚本。未执行Steam上传、AutoLoad同步、推送；累计changelog仍待上传。此次只核对安装与版本，不重复运行业务回归或声称手柄实测通过，实机效果等待用户反馈。后续普通构建仍不自动安装。
+
+
+## QoL 1.36.1 同功能修复：主菜单空白的已销毁文本钩子回归（2026-12-05）
+
+用户安装后启动游戏，截图主菜单内容空白。基线9fc99c2，只保留release/upload_steam.py个人差异，不读取或暂存；同功能修复保持QoL1.36.1、ModMenu1.13.0，不上传/推送。BepInEx日志证实加载新1.36.1并成功注册补丁；实际异常在TheEscapists2_Data/output_log.txt：NullReferenceException -> UnityEngine.Component.GetComponentFastPath -> MapLegendPatches.Before -> T17Text.CheckMarkup -> SetGamerForEventSystem -> RootMenu.Show -> FrontEndFlow.Update，每帧重复，导致菜单初始化中断。这是本轮新增底栏补丁引入的回归，与配置或手柄映射无关。
+
+原生CheckMarkup(string)本来先执行Unity的this==null检查，允许已销毁组件的托管引用直接返回；Harmony prefix在原生检查之前执行。新增补丁漏掉同样检查，在非地图文本分支先GetComponent，访问了销毁的Unity对象；postfix在原生提前返回后也仍会执行。将MapLegendPatches拆为独立生产源文件，prefix及postfix均先使用Unity重载的==null检查，再读取标签/查组件；不跳过原生方法，保留地图适配和共享页面恢复逻辑。
+
+正式Release构建0警告0错误；Sources --input-prompts 51项、Resize --map-footer 24项，共75项相关离线检查通过。新增Sources直接编译生产钩子，替换Unity对象生命期边界，执行托管null、非null引用但Unity对象已销毁、日志对应的前端标签原生提前返回、已销毁地图标签、有效主菜单正常执行、有效键鼠/手柄地图适配、共享标签恢复、prefix后销毁而postfix跳过等11项回归。未把替身验证写作Unity启动/地图实测通过。
+
+检测到游戏进程仍在运行，已请求用户正常退出后安装修复包；未代为结束或启动游戏。文档和累计简短中文changelog同步更新，未改配置身份、速度或尺度。安装状态以后续记录为准。

@@ -1,6 +1,12 @@
 using System.Reflection;
 using System.Text.Json;
-namespace HarmonyLib { public static class AccessTools {public static FieldInfo Field(Type type,string name){return type.GetField(name,BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public);}} }
+namespace HarmonyLib {
+ public class HarmonyPatch:Attribute {} public class HarmonyPrefix:Attribute {} public class HarmonyPostfix:Attribute {} public class HarmonyTargetMethod:Attribute {}
+ public static class AccessTools {
+  public static FieldInfo Field(Type type,string name){return type.GetField(name,BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public);}
+  public static MethodInfo Method(Type type,string name,Type[] parameters){return type.GetMethod(name,BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public,null,parameters,null);}
+ }
+}
 public struct Vector3 {public float x;}
 public class Transform {public Vector3 position;}
 public class GameObject {public bool activeInHierarchy=true;}

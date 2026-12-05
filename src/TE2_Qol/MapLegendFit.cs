@@ -85,15 +85,4 @@ namespace TE2_Qol
         private void OnDisable(){Restore();}
         private void OnDestroy(){bool active=_active;Restore();if(active&&_text!=null&&_text.m_ImagesAttached!=null&&MapLegendLayout.Relevant(_text.m_LocalizationTag)){_restoring=true;_text.Convert();}}
     }
-    [HarmonyPatch]
-    internal static class MapLegendPatches
-    {
-        [HarmonyTargetMethod]private static MethodBase Target(){return AccessTools.Method(typeof(T17Text),"CheckMarkup",new[]{typeof(string)});}
-        [HarmonyPrefix]private static void Before(T17Text __instance)
-        {
-            if(MapLegendLayout.Relevant(__instance.m_LocalizationTag))MapLegendFit.Get(__instance).BeforeParse();
-            else{var fit=__instance.GetComponent<MapLegendFit>();if(fit!=null)fit.Restore();}
-        }
-        [HarmonyPostfix]private static void After(T17Text __instance){if(MapLegendLayout.Relevant(__instance.m_LocalizationTag))MapLegendFit.Get(__instance).Parsed();}
-    }
 }

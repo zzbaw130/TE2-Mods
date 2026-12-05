@@ -17,6 +17,7 @@ internal static class MapPromptChecks
         }
         Check(MapTextPolicy.Rewrite("Unrelated","original",s=>s)=="original","unrelated native text stays unchanged");
         MapControllerChecks.Run(Check);
+        MapLegendHookChecks.Run(Check);
         Console.WriteLine("PASS "+count+" shared map prompt checks");
     }
 }
