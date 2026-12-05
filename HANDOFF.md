@@ -704,3 +704,8 @@ Release构建0警告0错误；Tooltip57项直接执行生产浏览器/输入隔�
 - ControllerBindingEditor录入最长3秒，自初次BeginCapture固定截止；Conflict不再延长截止时间，更新正文文案，沿用关闭/焦点恢复及松开保护。键鼠录入时限未变。
 - 组合键现状：Keyboard KeyBinding已有主键+ModifierKeyFlags的保存、录入、轮询和原生ElementAssignment映射；支持Ctrl/Shift/Alt/Command等多修饰键。Capture(Mouse*)刻意清除修饰键，普通双键未支持。手柄j1格式仅单元素/轴，ControllerInputCapture取首个输入，Assignment与图标也是单元素；扩展可行但需保存兼容、录入、冲突、图标、多动作优先级及原版动作转发共同改造。后续应保留旧单键格式，只给新组合扩展表示；当前没有实现或承诺已有手柄组合功能。
 - 验证/安装：Release及SDK示例构建0警告0错误；Input390、迁移/声明/SDK53共443项相关离线检查通过，含三品牌物理位置、声明默认值加载、显式改键/解绑保留、恢复默认、固定3秒截止与既有键盘修饰组合。游戏未运行；已安装ModMenu差异3份、QoL差异2份，全部7/3份随包文件字节核对一致，DLL及声明与构建/源码一致；个人配置未改，不上传/推送，未做手柄实机验证。
+
+## 2026-12-06：ModMenu/QoL 精简更新说明并准备Steam更新
+- 用户明确授权精简VDF changenote、提交Git并将当前两个模组更新Steam，覆盖此前本轮不上传限制；范围为ModMenu 1.14.0（3850261406）与QoL 1.37.0（3850262117），使用现有Update VDF，仅更新内容和changenote，保留其他条目设置。不推送Git远端、不改其他模组。
+- 两份中文说明按功能归并压缩，保留累计未上传改动要点；未变更版本、DLL或玩法。发行DLL/声明与最新构建/源码逐字节一致，BepInPlugin版本核对正确，包内无个人配置/日志/构建缓存。QoL临时消耗品诊断仍在，用户未要求删除。
+- upload_steam.py双模组dry-run已确认选中两份Update及正确ID；个人上传账号设置未读取/暂存。先提交精简后的VDF，再执行一次SteamCMD批量更新，实际结果另行记录。
