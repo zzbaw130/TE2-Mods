@@ -24,6 +24,7 @@ namespace TE2_Qol
 
         internal static void BeforeUpdate(PlayerInventoryMenu menu)
         {
+            if(menu!=null&&TooltipControllerBrowser.Blocks(menu.CurrentGamePlayer))return;
             InventoryDiscardInput state;
             if(!States.TryGetValue(menu,out state)||state==null)
             {
@@ -35,6 +36,7 @@ namespace TE2_Qol
         }
         internal static bool HiddenButtonDown(Rewired.Player input,string action,PlayerInventoryMenu menu)
         {
+            if(TooltipControllerBrowser.Blocks(input))return false;
             InventoryDiscardInput state;
             if(action=="UI_PutIntoHidden"&&StorageUiAccess.BlockBackpackSecondary(menu))return false;
             if(action=="UI_PutIntoHidden"&&States.TryGetValue(menu,out state)&&state!=null&&state._suppress)

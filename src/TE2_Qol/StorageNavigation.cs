@@ -33,6 +33,7 @@ namespace TE2_Qol
         {foreach(var view in Views)if(view!=null&&view._menu!=null){var info=Information(view._menu);if(info.m_PlayerInventoryMenu==menu)view._dirty=true;}}
         internal static void Advance(Player player)
         {
+            if(TooltipControllerBrowser.Blocks(player))return;
             if(player==null||player.m_Gamer==null||!player.m_Gamer.IsLocal())return;
             foreach(var view in Views){
                 if(view==null||!view.isActiveAndEnabled||view._menu==null||!view._menu.HasPerformedFirstTimeInitialise())continue;
@@ -56,7 +57,7 @@ namespace TE2_Qol
             var target=InputApi.GetUiTarget(input);var selected=target!=null?target.GetComponentInParent<InventoryItem>():null;int current=HudBrowseMath.Outside;
             int count=Mathf.Min(_bag.Length-1,Plugin.BackpackCapacity());
             for(int i=-1;i<count;i++)if(_bag[i+1]==selected){current=i;break;}
-            int next=HudBrowseMath.WithHand(count,CapacityPolicy.Columns,current,direction,true,Valid(HudBrowseMath.Hand),Valid);
+            int next=HudBrowseMath.WithHand(count,CapacityPolicy.Columns,current,direction,true,Valid(HudBrowseMath.Hand),Valid,Plugin.BackpackCapacity()==CapacityPolicy.Columns);
             if(Valid(next))InputApi.FocusUi(input,_bag[next+1].gameObject);
         }
         private bool Valid(int index)
@@ -92,6 +93,8 @@ namespace TE2_Qol
                 var slots=BackpackItems.GetValue(info.m_PlayerInventoryMenu) as InventoryItem[];
                 var hand=slots!=null&&slots.Length>0&&slots[0]!=null?slots[0].InteractableElement:null;
                 if(hand!=null&&hand.gameObject.activeInHierarchy){
+                    int across=PanelNavigationMath.Nearest(lp,le,(Vector2)_menu.transform.InverseTransformPoint(hand.transform.position),true);
+                    if(across>=0)Connect(hand,left[across],true,false);
                     var top=PanelNavigationMath.Edge(bp,false,true);
                     foreach(int i in top)Connect(bag[i],hand,false,false);
                     int next=PanelNavigationMath.Nearest(bp,top,(Vector2)_menu.transform.InverseTransformPoint(hand.transform.position),false);

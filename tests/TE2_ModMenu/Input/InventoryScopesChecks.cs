@@ -22,6 +22,9 @@ internal static class InventoryScopesChecks
         check(InputConflicts.Controller(player,pad,consume,chosen,_=>"inherit")==null,"hidden UI_Save in the shared UI map cannot block a HUD action on X");
         map.Elements.Add(Button(502));
         check(InputConflicts.Controller(player,pad,consume,chosen,_=>"inherit")==null,"world interaction and HUD consumption may share a physical button");
+        foreach(var pair in new[]{(507,"CombatTargetting"),(508,"Tag"),(509,"ShowNamePlates")}){ReInput.mapping.Actions.Add(new InputAction{id=pair.Item1,name=pair.Item2});map.Elements.Add(Button(pair.Item1));}
+        check(InputConflicts.Controller(player,pad,consume,chosen,_=>"inherit")==null,"a stick press used by combat lock or world tagging is separate from focused-item input");
+        check(!ActionScopes.CanConflict("交互",consume.Id,"CombatTargetting")&&!ActionScopes.CanConflict("游戏",consume.Id,"CombatTargetting"),"native lock-on is excluded by both page and focused-item scene checks");
         map.Elements.Add(Button(503));
         check(InputConflicts.Controller(player,pad,consume,chosen,_=>"inherit")!=null,"a simultaneous HUD drop action still reports a real overlap");
         consume.SharedInputWith=new[]{"UI_Drop"};
@@ -49,6 +52,11 @@ internal static class InventoryScopesChecks
         check(!InputApi.Available(player,consume),"a HUD-scoped action is unavailable without a HUD target");
         var hud=new GameObject("HUD");hud.AddComponent<PlayerInventoryHUD>();var slot=new GameObject("slot");slot.transform.SetParent(hud.transform,false);events.SetSelectedGameObject(slot);
         check(InputApi.Available(player,consume),"the owning controller's HUD selection activates its declared action scope");
+        consume.ControllerOnly=true;player.controllers.Last=player.controllers.Mouse;check(!InputApi.Available(player,consume),"controller-only actions cannot become available from keyboard or mouse focus");player.controllers.Last=pad;check(InputApi.Available(player,consume),"the same controller-only declaration remains available to its owning pad");consume.ControllerOnly=false;
+        pad.ButtonElementIdentifiers.Add(new ControllerElementIdentifier{id=43,name="Y"});check(ControllerDefaults.Resolve(player,pad,"FaceNorth").Element==43,"Xbox tooltip entry uses the labeled Y element instead of a fixed index");
+        var ps=new Joystick{id=700,hardwareIdentifier="Wireless Controller"};ps.ButtonElementIdentifiers.Add(new ControllerElementIdentifier{id=77,name="Triangle"});
+        var sw=new Joystick{id=701,hardwareIdentifier="Nintendo Switch Pro Controller"};sw.ButtonElementIdentifiers.Add(new ControllerElementIdentifier{id=81,name="X"});sw.ButtonElementIdentifiers.Add(new ControllerElementIdentifier{id=82,name="Y"});
+        check(ControllerDefaults.Resolve(player,ps,"FaceNorth").Element==77&&ControllerDefaults.Resolve(player,sw,"FaceNorth").Element==81,"PS Triangle and Switch top X provide the same physical north-face default");
         InputApi.FocusUi(player,slot);check(events.currentSelectedGameObject==slot&&events.m_RewiredInputModule.m_LastControllerSelected==slot,"public focus handoff synchronizes native restoration references");
         InputApi.FocusUi(player,null);check(events.currentSelectedGameObject==null&&events.m_RewiredInputModule.m_LastControllerSelected==null,"leaving HUD browsing clears both current and cached focus");
         BindingRuntime.RestoreAll();player.controllers.maps.All.Clear();

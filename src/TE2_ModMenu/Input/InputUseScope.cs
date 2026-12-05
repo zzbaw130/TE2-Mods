@@ -32,7 +32,7 @@ namespace TE2_ModMenu
         }
         private static bool WorldOnly(string action)
         {
-            switch(action){case "PrimaryInteraction":case "Pickup":case "Open":case "SecondaryInteraction":case "TertiaryInteraction":case "Use":case "Attack":case "Block":case "StopInteraction":return true;default:return false;}
+            switch(action){case "PrimaryInteraction":case "Pickup":case "Open":case "SecondaryInteraction":case "TertiaryInteraction":case "Use":case "Attack":case "Block":case "StopInteraction":case "CombatTargetting":case "Tag":case "ShowNamePlates":return true;default:return false;}
         }
         internal static InputUseScope Native(string context,string action)
         {

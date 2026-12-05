@@ -9,6 +9,7 @@
 | TE2_ModMenu/Menu | ModMenuChecks.csproj | 配置菜单、事务、文本输入 |
 | TE2_ModMenu/Input | BindingGroupsChecks.csproj | 键鼠分组、映射和上下文；手柄档案隔离、设备切换、轴与按钮录入、松开保护、临时映射及原版保存恢复、右侧图标替换／分页焦点／精简合并行、实际DLL原生入口检查、物品场景冲突/运行时门控、手柄独有切换键默认值、制作入口补充映射及右摇杆语义读取；不再需要外部临时目录参数 |
 | TE2_Qol/Sources | QolSourceChecks.csproj | 来源策略/分类/词条，保留原版提取的两个小型fixture |
+| TE2_Qol/Tooltip | TooltipChecks.csproj | 直接编译生产tooltip浏览控制器，用引擎边界替身执行四向选择、逐层进入/返回、追踪目标、返回松开保护、来源物品变化、弹窗/切设备/离页及停用清理；不启动Unity |
 | TE2_Qol/Pause | PauseChecks.csproj | 仅保留当前PauseState的权威、修订、过期/非法载荷校验 |
 | TE2_Qol/Native | 3个verify-*.ps1 | NPC页签、提示布局、只读追踪原生接口检查 |
 | TE2_Qol/Vendors | VendorRecoveryChecks.csproj | 商人恢复控制器的房主补齐、原生限制、客机延迟恢复及过期取消 |
@@ -20,7 +21,7 @@
 | CrossMod/Lifecycle | LifecycleChecks.csproj | 通用启停与QoL/ChatCheat协作、在线收尾/恢复 |
 | Shared | TestPaths.cs，无独立项目 | 定位仓库及每模组的固定工作目录 |
 
-共12个csproj、3个PowerShell检查，以及独立的Python发布检查。根Directory.Build.props统一RepoRoot/GameDir与共享辅助代码引用；项目引用用RepoRoot定位，不再靠固定的父目录层数。工作输出放work/<模组名>/<suite>；CrossMod输出放work/CrossMod。不要并发执行会重置同一工作子目录的同套检查。
+共13个csproj、3个PowerShell检查，以及独立的Python发布检查。根Directory.Build.props统一RepoRoot/GameDir与共享辅助代码引用；项目引用用RepoRoot定位，不再靠固定的父目录层数。工作输出放work/<模组名>/<suite>；CrossMod输出放work/CrossMod。不要并发执行会重置同一工作子目录的同套检查。
 
 ## 使用
 
@@ -43,6 +44,7 @@ dotnet run --project tests/TE2_ModMenu/Input -c Release --no-build
 dotnet run --project tests/TE2_Qol/Sources -c Release --no-build -- --input-prompts
 dotnet run --project tests/TE2_Qol/Resize -c Release --no-build -- --map-footer
 dotnet run --project tests/TE2_Qol/Resize -c Release --no-build -- --inventory-controller
+dotnet run --project tests/TE2_Qol/Tooltip -c Release --no-build
 dotnet run --project tests/TE2_Qol/Pause -c Release --no-build
 dotnet run --project tests/TE2_ChatCheat -c Release --no-build -- "D:/SteamLibrary/steamapps/common/The Escapists 2" "D:/Escapists2Mod/src/TE2_ChatCheat/bin/Release/TE2_ChatCheat.dll" --network-core
 ```

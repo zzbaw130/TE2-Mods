@@ -191,3 +191,5 @@ InputApi.ReadRightStick(player) 返回已校准、按该玩家当前手柄硬件
 InputApi.FocusUi(player,target) 同步该玩家事件系统及原生设备切换的焦点缓存；target=null 清除焦点与恢复缓存。业务应仅移动自己的界面焦点，并在关闭、切设备、失焦或卸载时释放，不接管其他玩家/弹窗。
 原生 HUD_CycleLeft / HUD_CycleRight 仅在手柄游戏页提供改键，继承/默认映射为空，显式个人改键不被覆盖。右摇杆HUD浏览、工作台跨面板导航属于QoL的界面行为，ModMenu提供设备、场景和焦点能力。ExampleMod 的 InspectSelectedItem 演示同一场景声明及轮询，ReadRightStick/FocusSelected 示例方法不会自行启动导航或装备物品。
 同版本完善：手柄默认把该设备原生随身菜单按钮分配给 Hotkey_CraftingMenu（制作），Open Ingame Menu/档案默认解绑；已有明确的个人改键/解绑仍生效，若个人档案键占用原生入口则不重复给制作分配同一默认键。原生手柄图谱缺少制作动作时，仅在临时映射及编辑器补充真实制作动作ID，键鼠映射、游戏原生存档图谱及配置结构版本不变；编辑器、运行时、冲突检查共用该补充映射。带背包页面及手持位的空间导航仍由QoL实现。
+设备专属动作：JSON actions 可用 controllerOnly:true，C# 使用 InputActionOptions.ControllerOnly=true。只在手柄改键页显示，键鼠改键/冲突列表不加入该动作，InputApi.Read不会读取它的键鼠绑定，KeyboardApi.GetBinding也返回未绑定；省略时继续两种设备共用。ExampleMod.InspectSelectedItem展示手柄独有的选中物品轮询，其他示例动作仍为统一输入。
+gamepad:FaceNorth是顶部面键语义默认值：Xbox Y、PS三角、Switch X，按设备的硬件标识和元素名称解析，不固定按钮编号；无法识别则未绑定，允许玩家自行修改。选中物品动作的scopes不与原生CombatTargetting/Tag/ShowNamePlates等场景动作冲突，实际复用时业务须消费原生场景输入直到松开（QoL的物品追踪/tooltip提供实例）；同一选中物品上的确认、返回、丢弃等仍检查真实冲突。SharedInputWith只用于明确实现优先级的复用，框架不会自行替业务屏蔽所有原生方法。

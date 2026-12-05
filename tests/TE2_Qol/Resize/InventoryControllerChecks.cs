@@ -58,7 +58,11 @@ static partial class Program
         Check(Calls("HudControllerPatches","Buttons","BlocksWorld")&&Calls("HudActionPatches","Interaction","BlocksWorld"),"HUD confirmation consumes UI and world interaction in the same frame");
         Check(Calls("HudControllerBrowser","Tick","ReadRightStick")&&Calls("HudControllerBrowser","Tick","Step"),"HUD browsing uses calibrated right-stick input and explicit gestures");
         var order=Method("HudActionPatches","InputStart").Body.Instructions.Select(i=>i.Operand).OfType<MethodReference>().Where(m=>m.Name=="Advance").ToList();
-        Check(order.Count==2&&order[0].DeclaringType.Name=="HudControllerBrowser","controller browse/confirmation prepares before item actions and scene input");
+        Check(order.Count==3&&order[0].DeclaringType.Name=="TooltipControllerBrowser"&&order[1].DeclaringType.Name=="HudControllerBrowser","tooltip consumption prepares before HUD actions and scene input");
+        Check(HudBrowseMath.WithHand(6,6,0,BrowseDirection.Left,true,true,_=>true,true)==HudBrowseMath.Hand&&HudBrowseMath.WithHand(6,6,HudBrowseMath.Hand,BrowseDirection.Right,true,true,_=>true,true)==0,"lower backpack uses left/right between first item and hand");
+        Check(Calls("TooltipControllerBrowser","Tick","ReadRightStick")&&Calls("TooltipControllerBrowser","Tick","Move")&&Calls("TooltipControllerBrowser","Push","First"),"tooltip browse uses spatial selection and top-left first entry");
+        Check(Calls("TooltipControllerBrowser","CancelUp","Blocks")&&Calls("TooltipControllerPatches","World","Blocks")&&Calls("InventoryDiscardInput","HiddenButtonDown","Blocks"),"tooltip mode consumes cancel, scene keys and hidden-storage activation");
+        Check(Calls("ItemTrackingInput","Tick","TrackedItem"),"controller tracking resolves the tooltip cursor before its underlying inventory anchor");
         Check(Calls("StorageNavigation","OnDisable","Hidden")&&Calls("StorageNavigation","Hidden","Restore")&&Calls("StorageNavigation","OnDestroy","Restore"),"cross-panel links restore when pages hide or QoL unloads");
         Check(Calls("StorageNavigation","LateUpdate","Nearest")&&Calls("StorageNavigation","LateUpdate","Edge"),"production navigation uses tested spatial edge matching");
         Check(Calls("StorageNavigation","LateUpdate","ClearBetween"),"layout changes remove obsolete native links between the two panels before reconnecting");
@@ -82,6 +86,10 @@ static partial class Program
         Check(module.Methods.Any(m=>m.Name=="GetRawMoveVector")&&module.Methods.Any(m=>m.Name=="SendSubmitEventToSelectedObject"),"installed game exposes the scoped native UI hook targets");
         var player=native.MainModule.Types.Single(t=>t.Name=="Player");
         Check(player.Fields.Any(f=>f.Name=="m_bCharacterTargettingEnabled"),"lock-on priority reads the real native player state");
+        foreach(string hook in new[]{"Target","Tag","Names","Close"})Check(Method("TooltipControllerPatches",hook).CustomAttributes.Count(a=>a.AttributeType.Name=="HarmonyPatch")==1,"tooltip scene guard has one unambiguous native target: "+hook);
+        var baseMenu=native.MainModule.Types.Single(t=>t.Name=="BaseMenuBehaviour");
+        Check(baseMenu.Methods.Single(m=>m.Name=="Update").Body.Instructions.Count(i=>i.Operand is MethodReference m&&m.Name=="GetButtonUp")==1,"menu cancel transpiler matches the real native reader count");
+        Check(Calls("TooltipControllerPatches","Close","World")&&Calls("TooltipControllerPatches","Craft","Blocks"),"tooltip B cannot close the container and tooltip mode suspends pending crafting");
         Console.WriteLine(count+" inventory controller checks passed (gestures/geometry/IL; no Unity runtime).");
     }
 }

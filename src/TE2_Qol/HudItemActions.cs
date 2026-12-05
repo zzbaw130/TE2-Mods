@@ -18,6 +18,7 @@ namespace TE2_Qol
         private int _frame=-1,_consumed=-1;private bool _focused=true,_invalidated,_progress;
         internal static void Advance(Player player)
         {
+            if(TooltipControllerBrowser.Blocks(player))return;
             if(player==null||player.m_Gamer==null||!player.m_Gamer.IsLocal())return;
             HudItemActions state;
             if(!States.TryGetValue(player,out state)||state==null)
@@ -110,7 +111,7 @@ namespace TE2_Qol
     {
         private static readonly System.Reflection.MethodInfo Consume=AccessTools.Method(typeof(Player),"ReturnFalseAndCheckInteractionInputProcessed");
         [HarmonyPrefix,HarmonyPatch(typeof(Player),"ProcessInput")]
-        private static void InputStart(Player __instance){HudControllerBrowser.Advance(__instance);HudItemActions.Advance(__instance);}
+        private static void InputStart(Player __instance){TooltipControllerBrowser.Advance(__instance);HudControllerBrowser.Advance(__instance);HudItemActions.Advance(__instance);}
         [HarmonyPrefix,HarmonyPatch(typeof(Player),"ProcessUseItem")]
         private static bool Use(Player __instance,ref bool __result)
         {if(!HudControllerBrowser.BlocksWorld(__instance)&&!HudItemActions.ConsumesMouse(__instance))return true;__result=false;return false;}

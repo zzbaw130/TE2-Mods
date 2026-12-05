@@ -25,6 +25,7 @@ namespace TE2_Qol
         private Item _cancelItem;
         internal static void Advance(Player player)
         {
+            if(TooltipControllerBrowser.Blocks(player))return;
             if(player==null||player.m_Gamer==null||!player.m_Gamer.IsLocal())return;
             var hud=Hud.GetValue(player) as PlayerInventoryHUD;if(hud==null||!hud.HasPerformedFirstTimeInitialise())return;
             var view=hud.GetComponent<HudControllerBrowser>();if(view==null)view=hud.gameObject.AddComponent<HudControllerBrowser>();
@@ -35,9 +36,10 @@ namespace TE2_Qol
         internal static bool Browsing(Player player)
         {HudControllerBrowser view;return player!=null&&States.TryGetValue(player,out view)&&view!=null&&view._active&&view.Available();}
         internal static bool BlocksWorld(Player player)
-        {HudControllerBrowser view;return player!=null&&States.TryGetValue(player,out view)&&view!=null&&(view._consumed==Time.frameCount||view.Available()&&(view._active||view._releaseCancel||view._releaseSubmit));}
+        {if(TooltipControllerBrowser.Blocks(player))return true;HudControllerBrowser view;return player!=null&&States.TryGetValue(player,out view)&&view!=null&&(view._consumed==Time.frameCount||view.Available()&&(view._active||view._releaseCancel||view._releaseSubmit));}
         internal static bool BlocksNavigation(Player player)
         {
+            if(TooltipControllerBrowser.Blocks(player))return true;
             HudControllerBrowser view;if(player==null||!States.TryGetValue(player,out view)||view==null||!view.Available())return false;
             var selected=InputApi.GetUiTarget(player.m_Gamer.m_RewiredPlayer);
             return view._active||selected!=null&&selected.GetComponentInParent<PlayerInventoryHUD>()==view._hud;
@@ -132,7 +134,7 @@ namespace TE2_Qol
         {if(__instance==null)return true;var player=__instance.CurrentGamePlayer;HudControllerBrowser.Advance(player);return player==null||player.m_Gamer==null||!InputApi.IsController(player.m_Gamer.m_RewiredPlayer);}
         [HarmonyPrefix,HarmonyPatch(typeof(T17RewiredStandaloneInputModule),"Process")]
         private static void Prepare(T17RewiredStandaloneInputModule __instance)
-        {var player=HudControllerBrowser.Owner(__instance);StorageNavigation.Advance(player);HudControllerBrowser.Advance(player);}
+        {var player=HudControllerBrowser.Owner(__instance);TooltipControllerBrowser.Advance(player);StorageNavigation.Advance(player);HudControllerBrowser.Advance(player);}
         [HarmonyPrefix,HarmonyPatch(typeof(RewiredStandaloneInputModule),"GetRawMoveVector")]
         private static bool Move(RewiredStandaloneInputModule __instance,ref Vector2 __result)
         {if(!HudControllerBrowser.BlocksNavigation(HudControllerBrowser.Owner(__instance)))return true;__result=Vector2.zero;return false;}

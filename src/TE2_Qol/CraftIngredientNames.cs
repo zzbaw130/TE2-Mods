@@ -39,6 +39,20 @@ namespace TE2_Qol
         private int _representationIndex;
         private InventoryItem _sourceSlot;
         internal Gamer TrackingGamer {get{return _menu!=null?_menu.CurrentGamer:null;}}
+        internal static CraftIngredientNames ControllerRoot(InventoryItem slot)
+        {foreach(var view in Active)if(view!=null&&view._sourceSlot==slot&&view.gameObject.activeInHierarchy)return view;return null;}
+        internal void ControllerCards(List<ItemTooltipCard> result)
+        {
+            if(!_ready||_recipe==null||_recipe.m_bHidden&&!_recipe.m_bDiscovered||_recipe.m_Ingredients==null)return;
+            for(int i=0;i<_slots.Length&&i<_recipe.m_Ingredients.Length;i++){
+                if(_slots[i]==null||_recipe.m_Ingredients[i]==null||!_slots[i].gameObject.activeInHierarchy)continue;
+                var card=_slots[i].GetComponent<ItemTooltipCard>();if(card==null)card=_slots[i].gameObject.AddComponent<ItemTooltipCard>();
+                card.Item=_recipe.m_Ingredients[i];card.Craft=this;result.Add(card);
+            }
+        }
+        internal ItemTooltipDetails OpenControllerChild(ItemTooltipCard card)
+        {if(_ingredientTooltip!=null)_ingredientTooltip.CloseIngredient();_ingredientTooltip=ItemTooltipDetails.ShowIngredient(this,card.GetComponent<InventoryItem>(),card.Item);return _ingredientTooltip;}
+        internal void CloseControllerChild(){if(_ingredientTooltip!=null)_ingredientTooltip.CloseIngredient();_ingredientTooltip=null;}
         internal RectTransform TooltipRect{get{return _root;}}
         internal void BindMenu(CraftingMenu menu,int representationIndex)
         {
@@ -116,6 +130,7 @@ namespace TE2_Qol
             for(int i=0;i<_labels.Length;i++)
             {
                 ItemData item=recipe.m_Ingredients!=null&&i<recipe.m_Ingredients.Length?recipe.m_Ingredients[i]:null;
+                var card=_slots[i].GetComponent<ItemTooltipCard>();if(card!=null){card.Item=known?item:null;card.Craft=this;card.SelectController(false);}
                 var text=_labels[i];text.gameObject.SetActive(item!=null);
                 if(item==null)
                 {
@@ -162,6 +177,7 @@ namespace TE2_Qol
         }
         internal void Clear()
         {
+            if(_slots!=null)foreach(var slot in _slots)if(slot!=null){var card=slot.GetComponent<ItemTooltipCard>();if(card!=null){card.SelectController(false);card.Item=null;}}
             var ingredient=_ingredientTooltip;_ingredientTooltip=null;if(ingredient!=null)ingredient.CloseIngredient();
             _recipe=null;_hasTransition=false;Active.Remove(this);if(!_ready||_root==null)return;
             ResizeKeepingBottomLeft(_frame.height);

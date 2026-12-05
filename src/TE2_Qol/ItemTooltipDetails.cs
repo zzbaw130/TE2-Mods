@@ -52,6 +52,25 @@ namespace TE2_Qol
         private Rect _nativeOwnerBounds;
         private bool _ready,_scrollable,_forceClose,_footerWasActive;
         internal bool Suspended;
+        internal bool ControllerPinned;
+        internal ItemTooltipDetails ControllerChild{get{return _child;}}
+        internal static ItemTooltipDetails ControllerRoot(InventoryItem slot)
+        {foreach(var view in Roots)if(view!=null&&view.IsOwner(slot)&&view.gameObject.activeInHierarchy)return view;return null;}
+        internal void ControllerCards(List<ItemTooltipCard> result)
+        {foreach(var card in _products)if(card.Root.gameObject.activeInHierarchy&&card.Link.Item!=null)result.Add(card.Link);foreach(var card in _ingredients)if(card.Root.gameObject.activeInHierarchy&&card.Link.Item!=null)result.Add(card.Link);}
+        internal Vector2 ControllerPosition(ItemTooltipCard card){return NativeInventoryPanels.BoundsIn(_root,card.transform as RectTransform).center;}
+        internal void ControllerCloseChild(){CloseChild();}
+        internal void RevealControllerCard(ItemTooltipCard card)
+        {
+            if(card.transform.IsChildOf(_productContent)){Reveal(_productScroll,card.transform as RectTransform);Reveal(_scroll,_productViewport);}
+            else Reveal(_scroll,card.transform as RectTransform);
+        }
+        private static void Reveal(ScrollRect scroll,RectTransform target)
+        {
+            if(scroll==null||target==null||scroll.viewport==null||scroll.content==null)return;
+            var area=NativeInventoryPanels.BoundsIn(scroll.viewport,target);var frame=scroll.viewport.rect;float shift=area.yMax>frame.yMax?frame.yMax-area.yMax:area.yMin<frame.yMin?frame.yMin-area.yMin:0;
+            var position=scroll.content.anchoredPosition;position.y=Mathf.Clamp(position.y+shift,0,Mathf.Max(0,scroll.content.rect.height-frame.height));scroll.content.anchoredPosition=position;
+        }
         internal Gamer TrackingGamer{get{return _gamer;}}
         internal ItemData TrackingItem{get{return _item;}}
         internal static Vector2 Pointer{get{return CurrentPointer();}}
@@ -127,7 +146,7 @@ namespace TE2_Qol
             Localization.OnLanguageChanged+=(Localization.LocalizationEvent)LanguageChanged;
             _ready=true;return true;
         }
-        private void Scrolled(Vector2 value){CloseChild();}
+        private void Scrolled(Vector2 value){if(!ControllerPinned)CloseChild();}
         private Text Label(string name,Transform parent=null)
         {
             var text=UiFactory.Node(name,parent!=null?parent:_content).AddComponent<Text>();
@@ -340,6 +359,7 @@ namespace TE2_Qol
         }
         private void ConfigureCard(Product card,ItemData item,string name,NativeRecipeSlotStyle style)
         {
+            card.Link.SelectController(false);
             card.Root.gameObject.SetActive(true);card.Link.Item=item;
             if(style!=null)style.Apply(card.Frame,card.Icon);
             else
@@ -386,7 +406,7 @@ namespace TE2_Qol
             ReturnToPool(child._tooltip);
         }
         internal void CloseChildIfOutside(ItemTooltipCard link,Vector2 pointer)
-        {ObservePointer(pointer);if(_childLink==link&&_child!=null&&!_child.KeepForPointer(pointer))CloseChild();}
+        {ObservePointer(pointer);if(!ControllerPinned&&_childLink==link&&_child!=null&&!_child.KeepForPointer(pointer))CloseChild();}
         private static void ReturnToPool(T17ItemTooltip tooltip)
         {
             if(tooltip==null)return;
@@ -482,7 +502,7 @@ namespace TE2_Qol
             if(_craftOwner!=null)_craftOwner.IngredientClosed(this);
             if(_parent!=null&&_parent._child==this){_parent._child=null;_parent._childLink=null;}
             _parent=null;_scope=null;_anchorRect=null;_owner=null;_ownerRect=null;_ownerCamera=null;_anchorCamera=null;_tooltipCamera=null;_item=null;_gamer=null;_nativeItem=null;_obstacles.Clear();Suspended=false;
-            _craftOwner=null;
+            _craftOwner=null;ControllerPinned=false;
             InvalidateClaim();
         }
         internal void Stop()
@@ -501,6 +521,7 @@ namespace TE2_Qol
         private int OwnerRewiredId(){return _gamer!=null&&_gamer.m_RewiredPlayer!=null?_gamer.m_RewiredPlayer.id:0;}
         internal bool KeepOnNativeHide()
         {
+            if(ControllerPinned&&!_forceClose&&_owner!=null&&_owner.isActiveAndEnabled)return true;
             if(_forceClose||_parent!=null||_owner==null||!_owner.isActiveAndEnabled
                 ||(!UsesMouse()&&_pointerFrame!=Time.frameCount))return false;
             var data=_owner.GetItemDataForItem();
@@ -530,7 +551,7 @@ namespace TE2_Qol
             return (root!=null&&root._owner!=candidate&&root.UsesMouse())||CraftIngredientNames.BlocksInventoryHit(candidate,CurrentPointer());
         }
         internal static bool ClaimsPointerFor(Gamer gamer)
-        {var root=ClaimAt(CurrentPointer());return root!=null&&SameGamer(root._gamer,gamer);}
+        {var root=ClaimAt(CurrentPointer());return root!=null&&root.UsesMouse()&&SameGamer(root._gamer,gamer);}
         internal static bool BlocksInventoryHit(InventoryItem candidate,Vector2 pointer)
         {
             ObservePointer(pointer);var root=ClaimAt(pointer);
@@ -568,7 +589,7 @@ namespace TE2_Qol
             if(_parent!=null)return;
             if(_layoutVersion!=QolLayoutRefresh.TooltipVersion)RefreshGeometry();
             if(_owner==null||!_owner.isActiveAndEnabled){Close();return;}
-            if(!UsesMouse()){CloseChild();return;}
+            if(!UsesMouse()){if(!ControllerPinned)CloseChild();return;}
             Vector2 pointer=CurrentPointer();
             Prune(pointer);
         }

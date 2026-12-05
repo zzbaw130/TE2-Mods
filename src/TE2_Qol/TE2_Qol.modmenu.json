@@ -253,6 +253,19 @@
       "controllerDefault": "None"
     },
     {
+      "id": "EnterTooltip",
+      "name": "进入tooltip",
+      "nameKey": "Actions.EnterTooltip",
+      "page": "game",
+      "contexts": ["game", "self", "interaction"],
+      "default": "None",
+      "controllerOnly": true,
+      "controllerDefault": "gamepad:FaceNorth",
+      "pollOnly": true,
+      "scopes": ["inventoryHud", "inventoryPanel"],
+      "sharedInputWith": ["UI_PutIntoHidden"]
+    },
+    {
       "id": "TrackItem",
       "name": "追踪当前物品",
       "nameKey": "Actions.TrackItem",
@@ -327,6 +340,7 @@
   "localization": {
     "defaultLanguage": "en",
     "strings": {
+      "Actions.EnterTooltip": {"zh-CN": "进入tooltip", "en": "Enter tooltip"},
       "Lifecycle.ClientLocked": {
         "en": "Only the host may enable or disable QoL inside a room. Clients keep local QoL enabled and automatically use the host's shared parameters.",
         "zh-CN": "联机房间内只有房主可启停 QoL；客机保留本地 QoL，联机参数自动跟随房主。"

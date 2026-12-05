@@ -74,13 +74,14 @@ partial class Program
         Fails(()=>ExternalBindings.Parse(scoped.Replace("[\"inventoryHud\",\"inventoryPanel\"]","[]"),"fixture",Assembly.GetExecutingAssembly()),"empty scope array is rejected instead of silently granting every scene");
         Fails(()=>ExternalBindings.Parse(scoped.Replace("[\"inventoryHud\",\"inventoryPanel\"]","\"inventoryHud\""),"fixture",Assembly.GetExecutingAssembly()),"scope metadata must be an array");
         Check(ExternalBindings.Parse(json,"fixture",Assembly.GetExecutingAssembly())[0].Scopes==InputUseScope.Any,"existing declarations without focus scopes preserve their input range");
+        Check(ExternalBindings.Parse(json.Replace("\"kind\":\"axis\"","\"kind\":\"axis\",\"controllerOnly\":true"),"fixture",Assembly.GetExecutingAssembly())[0].ControllerOnly,"JSON supports an explicitly controller-only action without a keyboard entry");
         Check(PromptApi.Expand("[ACTION=NewAction] action  [IN=Tag] native","fixture")=="[IN=mod:fixture/NewAction] action  [IN=Tag] native","single localized template combines custom and native action markers");
         Check(PromptApi.Expand("plain text","fixture")=="plain text","ordinary localized text is unchanged");
         Fails(()=>PromptApi.Expand("[ACTION=bad/path]","fixture"),"invalid prompt action ids are rejected");
         Check(ExternalBindings.From(default(KeyboardShortcut)).Key==UnityEngine.KeyCode.None,"code registration can omit the keyboard default safely");
         string exampleRoot=Path.Combine(TestPaths.RepoRoot,"src/TE2_ModMenu/SDK/ExampleMod");
         var example=Manifest.Parse(File.ReadAllText(Path.Combine(exampleRoot,"ExampleMod.modmenu.json")),"ExampleMod",Assembly.LoadFrom(Path.Combine(exampleRoot,"bin/Release/ExampleMod.dll")));
-        Check(example.Actions.Count==3&&example.Actions[0].PlayerPressed!=null&&example.Actions[1].PollOnly&&example.Actions[1].Kind==InputValueKind.Axis&&example.Actions[2].Scopes==(InputUseScope.InventoryHud|InputUseScope.InventoryPanel),"compiled SDK sample declares a player callback, continuous polling and a scoped inventory action");
+        Check(example.Actions.Count==3&&example.Actions[0].PlayerPressed!=null&&example.Actions[1].PollOnly&&example.Actions[1].Kind==InputValueKind.Axis&&example.Actions[2].ControllerOnly&&example.Actions[2].Scopes==(InputUseScope.InventoryHud|InputUseScope.InventoryPanel),"compiled SDK sample declares a player callback, continuous polling and a controller-only scoped inventory action");
         string samplePath=Path.Combine(output,"migration-example.cfg");File.WriteAllText(samplePath,"[Gameplay]\nRate = 2\nExampleRate = 3\n[Display]\nShowHints = false\nLegacyHints = true\n");var sampleFile=new ConfigFile(samplePath,false){SaveOnConfigSet=false};
         example.Bind(new Registration{Id="ExampleMod",File=sampleFile});
         Check(sampleFile.Bind("Gameplay","Rate",1f).Value==2&&!sampleFile.Bind("Display","ShowHints",true).Value,"SDK migration retains explicit new settings and the user's false preference");

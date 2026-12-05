@@ -22,7 +22,7 @@ namespace ExampleMod
   // with that UI's owning player; the framework handles devices and input gates.
   public static float ReadPreviewAxis(Rewired.Player player)
   {return InputApi.Read(player,"ExampleMod","PreviewAxis").Value;}
-  // Scope gates are applied by InputApi; validate the concrete target/ownership too.
+  // This JSON action is controller-only; scope gates still require validating ownership.
   public static InputActionState ReadInventoryInput(Rewired.Player player)
   {return InputApi.Read(player,"ExampleMod","InspectSelectedItem");}
   public static UnityEngine.Vector2 ReadRightStick(Rewired.Player player)

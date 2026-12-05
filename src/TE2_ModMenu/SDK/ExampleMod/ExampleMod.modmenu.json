@@ -78,6 +78,7 @@
     },
     {
       "id": "InspectSelectedItem",
+      "controllerOnly": true,
       "name": "查看选中物品",
       "page": "game",
       "contexts": [

@@ -40,6 +40,7 @@ namespace TE2_Qol
             {
                 foreach(var local in Gamer.GetLocalGamers()){
                     if(!CanUse(local)||!InputApi.IsController(local.m_RewiredPlayer)||!InputApi.Read(local.m_RewiredPlayer,QolPeers.Id,"TrackItem").Down)continue;
+                    ItemData focused;if(TooltipControllerBrowser.TrackedItem(local.m_PlayerObject,out focused)){DeskItemTracker.Add(local.m_PlayerObject,focused);continue;}
                     var target=InputApi.GetUiTarget(local.m_RewiredPlayer);var slot=target!=null?target.GetComponentInParent<InventoryItem>():null;
                     if(slot==null)continue;var owner=Traverse.Create(slot).Field("AttachedGamer").GetValue<Gamer>();if(owner!=null&&owner!=local)continue;
                     var item=slot.GetItemDataForItem();if(item!=null)DeskItemTracker.Add(local.m_PlayerObject,item);
@@ -90,7 +91,7 @@ namespace TE2_Qol
             var hit=Hits[0].gameObject;if(hit==null)return false;
             // 优先读取最上层提示框中的材料/产物，不能穿过它追踪底下的配方材料。
             var card=hit.GetComponentInParent<ItemTooltipCard>();
-            if(card!=null){if(card.Owner==null||card.Owner.TrackingGamer!=gamer)return false;item=card.Item;return item!=null;}
+            if(card!=null){var cardGamer=card.Craft!=null?card.Craft.TrackingGamer:card.Owner!=null?card.Owner.TrackingGamer:null;if(cardGamer!=gamer)return false;item=card.Item;return item!=null;}
             var detail=hit.GetComponentInParent<ItemTooltipDetails>();
             if(detail!=null){if(detail.TrackingGamer!=gamer)return false;item=detail.TrackingItem;return item!=null;}
             var craft=hit.GetComponentInParent<CraftIngredientNames>();

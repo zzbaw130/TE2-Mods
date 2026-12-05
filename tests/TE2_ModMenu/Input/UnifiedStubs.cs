@@ -59,7 +59,7 @@ namespace TE2_ModMenu
     internal class ExternalBinding
     {
         internal string Id,Name,OwnerName,Page,ControllerDefault;internal string[] Contexts,SharedInputWith;internal KeyBinding Default;internal InputValueKind Kind;
-        internal InputUseScope Scopes;internal string DisplayName=>Name??Id;internal bool PollOnly,Enabled=true;internal Action<InputActionEvent> PlayerPressed;
+        internal InputUseScope Scopes;internal string DisplayName=>Name??Id;internal bool ControllerOnly,PollOnly,Enabled=true;internal Action<InputActionEvent> PlayerPressed;
         internal string OwnerId=>Id.Substring(0,Id.IndexOf('/'));
         internal KeyBinding Binding=>Default;
         internal bool Active(string context)=>Enabled&&Contexts.Contains(context);

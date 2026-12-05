@@ -8,8 +8,15 @@ namespace TE2_Qol
     {
         internal ItemTooltipDetails Owner;
         internal ItemData Item;
+        internal CraftIngredientNames Craft;
+        private UnityEngine.UI.Outline _selection;
+        internal void SelectController(bool selected)
+        {
+            if(_selection==null&&selected){_selection=gameObject.AddComponent<UnityEngine.UI.Outline>();_selection.effectColor=Color.yellow;_selection.effectDistance=new Vector2(3,-3);}
+            if(_selection!=null)_selection.enabled=selected;
+        }
         public void OnPointerEnter(PointerEventData eventData)
-        {ItemTooltipDetails.ObservePointer(eventData.position);if(Owner!=null&&Item!=null)Owner.OpenChild(this);}
+        {ItemTooltipDetails.ObservePointer(eventData.position);if(Owner!=null&&Item!=null&&!Owner.ControllerPinned&&(Owner.TrackingGamer==null||!T17RewiredStandaloneInputModule.IsControllerDrivingInput(Owner.TrackingGamer)))Owner.OpenChild(this);}
         public void OnPointerExit(PointerEventData eventData)
         {if(Owner!=null)Owner.CloseChildIfOutside(this,eventData.position);}
     }

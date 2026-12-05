@@ -37,7 +37,7 @@ namespace TE2_ModMenu
         {return ActionInputReader.HeldExcept(player,action,excluded);}
         private static readonly KeyBinding Unbound=new KeyBinding(KeyCode.None);
         public static KeyBinding GetBinding(string pluginId,string id)
-        {if(!LifecycleControl.Enabled(pluginId))return Unbound;foreach(var action in ExternalBindings.All)if(action.Id==pluginId+"/"+id)return action.Binding;return Unbound;}
+        {if(!LifecycleControl.Enabled(pluginId))return Unbound;foreach(var action in ExternalBindings.All)if(action.Id==pluginId+"/"+id)return action.ControllerOnly?Unbound:action.Binding;return Unbound;}
         public static bool IsContext(Rewired.Player player,KeyboardPage page)
         {return player!=null&&BindingRuntime.Context(player)==ExternalBindings.Context(page);}
         public static IDisposable RegisterPointerFilter(BaseUnityPlugin owner,string id,int priority,Func<T17Button,UnityEngine.EventSystems.PointerEventData,bool> filter)
@@ -54,6 +54,7 @@ namespace TE2_ModMenu
         private string _ownerId;
         internal string OwnerId {get{return _ownerId??(_ownerId=Id.Substring(0,Id.IndexOf('/')));}}
         internal bool Visible=true;
+        internal bool ControllerOnly;
         internal string DisplayName
         {
             get
@@ -110,6 +111,7 @@ namespace TE2_ModMenu
                 var entry=new ExternalBinding{Id=expectedId+"/"+id,Name=(string)item["name"]??id,OwnerName=(string)root["name"]??expectedId,Visible=(bool?)item["visible"]??true,Page=Context(page),Contexts=Contexts(page,pages.ToArray()),Default=From(shortcut),PollOnly=(bool?)item["pollOnly"]??item["handler"]==null,ControllerDefault=(string)item["controllerDefault"],Kind=kind=="axis"?InputValueKind.Axis:InputValueKind.Button};
                 if(!entry.PollOnly)AssignHandler(entry,(string)item["handler"],assembly);
                 ControllerDefaults.Validate(entry.ControllerDefault);
+                entry.ControllerOnly=(bool?)item["controllerOnly"]??false;
                 entry.Localization=texts;entry.NameKey=texts.Reference(item["nameKey"]);entry.OwnerNameKey=ownerNameKey;
                 var legacyIds=item["legacyBindingIds"] as JArray;if(legacyIds!=null){var values=new List<string>();foreach(var value in legacyIds){string text=(string)value;if(string.IsNullOrEmpty(text))throw new FormatException("Legacy binding id required.");values.Add(text);}entry.LegacyBindingIds=values.ToArray();}
                 var shared=item["sharedInputWith"] as JArray;if(shared!=null){var values=new List<string>();foreach(var value in shared)values.Add((string)value);entry.SharedInputWith=values.ToArray();}

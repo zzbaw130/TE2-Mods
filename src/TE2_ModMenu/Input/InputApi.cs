@@ -22,6 +22,7 @@ namespace TE2_ModMenu
         public InputValueKind Kind {get;set;}
         public string[] SharedInputWith {get;set;}
         public InputUseScope Scopes {get;set;}
+        public bool ControllerOnly {get;set;}
     }
     public sealed class InputActionEvent
     {
@@ -49,7 +50,7 @@ namespace TE2_ModMenu
             var pageType=(KeyboardPage)options.Page;
             ExternalBindings.Add(new ExternalBinding{Id=owner.Info.Metadata.GUID+"/"+ExternalBindings.Identifier(options.Id),Name=options.Name??options.Id,OwnerName=owner.Info.Metadata.Name,
                 Page=ExternalBindings.Context(pageType),Contexts=ExternalBindings.Contexts(pageType,contexts.ToArray()),Default=ExternalBindings.From(options.KeyboardDefault),
-                ControllerDefault=options.ControllerDefault,Kind=options.Kind,Scopes=options.Scopes,SharedInputWith=options.SharedInputWith,PlayerPressed=pressed,PollOnly=pressed==null});
+                ControllerDefault=options.ControllerDefault,Kind=options.Kind,Scopes=options.Scopes,ControllerOnly=options.ControllerOnly,SharedInputWith=options.SharedInputWith,PlayerPressed=pressed,PollOnly=pressed==null});
         }
         internal static ExternalBinding Find(string fullId){return ExternalBindings.All.Find(delegate(ExternalBinding action){return action.Id==fullId;});}
         public static bool IsContext(Rewired.Player player,InputPage page){return KeyboardApi.IsContext(player,(KeyboardPage)page);}
@@ -94,7 +95,7 @@ namespace TE2_ModMenu
             float value=0;bool down=false;
             if(available){
                 var key=action.Binding;bool mouse=key.Key>=KeyCode.Mouse0&&key.Key<=KeyCode.Mouse6;
-                if(mouse?player.controllers.hasMouse:player.controllers.ContainsController(ControllerType.Keyboard,0)){
+                if(!action.ControllerOnly&&(mouse?player.controllers.hasMouse:player.controllers.ContainsController(ControllerType.Keyboard,0))){
                     if(key.Held)value=1;down=key.Down;
                 }
                 foreach(var joystick in player.controllers.Joysticks){float current;bool pressed;ReadController(joystick,ControllerBinding(player,joystick,action),action.Kind,out current,out pressed);if(Math.Abs(current)>Math.Abs(value))value=current;down|=pressed;}
@@ -103,6 +104,7 @@ namespace TE2_ModMenu
         }
         internal static bool Available(Rewired.Player player,ExternalBinding action)
         {
+            if(action.ControllerOnly&&!IsController(player))return false;
             if(!ActionScopes.Allows(player,action))return false;
             if(!KeyboardRuntime.Focused||BindingCaptureLock.Blocked||!action.Active(BindingRuntime.Context(player)))return false;
             var start=GlobalStart.GetInstance();if(start==null||start.GetMode()!=GlobalStart.GLOBALSTART_MODE.IN_LEVEL)return false;

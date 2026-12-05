@@ -5,15 +5,15 @@ namespace TE2_Qol
     internal static class HudBrowseMath
     {
         internal const int Hand=-1,Outside=-2;
-        internal static int WithHand(int count,int columns,int index,BrowseDirection direction,bool panel,bool hand,Func<int,bool> valid)
+        internal static int WithHand(int count,int columns,int index,BrowseDirection direction,bool panel,bool hand,Func<int,bool> valid,bool lower=false)
         {
             if(index==Hand&&!hand)index=Outside;
             if(index==Hand){
-                if(direction==(panel?BrowseDirection.Down:BrowseDirection.Right)){int first=Entry(count,columns,BrowseDirection.Right,valid);return first>=0?first:Hand;}
+                if(direction==(panel&&!lower?BrowseDirection.Down:BrowseDirection.Right)){int first=Entry(count,columns,BrowseDirection.Right,valid);return first>=0?first:Hand;}
                 return Hand;
             }
             int next=Move(count,columns,index,direction,valid);
-            if(hand&&index>=0&&next==index&&(!panel||index<columns)&&direction==(panel?BrowseDirection.Up:BrowseDirection.Left))return Hand;
+            if(hand&&index>=0&&next==index&&(!panel||lower||index<columns)&&direction==(panel&&!lower?BrowseDirection.Up:BrowseDirection.Left))return Hand;
             return next>=0?next:hand?Hand:Outside;
         }
         internal static int Entry(int count,int columns,BrowseDirection direction,Func<int,bool> valid)
