@@ -4,7 +4,7 @@
 
 - 正式源码及 Codex 项目目录：D:\Escapists2Mod。先读 HANDOFF.md 和 git status，保留已有未提交工作。
 - 每次模组版本变动都必须形成可回退的本地Git提交：修改前确认当前基线已记录，完成本版本源码、changelog、必要文档和核心验证后，以模组名及版本号提交；不得只升DLL/发行目录而不记录源码。若开始时有历史未提交工作，先单独保存基线，再提交本次版本，避免混淆。生成产物、个人配置/日志/存档、缓存和凭据不入Git；本机上传账号保持仅工作区配置，索引中留空。仅在明确授权后推送远端，不用reset/清理覆盖未提交内容。
-- 游戏目录仅作原版依赖来源和 BepInEx 运行环境；构建与上传不安装 DLL、不启动/关闭游戏，不向游戏根目录写文件。
+- 游戏目录仅作原版依赖来源和 BepInEx 运行环境；构建与上传命令本身不隐式安装 DLL，不启动/关闭游戏。用户已长期授权测试安装：每轮测试版本完成构建和相关验证后，默认将本轮涉及的游戏模组及必要运行依赖从对应 release/steam 目录安装到游戏，无需反复确认；测试不上传、不推送，除非用户另外明确授权。只更新对应模组运行文件及随包资源，不覆盖个人配置、日志、存档或无关模组；如游戏正在运行，先等待用户退出，不擅自结束进程。除该测试安装范围或另行明确授权外，不向游戏目录写文件。
 - 游戏模组 Release 构建后由 src/Directory.Build.targets 自动更新 release/steam/<项目名>；TE2_Lan 构建自动附带 TE2_LanServer，服务端单独构建也更新 release/steam/TE2_Lan/TE2_LanServer，不生成同级服务端发行目录。部署模板位于 src/TE2_LanServer/Deployment，仅使用 compose.yaml 配置，不生成 .env。
 - BepInEx环境只随TE2_AutoLoad发布，不恢复release/steam/BepInEx或独立BepInEx.zip。AutoLoad Release构建从cache/BepInEx_x86_5.4.21.0.zip展开固定官方环境，缺失时下载、后续复用；缓存不入Git，不从实际游戏打包配置/日志/业务插件。发布前确认AutoLoad环境完整；首次安装仍由玩家手动复制发布目录中的加载器和BepInEx，不能靠工坊订阅引导未安装BepInEx的游戏。
 - release保留steam/、upload_steam.py和每个游戏模组的<模组名>_Create.vdf、<模组名>_Update.vdf。上传脚本仅为Steam服务，不构建、不打包；原TE2-All-in-One.zip仅作为既有产物保留，不自动刷新，不代表最新构建。没有Nexus目录或独立ZIP生成逻辑。

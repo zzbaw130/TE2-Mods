@@ -36,8 +36,8 @@
 
 | 项目 | 当前发行版本 | 说明 |
 | --- | --- | --- |
-| TE2_ModMenu | 1.14.0 | 动作使用场景、右摇杆/焦点SDK，手柄独有背包切换改键；已构建未安装 |
-| TE2_Qol | 1.37.0 | 工作台跨面板导航、右摇杆背包浏览及确认/返回手势；已构建未安装 |
+| TE2_ModMenu | 1.14.0 | 最新测试版已安装，含统一场景查询及更新后的SDK |
+| TE2_Qol | 1.37.0 | 最新测试版已安装，含手持位导航/焦点与Tag隔离修复、临时消耗品诊断 |
 | TE2_ChatCheat | 1.5.0 | 聊天 add 指令和统一 Start/Stop |
 | TE2_Lan | 1.3.2 | 中文入口“自定义”，一个目标地址/端口 |
 | TE2_LanServer | 1.0.4 | 独立 Photon 后端，固定 SDK 4.1.1.9 |
@@ -687,3 +687,7 @@ Release构建0警告0错误；Tooltip57项直接执行生产浏览器/输入隔�
 - 原因已证实：MultiTagInput直接轮询Tag，未走已有Player.ProcessTagTile隔离。新增ModMenu InputApi.IsScope复用ActionScopes.Current，SDK文档与ExampleMod.ReadWorldTag说明原生轮询自行守门；QoL GameplayInputContext同时检查world场景、HUD/tooltip释放保护、物品使用及菜单输入，多标记World分支统一接入，地图分支保留。
 - 临时诊断集中HudUseTrace（加载build=hand-focus-scope；前缀[HUD use diag]）：物理键/按钮Down即使统一输入被屏蔽也可记录，比较设备/绑定/场景/目标与Down/Held/Up；HudItemActions记录拒绝阶段，HudItemUse记录逐项资格、native CanUse及Use调用结果。帧去重，中立不刷日志，Shutdown清理缓存。快捷使用行为范围与上一轮保持，仅加证据，不猜测游戏实机阻断原因；未来删诊断时同时移除这些调用/初始化和相应诊断测试。
 - 验证：Release和SDK示例构建0警告0错误；Input365、Tooltip/焦点/诊断185、导航及真实原生接口99、迁移/SDK51，共700项相关离线检查通过，另verify-detailed-ui通过。发行输出与源码构建/说明一致；未进行Unity/真实手柄/快捷使用实机确认。
+
+## 2026-12-06：测试默认安装授权与本次安装
+- 用户明确长期约定“测试时每次都安装到游戏，但是不上传”，已写入AGENTS.md，覆盖此前逐次测试不安装的默认；后续测试完成构建/相关验证后，单独安装本轮游戏模组及必要运行依赖，无需重复确认。构建命令及上传脚本本身仍不隐式写游戏，不擅自启动/关闭游戏，游戏运行时等待退出再安装。没有上传/推送授权。
+- 本次安装07a3f7b对应ModMenu 1.14.0与QoL 1.37.0至游戏BepInEx/plugins各自目录，包含临时[HUD use diag]日志。安装前未检测到游戏进程；按发行包逐文件覆盖ModMenu 7份、QoL 3份，安装后全部字节比较一致，两个DLL亦与最新Release构建一致。未更改个人配置、日志、存档、无关模组或AutoLoad托管记录，未上传、未推送、未运行游戏。测试仍需用户实际进入游戏操作。
