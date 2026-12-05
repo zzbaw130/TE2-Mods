@@ -691,3 +691,9 @@ Release构建0警告0错误；Tooltip57项直接执行生产浏览器/输入隔�
 ## 2026-12-06：测试默认安装授权与本次安装
 - 用户明确长期约定“测试时每次都安装到游戏，但是不上传”，已写入AGENTS.md，覆盖此前逐次测试不安装的默认；后续测试完成构建/相关验证后，单独安装本轮游戏模组及必要运行依赖，无需重复确认。构建命令及上传脚本本身仍不隐式写游戏，不擅自启动/关闭游戏，游戏运行时等待退出再安装。没有上传/推送授权。
 - 本次安装07a3f7b对应ModMenu 1.14.0与QoL 1.37.0至游戏BepInEx/plugins各自目录，包含临时[HUD use diag]日志。安装前未检测到游戏进程；按发行包逐文件覆盖ModMenu 7份、QoL 3份，安装后全部字节比较一致，两个DLL亦与最新Release构建一致。未更改个人配置、日志、存档、无关模组或AutoLoad托管记录，未上传、未推送、未运行游戏。测试仍需用户实际进入游戏操作。
+
+## 2026-12-06：QoL 1.37.0 手持位刷新高亮的根因修复
+- 用户反馈其他基本正常，仅从左侧移动物品到手持后仍出现错误高亮。基线337b831，保持版本与已有按键/导航/临时消耗品诊断，不读取/暂存个人release/upload_steam.py；按长期约定本轮验证后安装，不上传/推送，不启动或关闭游戏。
+- 从游戏真实UnityEngine.UI.Selectable反编译确认：InstantClearState只清除指针/选中标志及即时显示，未写m_CurrentSelectionState；navigation等属性刷新经InternalEvaluateAndTransitionToSelectionState再次读取该缓存，所以旧Highlighted会重现。上轮仅验证即时画面的替身不完整，现按真实UI行为补齐其缓存与属性刷新模型，先复现旧生产代码失败。
+- InventoryRefreshFocus在未实际选中手持位时，Clear后继续调用原生UpdateSelectionState(null)和InternalEvaluateAndTransitionToSelectionState(true)，同步内部状态及显示，包含禁用/重新启用路径；实际手持焦点和键鼠继续保留。不添加持续强制刷新、不合成OnDeselect/点击、不改变物品和其他已正常的操作。
+- 验证与安装：Release构建0警告0错误；旧代码在新增“清除后刷新属性”用例上失败，修复后188项状态/焦点检查及102项实际DLL/原生UI检查通过。游戏进程未运行；仅QoL DLL和说明有差异并已安装，ModMenu无文件更新。安装后逐文件核对ModMenu 7份、QoL 3份与发行目录一致，两个DLL与Release构建一致；临时消耗品日志保留，不上传/推送，未作Unity实机验证。

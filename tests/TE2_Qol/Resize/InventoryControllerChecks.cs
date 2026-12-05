@@ -102,8 +102,16 @@ static partial class Program
         Check(Calls("InventoryPaging","Apply","set_selectOnUp"),"every backpack refill immediately restores first-row left-stick up links to the hand");
         Check(Calls("PagingPatches","Populate","Capture")&&Calls("PagingPatches","RestoreFocus","Restore"),"native and expanded population both preserve focus and normalize unselected hand visuals");
         Check(Calls("MultiTagInput","CanWorld","AllowsWorld")&&Calls("GameplayInputContext","AllowsWorld","IsScope")&&Calls("GameplayInputContext","AllowsWorld","BlocksWorld"),"custom multitags use the same runtime HUD scope and release protection as native world actions");
-        using(var ui=AssemblyDefinition.ReadAssembly(Path.Combine(TestPaths.GameRoot,"TheEscapists2_Data/Managed/UnityEngine.UI.dll")))
-            Check(ui.MainModule.Types.Single(t=>t.Name=="Selectable").Methods.Any(m=>m.Name=="InstantClearState"&&m.Parameters.Count==0),"the game's UI exposes the native visual reset without synthesized deselection events");
+        using(var ui=AssemblyDefinition.ReadAssembly(Path.Combine(TestPaths.GameRoot,"TheEscapists2_Data/Managed/UnityEngine.UI.dll"))){
+            var selectable=ui.MainModule.Types.Single(t=>t.Name=="Selectable");
+            var clear=selectable.Methods.Single(m=>m.Name=="InstantClearState");
+            var updateState=selectable.Methods.Single(m=>m.Name=="UpdateSelectionState");
+            var transition=selectable.Methods.Single(m=>m.Name=="InternalEvaluateAndTransitionToSelectionState");
+            Check(clear.Parameters.Count==0,"the game's UI exposes the native visual reset without synthesized deselection events");
+            Check(updateState.Parameters.Count==1&&updateState.Parameters[0].ParameterType.Name=="BaseEventData"&&transition.Parameters.Count==1&&transition.Parameters[0].ParameterType.MetadataType==MetadataType.Boolean,"selection recomputation and repaint match the actual native UI signatures");
+            Check(!clear.Body.Instructions.Any(i=>i.OpCode.Code==Mono.Cecil.Cil.Code.Stfld&&i.Operand is FieldReference f&&f.Name=="m_CurrentSelectionState"),"native InstantClearState really leaves the cached selection enum untouched");
+            Check(updateState.Body.Instructions.Any(i=>i.OpCode.Code==Mono.Cecil.Cil.Code.Stfld&&i.Operand is FieldReference f&&f.Name=="m_CurrentSelectionState")&&transition.Body.Instructions.Any(i=>i.Operand is FieldReference f&&f.Name=="m_CurrentSelectionState"),"native recomputation resets the same cached state that later property refreshes paint");
+        }
         using var native=AssemblyDefinition.ReadAssembly(Path.Combine(TestPaths.GameRoot,"TheEscapists2_Data/Managed/Assembly-CSharp.dll"));
         var module=native.MainModule.Types.Single(t=>t.FullName=="Rewired.Integration.UnityUI.RewiredStandaloneInputModule");
         Check(module.Methods.Any(m=>m.Name=="GetRawMoveVector")&&module.Methods.Any(m=>m.Name=="SendSubmitEventToSelectedObject"),"installed game exposes the scoped native UI hook targets");

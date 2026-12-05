@@ -10,11 +10,16 @@ internal static class InventoryFocusChecks
         var menu=Node<PlayerInventoryMenu>();menu.CurrentGamer=gamer;menu.CachedEventSystem=new(){Input=input};
         var hand=Node<InventoryItem>(menu.gameObject);hand.InteractableElement=hand.gameObject.AddComponent<T17Button>();menu.m_InventoryItems=new[]{hand};
         var left=Node<T17Button>();left.Highlight=true;input.Target=left.gameObject;menu.CachedEventSystem.currentSelectedGameObject=left.gameObject;
-        var capture=InventoryRefreshFocus.Capture(menu);menu.CachedEventSystem.currentSelectedGameObject=hand.gameObject;input.Target=hand.gameObject;hand.InteractableElement.Highlight=true;
+        var capture=InventoryRefreshFocus.Capture(menu);menu.CachedEventSystem.currentSelectedGameObject=hand.gameObject;input.Target=hand.gameObject;hand.InteractableElement.PrimeHighlight();
         capture.Restore();check(input.Target==left.gameObject&&menu.CachedEventSystem.currentSelectedGameObject==left.gameObject,"an equipment refresh restores the actual left-panel selection through the unified focus API");
         check(!hand.InteractableElement.Highlight&&hand.InteractableElement.Cleared==1&&left.Highlight,"an unselected hand loses only its stale visual state while the left highlight remains");
-        input.Target=hand.gameObject;menu.CachedEventSystem.currentSelectedGameObject=hand.gameObject;hand.InteractableElement.Highlight=true;capture=InventoryRefreshFocus.Capture(menu);capture.Restore();
+        hand.InteractableElement.ReevaluateProperty();check(!hand.InteractableElement.Highlight,"a later navigation property refresh cannot resurrect the cleared hand highlight");
+        input.Target=hand.gameObject;menu.CachedEventSystem.currentSelectedGameObject=hand.gameObject;hand.InteractableElement.PrimeHighlight();capture=InventoryRefreshFocus.Capture(menu);capture.Restore();
         check(hand.InteractableElement.Highlight&&hand.InteractableElement.Cleared==1,"a genuinely focused hand keeps its highlight during refresh");
+        hand.InteractableElement.ReevaluateProperty();check(hand.InteractableElement.Highlight,"a later property refresh keeps the actual hand selection highlighted");
+        input.Target=left.gameObject;menu.CachedEventSystem.currentSelectedGameObject=left.gameObject;hand.InteractableElement.Interactable=false;hand.InteractableElement.PrimeHighlight();
+        InventoryRefreshFocus.Capture(menu).Restore();hand.InteractableElement.Interactable=true;hand.InteractableElement.ReevaluateProperty();
+        check(!hand.InteractableElement.Highlight,"refilling and re-enabling a previously disabled hand cannot restore stale selection state");
         input.Controller=false;check(InventoryRefreshFocus.Capture(menu)==null,"mouse inventory refresh does not override hover visuals");input.Controller=true;
         input.Target=left.gameObject;menu.CachedEventSystem.currentSelectedGameObject=left.gameObject;capture=InventoryRefreshFocus.Capture(menu);T17DialogBoxManager.Dialog=true;
         menu.CachedEventSystem.currentSelectedGameObject=hand.gameObject;input.Target=hand.gameObject;capture.Restore();check(input.Target==hand.gameObject,"a newly opened dialog prevents a stale inventory focus handoff");T17DialogBoxManager.Dialog=false;

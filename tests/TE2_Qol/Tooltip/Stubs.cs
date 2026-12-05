@@ -101,7 +101,15 @@ public struct TextGenerationSettings {public bool resizeTextForBestFit;public Ve
 public class PromptTextGenerator {public string Measured;public TextGenerationSettings Settings;public float Height=20;public float GetPreferredHeight(string text,TextGenerationSettings settings){Measured=text;Settings=settings;return Height;}}
 public class T17Text {private string m_MarkedUpString;public string text;public int fontSize=20;public float lineSpacing=1,pixelsPerUnit=1;public PromptTextGenerator cachedTextGeneratorForLayout=new();public void SetRendered(string raw,string rendered){text=raw;m_MarkedUpString=rendered;}public TextGenerationSettings GetGenerationSettings(Vector2 size)=>new(){Size=size};}
 
-namespace UnityEngine.UI {public class Selectable:MonoBehaviour {public bool Interactable=true,Highlight;public int Cleared;public bool IsActive()=>gameObject.activeInHierarchy;public bool IsInteractable()=>Interactable;private void InstantClearState(){Cleared++;Highlight=false;}}}
+namespace UnityEngine.UI {public class Selectable:MonoBehaviour {
+  private bool m_CurrentSelectionState,hasSelection;public bool Interactable=true,Highlight;public int Cleared;
+  public bool IsActive()=>gameObject.activeInHierarchy;public bool IsInteractable()=>Interactable;
+  public void PrimeHighlight(){m_CurrentSelectionState=true;hasSelection=true;Highlight=true;}
+  public void ReevaluateProperty(){InternalEvaluateAndTransitionToSelectionState(false);}
+  private void InstantClearState(){Cleared++;hasSelection=false;Highlight=false;}
+  private void UpdateSelectionState(object data){m_CurrentSelectionState=hasSelection;}
+  private void InternalEvaluateAndTransitionToSelectionState(bool instant){Highlight=Interactable&&m_CurrentSelectionState;}
+ }}
 namespace TE2_ModMenu {
  public class KeyBinding {public bool Down,Up;public override string ToString()=>"Mouse1";}
  public static class KeyboardApi {public static KeyBinding Use=new();public static KeyBinding GetBinding(string owner,string action)=>Use;}
