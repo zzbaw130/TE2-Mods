@@ -67,5 +67,14 @@ namespace TE2_Qol
             }
             Traverse.Create(owner).Field(arrayField).SetValue(s.Slots);
         }
+        // The native split-screen flow clones player one's live hierarchy, including
+        // inactive slots. Hide alone would let those slots become the clone's baseline.
+        internal static void PrepareClone(Component owner,string arrayField)
+        {
+            Snapshot s;if(!States.TryGetValue(owner,out s))return;
+            Restore(owner,arrayField);
+            foreach(var slot in s.Root.GetComponentsInChildren<InventoryItem>(true))
+                if(System.Array.IndexOf(s.Slots,slot)<0)Object.DestroyImmediate(slot.gameObject);
+        }
     }
 }

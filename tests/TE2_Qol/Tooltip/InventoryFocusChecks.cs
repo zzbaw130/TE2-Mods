@@ -24,6 +24,14 @@ internal static class InventoryFocusChecks
         input.Target=left.gameObject;menu.CachedEventSystem.currentSelectedGameObject=left.gameObject;capture=InventoryRefreshFocus.Capture(menu);T17DialogBoxManager.Dialog=true;
         menu.CachedEventSystem.currentSelectedGameObject=hand.gameObject;input.Target=hand.gameObject;capture.Restore();check(input.Target==hand.gameObject,"a newly opened dialog prevents a stale inventory focus handoff");T17DialogBoxManager.Dialog=false;
 
+        var first=Node<InventoryItem>(menu.gameObject);first.InteractableElement=first.gameObject.AddComponent<T17Button>();
+        var removed=Node<InventoryItem>(menu.gameObject);removed.InteractableElement=removed.gameObject.AddComponent<T17Button>();
+        menu.m_InventoryItems=new[]{hand,first,removed};input.Target=removed.gameObject;menu.CachedEventSystem.currentSelectedGameObject=removed.gameObject;
+        capture=InventoryRefreshFocus.Capture(menu);removed.gameObject.activeInHierarchy=false;menu.m_InventoryItems=new[]{hand,first};capture.Restore();
+        check(input.Target==first.gameObject&&menu.CachedEventSystem.currentSelectedGameObject==first.gameObject,"shrinking capacity moves a hidden selected slot to the last remaining slot on the same player's screen");
+        input.Target=first.gameObject;menu.CachedEventSystem.currentSelectedGameObject=first.gameObject;capture=InventoryRefreshFocus.Capture(menu);capture.Restore();
+        check(input.Target==first.gameObject,"a surviving backpack selection is not reset to the hand during configuration refresh");
+
         var player=Node<Player>();player.m_Gamer=gamer;input.Target=null;
         check(GameplayInputContext.AllowsWorld(player),"world polling remains available outside inventory focus");
         var hud=Node<PlayerInventoryHUD>();var slot=Node<InventoryItem>(hud.gameObject);input.Target=slot.gameObject;

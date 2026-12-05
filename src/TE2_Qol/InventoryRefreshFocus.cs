@@ -12,7 +12,14 @@ namespace TE2_Qol
         private static readonly System.Reflection.MethodInfo UpdateState=AccessTools.Method(typeof(Selectable),"UpdateSelectionState");
         private static readonly System.Reflection.MethodInfo Transition=AccessTools.Method(typeof(Selectable),"InternalEvaluateAndTransitionToSelectionState");
         private readonly PlayerInventoryMenu _menu;private readonly T17EventSystem _events;private readonly GameObject _selected;
-        private InventoryRefreshFocus(PlayerInventoryMenu menu){_menu=menu;_events=menu.CachedEventSystem;_selected=_events!=null?_events.currentSelectedGameObject:null;}
+        private readonly int _slot=-1;
+        private InventoryRefreshFocus(PlayerInventoryMenu menu)
+        {
+            _menu=menu;_events=menu.CachedEventSystem;_selected=_events!=null?_events.currentSelectedGameObject:null;
+            var slots=Slots.GetValue(menu) as InventoryItem[];
+            var selected=_selected!=null?_selected.GetComponentInParent<InventoryItem>():null;
+            if(slots!=null&&selected!=null)_slot=System.Array.IndexOf(slots,selected);
+        }
         internal static InventoryRefreshFocus Capture(PlayerInventoryMenu menu)
         {return menu!=null&&menu.CurrentGamer!=null&&InputApi.IsController(menu.CurrentGamer.m_RewiredPlayer)?new InventoryRefreshFocus(menu):null;}
         internal void Restore()
@@ -23,6 +30,11 @@ namespace TE2_Qol
                 if(button!=null&&button.IsInteractable()&&_events.currentSelectedGameObject!=_selected)InputApi.FocusUi(_menu.CurrentGamer.m_RewiredPlayer,_selected);
             }
             var slots=Slots.GetValue(_menu) as InventoryItem[];
+            if(_slot>=0&&slots!=null&&slots.Length>0&&(_selected==null||!_selected.activeInHierarchy)){
+                var replacement=slots[System.Math.Min(_slot,slots.Length-1)];
+                if(replacement!=null&&replacement.gameObject.activeInHierarchy&&replacement.InteractableElement!=null&&replacement.InteractableElement.IsInteractable())
+                    InputApi.FocusUi(_menu.CurrentGamer.m_RewiredPlayer,replacement.gameObject);
+            }
             var hand=slots!=null&&slots.Length>0&&slots[0]!=null?slots[0].InteractableElement:null;
             if(hand!=null&&_events.currentSelectedGameObject!=hand.gameObject&&Clear!=null){
                 Clear.Invoke(hand,null);

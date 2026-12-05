@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><AssemblyName>QolResizeChecks</AssemblyName><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>
   <ItemGroup>
+    <Compile Remove="SplitScreen/**/*.cs" />
     <Reference Include="TE2_Qol"><HintPath>$(RepoRoot)src/TE2_Qol/bin/Release/TE2_Qol.dll</HintPath></Reference>
     <Reference Include="UnityEngine"><HintPath>$(GameDir)/TheEscapists2_Data/Managed/UnityEngine.dll</HintPath></Reference>
     <Reference Include="Mono.Cecil"><HintPath>$(GameDir)/BepInEx/core/Mono.Cecil.dll</HintPath></Reference>

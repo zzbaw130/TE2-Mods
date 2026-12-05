@@ -44,10 +44,14 @@ namespace TE2_Qol
         }
         internal static void RefreshInterfaces()
         {
+            // Remove old cross-panel links before restoring snapshots or hiding slots.
+            StorageNavigation.BeforeRefresh();
             foreach(var menu in SceneObjects<PlayerInventoryMenu>())
             {
                 if(!menu.HasPerformedFirstTimeInitialise())continue;
+                var focus=InventoryRefreshFocus.Capture(menu);
                 InventoryPaging.RestoreNative(menu);menu.RefreshAllSlotsWithCurrentContainer();
+                if(focus!=null)focus.Restore();
             }
             foreach(var hud in SceneObjects<PlayerInventoryHUD>())
             {
@@ -61,6 +65,7 @@ namespace TE2_Qol
                 DeskTabs.Rebind(desk);DeskLayout.Prepare(desk);desk.RefreshAllSlotsWithCurrentContainer();
                 if(desk.gameObject.activeInHierarchy)DeskTabs.Shown(desk);else DeskLayout.Apply(desk,"live");
             }
+            Canvas.ForceUpdateCanvases();StorageNavigation.AfterRefresh();QolLayoutRefresh.Changed();
         }
     }
 }

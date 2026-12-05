@@ -22,7 +22,6 @@ namespace TE2_Qol
         internal static void Remember(ItemContainer c)
         {if(c!=null&&!NativeSizes.ContainsKey(c)){NativeSizes[c]=c.m_MaxSize;NativeHiddenSizes[c]=c.m_MaxHiddenSize;}}
         internal static void Forget(ItemContainer c){NativeSizes.Remove(c);NativeHiddenSizes.Remove(c);Restoring.Remove(c);PendingOwnership.Remove(c);}
-        internal static int NativeSize(ItemContainer c){int n;return NativeSizes.TryGetValue(c,out n)?n:CapacityPolicy.Columns;}
         internal static bool IsPlayerBackpack(ItemContainer c)
         {
             if(c==null||(c.m_ContainerType!=ItemContainer.ItemContainerType.Inmate&&c.m_ContainerType!=ItemContainer.ItemContainerType.Guard))return false;
@@ -37,9 +36,12 @@ namespace TE2_Qol
             var desk=c.GetDeskInteraction();if(desk==null)desk=c.GetComponent<DeskInteraction>();
             return desk!=null&&(desk.GetOwner() is Player||owner is Player);
         }
-        internal static int BackpackTarget(ItemContainer c,int setting){return setting==CapacityPolicy.Columns?NativeSize(c):setting;}
         internal static void SetBackpack(ItemContainer c)
-        {if(IsPlayerBackpack(c)){Remember(c);c.m_MaxSize=BackpackTarget(c,Plugin.BackpackCapacity());}}
+        {
+            // Six is an explicit configured capacity, not a per-player spawn snapshot.
+            // A local player's container may have been created from expanded state.
+            if(IsPlayerBackpack(c)){Remember(c);c.m_MaxSize=Plugin.BackpackCapacity();}
+        }
         internal static void Apply(ItemContainer c)
         {
             if(IsPlayerBackpack(c)){SetBackpack(c);c.m_MaxHiddenSize=NativeHiddenSizes[c];}

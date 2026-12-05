@@ -101,6 +101,13 @@ static partial class Program
         Check(preparation.FindIndex(m=>m.Name=="LateUpdate")>=0&&preparation.FindIndex(m=>m.Name=="LateUpdate")<preparation.FindIndex(m=>m.Name=="Browse"),"invalidated links rebuild before native UI navigation can read them");
         Check(Calls("InventoryPaging","Apply","set_selectOnUp"),"every backpack refill immediately restores first-row left-stick up links to the hand");
         Check(Calls("PagingPatches","Populate","Capture")&&Calls("PagingPatches","RestoreFocus","Restore"),"native and expanded population both preserve focus and normalize unselected hand visuals");
+        var markMenu=assembly.MainModule.Types.Single(t=>t.Name=="StorageNavigation").Methods.Single(m=>m.Name=="Mark"&&m.Parameters[0].ParameterType.Name=="GameMenuBehaviour");
+        Check(markMenu.Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.Name=="Register")&&Calls("StorageNavigation","OnEnable","Register"),"cloned navigation components register their own menu rather than retaining an unregistered shell");
+        Check(Calls("LiveCapacity","RefreshInterfaces","BeforeRefresh")&&Calls("LiveCapacity","RefreshInterfaces","AfterRefresh"),"capacity refresh clears stale cross-panel links and rebuilds all open local menus");
+        Check(Calls("SplitScreenInventoryPatches","HudBefore","Prepare")&&Calls("SplitScreenInventoryPatches","MenuBefore","Prepare"),"both native split-screen cloning flows normalize their source hierarchy");
+        Check(Calls("SplitScreenInventoryPatches","HudFinished","Finished")&&Calls("SplitScreenInventoryPatches","MenuFinished","Finished"),"each cloning flow has its own finalizer to restore the source and new screens");
+        Check(Calls("SplitScreenInventory","Prepare","PrepareClone")&&Calls("NativeInventoryState","PrepareClone","DestroyImmediate"),"hidden expanded slots are removed before cloning, so they cannot become a new native baseline");
+        Check(!Calls("DeskTabs","PrepareClone","SetMenuBodies"),"removing generated clone pages never hides or switches unrelated crafting/self pages");
         Check(Calls("MultiTagInput","CanWorld","AllowsWorld")&&Calls("GameplayInputContext","AllowsWorld","IsScope")&&Calls("GameplayInputContext","AllowsWorld","BlocksWorld"),"custom multitags use the same runtime HUD scope and release protection as native world actions");
         using(var ui=AssemblyDefinition.ReadAssembly(Path.Combine(TestPaths.GameRoot,"TheEscapists2_Data/Managed/UnityEngine.UI.dll"))){
             var selectable=ui.MainModule.Types.Single(t=>t.Name=="Selectable");
@@ -120,6 +127,8 @@ static partial class Program
         var guarded=Method("HudInputIsolationPatches",".cctor").Body.Instructions.Select(i=>i.Operand).OfType<string>().Where(s=>s.StartsWith("Process")).ToList();
         Check(guarded.Count==12&&guarded.All(name=>player.Methods.Any(m=>m.Name==name&&m.ReturnType.FullName=="System.Boolean")),"all twelve HUD input-isolation targets match real boolean player methods");
         var baseMenu=native.MainModule.Types.Single(t=>t.Name=="BaseMenuBehaviour");
+        foreach(var type in new[]{"HUDMenuFlow","InGameMenuFlow"})
+            Check(native.MainModule.Types.Single(t=>t.Name==type).Methods.Any(m=>m.Name=="CheckMenuInstances"&&m.Parameters.Count==0),"split-screen hook matches installed native flow "+type);
         Check(baseMenu.Methods.Single(m=>m.Name=="Update").Body.Instructions.Count(i=>i.Operand is MethodReference m&&m.Name=="GetButtonUp")==1,"menu cancel transpiler matches the real native reader count");
         Check(guarded.Contains("ProcessCloseContainer")&&guarded.Contains("ProcessShowSelfMenu")&&Calls("TooltipControllerPatches","Craft","Blocks"),"HUD cannot open crafting and tooltip B cannot close its underlying container");
         Check(Calls("TooltipControllerBrowser","Tick","ReadRightStick")&&Calls("TooltipControllerPatches","Axis","Navigating")&&Calls("TooltipControllerBrowser","Tick","Resolve"),"right stick navigates tooltips and recipe data-only cells are valid anchors");

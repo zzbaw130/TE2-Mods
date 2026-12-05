@@ -119,6 +119,13 @@ namespace TE2_Qol
             var slots=section.GetComponentsInChildren<InventoryItem>(true);
             for(int i=slots.Length-1;i>=nativeCount;i--)UnityEngine.Object.DestroyImmediate(slots[i].gameObject);
         }
+        internal static void PrepareClone(DeskMenu desk)
+        {
+            State s;if(!States.TryGetValue(desk,out s))return;
+            Restore(desk);DeskTitleText.Restore(desk);
+            TrimCloneSlots(desk.m_DrawerParent,s.Drawer.Length);
+            TrimCloneSlots(desk.m_HiddenCompartementParent,s.Hidden.Length);
+        }
         private static InventoryItem[] Resize(GameObject section,int count)
         {
             var all=section.GetComponentsInChildren<InventoryItem>(true);
@@ -254,6 +261,24 @@ namespace TE2_Qol
         }
         private static readonly Dictionary<DeskMenu,DeskMenu> HiddenPages=new Dictionary<DeskMenu,DeskMenu>();
         private static readonly HashSet<DeskMenu> Secondary=new HashSet<DeskMenu>();
+        internal static void PrepareClone(GameObject source)
+        {
+            // The extra desk page is registered per root; copying it would create an
+            // unregistered secondary page in the next local player's menu hierarchy.
+            foreach(var pair in new List<KeyValuePair<DeskMenu,DeskMenu>>(HiddenPages))
+            {
+                if(pair.Key==null||!pair.Key.transform.IsChildOf(source.transform))continue;
+                var root=FindRoot(pair.Key);
+                if(root!=null&&root.m_InGameTabableMenuTypes!=null){
+                    var list=root.m_InGameTabableMenuTypes[InGameRootMenu.InGameMenuTypeToOpen.Desk].m_Menus;
+                    list.Remove(pair.Value);
+                    var bodies=root.m_MainTabPanel!=null?root.m_MainTabPanel.m_MenuBodies:null;
+                    if(bodies!=null)for(int i=0;i<bodies.Length;i++)if(bodies[i]==pair.Value)bodies[i]=null;
+                }
+                Secondary.Remove(pair.Value);HiddenPages.Remove(pair.Key);
+                if(pair.Value!=null)UnityEngine.Object.DestroyImmediate(pair.Value.gameObject);
+            }
+        }
         // 注册发生在菜单 Show 之前；GetComponentInParent 会漏掉未激活的父对象。
         private static InGameRootMenu FindRoot(DeskMenu desk)
         {

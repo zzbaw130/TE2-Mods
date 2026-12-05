@@ -28,7 +28,20 @@ namespace TE2_Qol
         private static readonly System.Reflection.FieldInfo BackpackItems=AccessTools.Field(typeof(PlayerInventoryMenu),"m_InventoryItems");
         private static readonly List<StorageNavigation> Views=new List<StorageNavigation>();
         internal static void Mark(GameMenuBehaviour menu)
-        {if(menu==null||menu.GetComponentInParent<InGameRootMenu>()==null)return;var view=menu.GetComponent<StorageNavigation>();if(view==null){view=menu.gameObject.AddComponent<StorageNavigation>();view._menu=menu;Views.Add(view);}view._dirty=true;}
+        {
+            if(menu==null||menu.GetComponentInParent<InGameRootMenu>()==null)return;
+            var view=menu.GetComponent<StorageNavigation>();if(view==null)view=menu.gameObject.AddComponent<StorageNavigation>();
+            view.Register(menu);view._dirty=true;
+        }
+        private void Register(GameMenuBehaviour menu)
+        {if(menu==null)return;_menu=menu;if(!Views.Contains(this))Views.Add(this);}
+        internal static void BeforeRefresh()
+        {foreach(var view in new List<StorageNavigation>(Views))if(view!=null)view.Hidden();}
+        internal static void AfterRefresh()
+        {
+            foreach(var view in new List<StorageNavigation>(Views))
+                if(view!=null){view._dirty=true;if(view.isActiveAndEnabled)view.LateUpdate();}
+        }
         private static GameMenuBehaviour.GameMenuInformation Information(GameMenuBehaviour menu)
         {return Traverse.Create(menu).Field("m_GameMenuInformation").GetValue<GameMenuBehaviour.GameMenuInformation>();}
         internal static void Mark(PlayerInventoryMenu menu)
@@ -68,7 +81,7 @@ namespace TE2_Qol
             return slot!=null&&slot.gameObject.activeInHierarchy&&slot.InteractableElement!=null&&slot.InteractableElement.IsInteractable()
                 &&(index==HudBrowseMath.Hand||HudItemUse.Owned(_player,slot.GetLinkedItem()));
         }
-        private void OnEnable(){_dirty=true;_stick.Reset(true);}
+        private void OnEnable(){Register(GetComponent<GameMenuBehaviour>());_dirty=true;_stick.Reset(true);}
         private void LateUpdate()
         {
             if(!_dirty||_menu==null||!_menu.HasPerformedFirstTimeInitialise())return;
