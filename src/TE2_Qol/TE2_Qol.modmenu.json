@@ -263,7 +263,7 @@
       "controllerDefault": "gamepad:FaceNorth",
       "pollOnly": true,
       "scopes": ["inventoryHud", "inventoryPanel"],
-      "sharedInputWith": ["UI_PutIntoHidden"]
+      "sharedInputWith": ["UI_PutIntoHidden", "Hotkey_CraftingMenu"]
     },
     {
       "id": "TrackItem",

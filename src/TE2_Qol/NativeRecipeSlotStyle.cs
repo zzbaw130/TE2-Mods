@@ -8,6 +8,8 @@ namespace TE2_Qol
     {
         internal Image Background,Content;
         internal Sprite Border;
+        internal Sprite Highlighted;
+        internal Color HighlightColor;
         internal Rect ContentArea;
         internal Vector2 Size,Gap;
 
@@ -23,6 +25,9 @@ namespace TE2_Qol
             var rect=slot.transform as RectTransform;var background=slot.GetComponent<T17Image>();
             if(background==null||rect.rect.width<=0f||rect.rect.height<=0f)return null;
             var result=new NativeRecipeSlotStyle{Background=background,Content=slot.m_ContentObject};
+            var button=slot.InteractableElement;result.Highlighted=button!=null?button.spriteState.highlightedSprite:null;
+            result.HighlightColor=button!=null&&button.transition==Selectable.Transition.ColorTint?button.colors.highlightedColor*button.colors.colorMultiplier:Color.white;
+            if(result.Highlighted==null&&result.HighlightColor==Color.white)result.HighlightColor=Color.yellow;
             result.Border=slot.m_ButtonSpriteVariations!=null&&slot.m_ButtonSpriteVariations.Length>0
                 ?slot.m_ButtonSpriteVariations[0]:background.sprite;
             result.Size=NativeInventoryPanels.BoundsIn(target,rect).size;
@@ -55,7 +60,7 @@ namespace TE2_Qol
         }
         internal void Apply(Image frame,Image icon)
         {
-            frame.sprite=Border;frame.material=Background.material;frame.type=Background.type;
+            frame.sprite=Border;frame.overrideSprite=null;frame.material=Background.material;frame.type=Background.type;
             frame.color=Color.white;frame.preserveAspect=Background.preserveAspect;frame.fillCenter=Background.fillCenter;
             icon.material=Content.material;icon.type=Content.type;icon.preserveAspect=Content.preserveAspect;
             var rect=icon.rectTransform;rect.anchorMin=new Vector2(ContentArea.xMin,ContentArea.yMin);

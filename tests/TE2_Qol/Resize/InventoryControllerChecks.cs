@@ -61,7 +61,7 @@ static partial class Program
         Check(order.Count==3&&order[0].DeclaringType.Name=="TooltipControllerBrowser"&&order[1].DeclaringType.Name=="HudControllerBrowser","tooltip consumption prepares before HUD actions and scene input");
         Check(HudBrowseMath.WithHand(6,6,0,BrowseDirection.Left,true,true,_=>true,true)==HudBrowseMath.Hand&&HudBrowseMath.WithHand(6,6,HudBrowseMath.Hand,BrowseDirection.Right,true,true,_=>true,true)==0,"lower backpack uses left/right between first item and hand");
         Check(Calls("TooltipControllerBrowser","Tick","ReadRightStick")&&Calls("TooltipControllerBrowser","Tick","Move")&&Calls("TooltipControllerBrowser","Push","First"),"tooltip browse uses spatial selection and top-left first entry");
-        Check(Calls("TooltipControllerBrowser","CancelUp","Blocks")&&Calls("TooltipControllerPatches","World","Blocks")&&Calls("InventoryDiscardInput","HiddenButtonDown","Blocks"),"tooltip mode consumes cancel, scene keys and hidden-storage activation");
+        Check(Calls("TooltipControllerBrowser","CancelUp","Blocks")&&Calls("HudInputIsolationPatches","Guard","BlocksWorld")&&Calls("InventoryDiscardInput","HiddenButtonDown","Blocks"),"HUD and tooltip contexts consume cancel, scene keys and hidden-storage activation");
         Check(Calls("ItemTrackingInput","Tick","TrackedItem"),"controller tracking resolves the tooltip cursor before its underlying inventory anchor");
         Check(Calls("StorageNavigation","OnDisable","Hidden")&&Calls("StorageNavigation","Hidden","Restore")&&Calls("StorageNavigation","OnDestroy","Restore"),"cross-panel links restore when pages hide or QoL unloads");
         Check(Calls("StorageNavigation","LateUpdate","Nearest")&&Calls("StorageNavigation","LateUpdate","Edge"),"production navigation uses tested spatial edge matching");
@@ -86,10 +86,14 @@ static partial class Program
         Check(module.Methods.Any(m=>m.Name=="GetRawMoveVector")&&module.Methods.Any(m=>m.Name=="SendSubmitEventToSelectedObject"),"installed game exposes the scoped native UI hook targets");
         var player=native.MainModule.Types.Single(t=>t.Name=="Player");
         Check(player.Fields.Any(f=>f.Name=="m_bCharacterTargettingEnabled"),"lock-on priority reads the real native player state");
-        foreach(string hook in new[]{"Target","Tag","Names","Close"})Check(Method("TooltipControllerPatches",hook).CustomAttributes.Count(a=>a.AttributeType.Name=="HarmonyPatch")==1,"tooltip scene guard has one unambiguous native target: "+hook);
+        var guarded=Method("HudInputIsolationPatches",".cctor").Body.Instructions.Select(i=>i.Operand).OfType<string>().Where(s=>s.StartsWith("Process")).ToList();
+        Check(guarded.Count==12&&guarded.All(name=>player.Methods.Any(m=>m.Name==name&&m.ReturnType.FullName=="System.Boolean")),"all twelve HUD input-isolation targets match real boolean player methods");
         var baseMenu=native.MainModule.Types.Single(t=>t.Name=="BaseMenuBehaviour");
         Check(baseMenu.Methods.Single(m=>m.Name=="Update").Body.Instructions.Count(i=>i.Operand is MethodReference m&&m.Name=="GetButtonUp")==1,"menu cancel transpiler matches the real native reader count");
-        Check(Calls("TooltipControllerPatches","Close","World")&&Calls("TooltipControllerPatches","Craft","Blocks"),"tooltip B cannot close the container and tooltip mode suspends pending crafting");
+        Check(guarded.Contains("ProcessCloseContainer")&&guarded.Contains("ProcessShowSelfMenu")&&Calls("TooltipControllerPatches","Craft","Blocks"),"HUD cannot open crafting and tooltip B cannot close its underlying container");
+        Check(Calls("TooltipControllerBrowser","Tick","ReadRightStick")&&Calls("TooltipControllerPatches","Axis","Navigating")&&Calls("TooltipControllerBrowser","Tick","Resolve"),"right stick navigates tooltips and recipe data-only cells are valid anchors");
+        Check(Calls("NativeRecipeSlotStyle","Read","get_highlightedSprite")&&Calls("ItemTooltipCard","SelectController","set_overrideSprite")&&!Calls("ItemTooltipCard","SelectController","AddComponent"),"tooltip cells use the native selection sprite and tint instead of an outline component");
+        Check(player.Methods.Single(m=>m.Name=="OwnerFixedUpdate").Body.Instructions.Count(i=>i.Operand is MethodReference m&&m.Name=="GetAxis")==4,"movement isolation matches the four native axis readers without skipping the fixed update");
         Console.WriteLine(count+" inventory controller checks passed (gestures/geometry/IL; no Unity runtime).");
     }
 }

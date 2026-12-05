@@ -8,6 +8,7 @@ namespace TE2_Qol
         [HarmonyPostfix,HarmonyPatch(typeof(Player),"ProcessShowSelfMenu")]
         private static void Updated(Player __instance,ref bool __result)
         {
+            if(HudControllerBrowser.BlocksWorld(__instance))return;
             // Run after the native opener: it clears inventory requests and
             // handles C/J. A newly requested Q open must not close itself.
             if(__result||!Plugin.Focused||!__instance.CheckInputEnabled(Player.PlayerInputs.ShowSelfMenu))return;

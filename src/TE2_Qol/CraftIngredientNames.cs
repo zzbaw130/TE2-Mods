@@ -44,14 +44,21 @@ namespace TE2_Qol
         internal void ControllerCards(List<ItemTooltipCard> result)
         {
             if(!_ready||_recipe==null||_recipe.m_bHidden&&!_recipe.m_bDiscovered||_recipe.m_Ingredients==null)return;
+            var style=_sourceSlot!=null?NativeRecipeSlotStyle.Read(_sourceSlot,TrackingGamer,_root,0):null;
             for(int i=0;i<_slots.Length&&i<_recipe.m_Ingredients.Length;i++){
                 if(_slots[i]==null||_recipe.m_Ingredients[i]==null||!_slots[i].gameObject.activeInHierarchy)continue;
                 var card=_slots[i].GetComponent<ItemTooltipCard>();if(card==null)card=_slots[i].gameObject.AddComponent<ItemTooltipCard>();
-                card.Item=_recipe.m_Ingredients[i];card.Craft=this;result.Add(card);
+                card.Item=_recipe.m_Ingredients[i];card.Craft=this;
+                var image=_slots[i].GetComponent<Image>();if(style!=null&&image!=null)card.ConfigureSelection(image,style.Highlighted,style.HighlightColor);
+                result.Add(card);
             }
         }
         internal ItemTooltipDetails OpenControllerChild(ItemTooltipCard card)
-        {if(_ingredientTooltip!=null)_ingredientTooltip.CloseIngredient();_ingredientTooltip=ItemTooltipDetails.ShowIngredient(this,card.GetComponent<InventoryItem>(),card.Item);return _ingredientTooltip;}
+        {
+            var slot=card.GetComponent<InventoryItem>();
+            if(_ingredientTooltip!=null&&_ingredientTooltip.gameObject.activeInHierarchy&&_ingredientTooltip.IsOwner(slot)&&_ingredientTooltip.TrackingItem==card.Item)return _ingredientTooltip;
+            if(_ingredientTooltip!=null)_ingredientTooltip.CloseIngredient();_ingredientTooltip=ItemTooltipDetails.ShowIngredient(this,slot,card.Item);return _ingredientTooltip;
+        }
         internal void CloseControllerChild(){if(_ingredientTooltip!=null)_ingredientTooltip.CloseIngredient();_ingredientTooltip=null;}
         internal RectTransform TooltipRect{get{return _root;}}
         internal void BindMenu(CraftingMenu menu,int representationIndex)

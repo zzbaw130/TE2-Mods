@@ -367,6 +367,7 @@ namespace TE2_Qol
                 card.Frame.sprite=null;card.Frame.color=Color.clear;
                 var rect=card.Icon.rectTransform;rect.anchorMin=Vector2.zero;rect.anchorMax=Vector2.one;rect.offsetMin=rect.offsetMax=Vector2.zero;
             }
+            card.Link.ConfigureSelection(card.Frame,style!=null?style.Highlighted:null,style!=null?style.HighlightColor:Color.yellow);
             card.Icon.sprite=item.m_ItemUIImage;Style(card.Name);card.Name.text=name;
         }
         private void PlaceCard(Product card,int index,float top,float width,Vector2 size,float gapX,float rowHeight,float nameHeight,RectTransform space=null)

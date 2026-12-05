@@ -17,7 +17,7 @@ namespace TE2_Qol
    _pointer=KeyboardApi.RegisterPointerFilter(owner,"ItemPointer",1000,ItemPointerFilter.Click);
    _profile=KeyboardApi.RegisterInputInheritance(owner,"ProfileShortcut",KeyboardPage.Self,KeyboardPage.Game,new[]{"Open Ingame Menu"},delegate{return true;},delegate(InGameRootMenu root){return Plugin.Focused&&root!=null&&root.gameObject.activeInHierarchy;});
    _harmony=new Harmony(Plugin.Id+".input");
-   foreach(var type in new[]{typeof(MapNamePatches),typeof(MapTextPatches),typeof(MapPromptPatches),typeof(MapLegendPatches),typeof(MapControlPatches),typeof(ProfileHotkeyPatches),typeof(HudActionPatches),typeof(HudControllerPatches),typeof(StorageSubmitPatches),typeof(StorageNavigationPatches),typeof(TooltipControllerPatches),typeof(HudPromptPatches),typeof(MenuDiscardPatches)})
+   foreach(var type in new[]{typeof(MapNamePatches),typeof(MapTextPatches),typeof(MapPromptPatches),typeof(MapLegendPatches),typeof(MapControlPatches),typeof(ProfileHotkeyPatches),typeof(HudActionPatches),typeof(HudInputIsolationPatches),typeof(HudControllerPatches),typeof(StorageSubmitPatches),typeof(StorageNavigationPatches),typeof(TooltipControllerPatches),typeof(HudPromptPatches),typeof(MenuDiscardPatches)})
    {
     var hooks=_harmony.CreateClassProcessor(type,true).Patch();if(hooks==null||hooks.Count==0)throw new InvalidOperationException("Missing QoL input hooks: "+type.Name);
     Plugin.Log.LogInfo("[input patch] "+type.Name+": "+hooks.Count);

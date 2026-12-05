@@ -43,7 +43,7 @@ namespace TE2_Qol
                     ItemData focused;if(TooltipControllerBrowser.TrackedItem(local.m_PlayerObject,out focused)){DeskItemTracker.Add(local.m_PlayerObject,focused);continue;}
                     var target=InputApi.GetUiTarget(local.m_RewiredPlayer);var slot=target!=null?target.GetComponentInParent<InventoryItem>():null;
                     if(slot==null)continue;var owner=Traverse.Create(slot).Field("AttachedGamer").GetValue<Gamer>();if(owner!=null&&owner!=local)continue;
-                    var item=slot.GetItemDataForItem();if(item!=null)DeskItemTracker.Add(local.m_PlayerObject,item);
+                    var item=ItemTargetData.Resolve(slot);if(item!=null)DeskItemTracker.Add(local.m_PlayerObject,item);
                 }
                 var binding=KeyboardApi.GetBinding(QolPeers.Id,"TrackItem");
                 if(binding.Down)
@@ -100,9 +100,7 @@ namespace TE2_Qol
             if(slot==null||slot.m_ContentObject==null||slot.m_ContentObject.sprite==null||!slot.m_ContentObject.gameObject.activeInHierarchy)return false;
             var owner=Traverse.Create(slot).Field("AttachedGamer").GetValue<Gamer>();
             if(owner!=null&&owner!=gamer)return false;
-            item=slot.GetItemDataForItem();
-            if(item==null&&slot.LinkedItemDataID>=0&&ItemManager.GetInstance()!=null)
-                item=ItemManager.GetInstance().GetItemDataWithID(slot.LinkedItemDataID);
+            item=ItemTargetData.Resolve(slot);
             return item!=null;
         }
     }

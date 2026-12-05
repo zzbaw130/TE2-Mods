@@ -17,6 +17,12 @@ namespace TE2_Qol
             internal bool Live{get{return Details!=null?Details.gameObject.activeInHierarchy&&Details.TrackingItem==Subject:Craft!=null&&Craft.gameObject.activeInHierarchy;}}
             internal Vector2 Position(ItemTooltipCard card){return Details!=null?Details.ControllerPosition(card):NativeInventoryPanels.BoundsIn(Craft.TooltipRect,card.transform as RectTransform).center;}
             internal void CloseChild(){if(Details!=null)Details.ControllerCloseChild();else if(Craft!=null)Craft.CloseControllerChild();}
+            internal ItemTooltipDetails Preview()
+            {
+                if(Selected==null)return null;ItemTooltipDetails view;
+                if(Details!=null){Details.OpenChild(Selected);view=Details.ControllerChild;}else view=Craft.OpenControllerChild(Selected);
+                if(view!=null)view.ControllerPinned=true;return view;
+            }
         }
         private static readonly Dictionary<Rewired.Player,TooltipControllerBrowser> States=new Dictionary<Rewired.Player,TooltipControllerBrowser>();
         private readonly List<Level> _levels=new List<Level>();private readonly HudStickRepeat _stick=new HudStickRepeat();
@@ -43,6 +49,8 @@ namespace TE2_Qol
         }
         internal static bool Blocks(Rewired.Player input)
         {TooltipControllerBrowser view;return InPage(input)&&States.TryGetValue(input,out view)&&view!=null&&(view._levels.Count>0||view._consumed==Time.frameCount||view._releaseCancel||view._releaseEnter||view._releaseTrack);}
+        internal static bool Navigating(Rewired.Player input)
+        {TooltipControllerBrowser view;return InPage(input)&&States.TryGetValue(input,out view)&&view!=null&&view._levels.Count>0;}
         internal static bool TrackedItem(Player player,out ItemData item)
         {
             item=null;TooltipControllerBrowser view;if(player==null||player.m_Gamer==null||player.m_Gamer.m_RewiredPlayer==null||!States.TryGetValue(player.m_Gamer.m_RewiredPlayer,out view)||view==null||view._levels.Count==0)return false;
@@ -54,35 +62,33 @@ namespace TE2_Qol
             if(!enter.Held&&!enter.Up)_releaseEnter=false;if(!track.Held&&!track.Up)_releaseTrack=false;
             if(!input.GetButton("UI_Cancel")&&!input.GetButtonUp("UI_Cancel"))_releaseCancel=false;
             var target=InputApi.GetUiTarget(input);var slot=target!=null?target.GetComponentInParent<InventoryItem>():null;
-            if(!InPage(input)||T17DialogBoxManager.HasDialogsForGamer(_player.m_Gamer)||slot==null||slot.GetItemDataForItem()==null){Exit();return;}
+            var item=ItemTargetData.Resolve(slot);
+            if(!InPage(input)||T17DialogBoxManager.HasDialogsForGamer(_player.m_Gamer)||slot==null||item==null){Exit();return;}
             var root=slot.GetComponentInParent<InGameRootMenu>();var page=root!=null?root.GetCurrentOpenMenu():null;
-            if(_levels.Count>0&&(_origin!=slot||slot.GetItemDataForItem()!=_originItem||page!=_page||!ValidLevels())){Exit();return;}
+            if(_levels.Count>0&&(_origin!=slot||item!=_originItem||page!=_page||!ValidLevels())){Exit();return;}
             foreach(var open in _levels)if(open.Details!=null)open.Details.ControllerPinned=true;
-            if(_levels.Count>0&&_levels[_levels.Count-1].Selected!=null)_levels[_levels.Count-1].Selected.SelectController(true);
+            if(_levels.Count>0&&_levels[_levels.Count-1].Selected!=null){_levels[_levels.Count-1].Selected.SelectController(true);_levels[_levels.Count-1].Preview();}
             if(track.Down){_consumed=Time.frameCount;_releaseTrack=true;}
             if(_levels.Count>0&&input.GetButtonDown("UI_Cancel")){
                 _consumed=Time.frameCount;_releaseCancel=true;
                 if(_levels.Count==1)Exit();else{
                     var last=_levels[_levels.Count-1];Select(last,null);if(last.Details!=null)last.Details.ControllerPinned=false;
-                    _levels.RemoveAt(_levels.Count-1);_levels[_levels.Count-1].CloseChild();Select(_levels[_levels.Count-1],_levels[_levels.Count-1].Selected);
+                    last.CloseChild();_levels.RemoveAt(_levels.Count-1);Select(_levels[_levels.Count-1],_levels[_levels.Count-1].Selected);
                 }_stick.Reset(true);return;
             }
             if(enter.Down){
                 _consumed=Time.frameCount;_releaseEnter=true;
                 if(_levels.Count==0){
-                    _origin=slot;_originItem=slot.GetItemDataForItem();_page=page;var craft=CraftIngredientNames.ControllerRoot(slot);var details=craft==null?ItemTooltipDetails.ControllerRoot(slot):null;
+                    _origin=slot;_originItem=item;_page=page;var craft=CraftIngredientNames.ControllerRoot(slot);var details=craft==null?ItemTooltipDetails.ControllerRoot(slot):null;
                     if(craft==null&&details==null){Traverse.Create(slot).Method("DisplayToolTip",slot.InteractableElement).GetValue();details=ItemTooltipDetails.ControllerRoot(slot);}
                     Push(details,craft,false);
                 }else{
-                    var current=_levels[_levels.Count-1];if(current.Selected!=null){
-                        ItemTooltipDetails next;if(current.Details!=null){current.Details.OpenChild(current.Selected);next=current.Details.ControllerChild;}
-                        else next=current.Craft.OpenControllerChild(current.Selected);
-                        Push(next,null,true);
-                    }
+                    var current=_levels[_levels.Count-1];if(current.Selected!=null)Push(current.Preview(),null,true);
                 }_stick.Reset(true);return;
             }
             if(_levels.Count==0)return;
-            var stick=InputApi.ReadRightStick(input);var direction=_stick.Step(stick.x,stick.y,Time.unscaledTime);if(direction==BrowseDirection.None)return;
+            var stick=InputApi.ReadRightStick(input);
+            var direction=_stick.Step(stick.x,stick.y,Time.unscaledTime);if(direction==BrowseDirection.None)return;
             var level=_levels[_levels.Count-1];var points=Points(level);int currentIndex=level.Cards.IndexOf(level.Selected);
             int nextIndex=TooltipNavigationMath.Move(points,currentIndex,direction);if(nextIndex>=0)Select(level,level.Cards[nextIndex]);
         }
@@ -104,7 +110,7 @@ namespace TE2_Qol
         private static void Select(Level level,ItemTooltipCard card)
         {
             if(level.Selected!=null)level.Selected.SelectController(false);level.Selected=card;level.SelectedItem=card!=null?card.Item:null;
-            if(card!=null){card.SelectController(true);if(level.Details!=null)level.Details.RevealControllerCard(card);}
+            if(card!=null){card.SelectController(true);if(level.Details!=null)level.Details.RevealControllerCard(card);level.Preview();}
         }
         private void Exit()
         {
@@ -126,16 +132,14 @@ namespace TE2_Qol
             foreach(var instruction in instructions){if(Equals(instruction.operand,native)){instruction.opcode=OpCodes.Call;instruction.operand=replacement;count++;}yield return instruction;}
             if(count!=1)throw new System.InvalidOperationException("Native menu cancel readers changed: "+count);
         }
-        [HarmonyPrefix,HarmonyPatch(typeof(Player),"ProcessCharacterTargetting")]
-        private static bool Target(Player __instance,ref bool __result){return World(__instance,ref __result);}
-        [HarmonyPrefix,HarmonyPatch(typeof(Player),"ProcessTagTile")]
-        private static bool Tag(Player __instance,ref bool __result){return World(__instance,ref __result);}
-        [HarmonyPrefix,HarmonyPatch(typeof(Player),"ProcessShowNamePlates")]
-        private static bool Names(Player __instance,ref bool __result){return World(__instance,ref __result);}
-        [HarmonyPrefix,HarmonyPatch(typeof(Player),"ProcessCloseContainer")]
-        private static bool Close(Player __instance,ref bool __result){return World(__instance,ref __result);}
-        private static bool World(Player __instance,ref bool __result)
-        {if(!TooltipControllerBrowser.Blocks(__instance))return true;__result=false;return false;}
+        internal static float Axis(Rewired.Player input,string action){return TooltipControllerBrowser.Navigating(input)&&action.StartsWith("CombatTarget_")?0:input.GetAxis(action);}
+        [HarmonyTranspiler,HarmonyPatch(typeof(Player),"OwnerFixedUpdate")]
+        private static IEnumerable<CodeInstruction> Movement(IEnumerable<CodeInstruction> instructions)
+        {
+            var native=AccessTools.Method(typeof(Rewired.Player),"GetAxis",new[]{typeof(string)});var replacement=AccessTools.Method(typeof(TooltipControllerPatches),"Axis");int count=0;
+            foreach(var instruction in instructions){if(Equals(instruction.operand,native)){instruction.opcode=OpCodes.Call;instruction.operand=replacement;count++;}yield return instruction;}
+            if(count!=4)throw new System.InvalidOperationException("Native player movement readers changed: "+count);
+        }
         [HarmonyPrefix,HarmonyPatch(typeof(CraftingMenu),"Update")]
         private static bool Craft(CraftingMenu __instance)
         {

@@ -9,11 +9,25 @@ namespace TE2_Qol
         internal ItemTooltipDetails Owner;
         internal ItemData Item;
         internal CraftIngredientNames Craft;
-        private UnityEngine.UI.Outline _selection;
+        private UnityEngine.UI.Image _image;
+        private Sprite _normal,_highlight;
+        private Color _normalColor,_highlightColor;
+        private bool _selected;
+        internal void ConfigureSelection(UnityEngine.UI.Image image,Sprite highlight,Color color)
+        {
+            SelectController(false);_image=image;if(image==null)return;
+            _normal=image.overrideSprite;_normalColor=image.color;_highlight=highlight;_highlightColor=color;
+        }
         internal void SelectController(bool selected)
         {
-            if(_selection==null&&selected){_selection=gameObject.AddComponent<UnityEngine.UI.Outline>();_selection.effectColor=Color.yellow;_selection.effectDistance=new Vector2(3,-3);}
-            if(_selection!=null)_selection.enabled=selected;
+            if(_image==null&&selected){
+                var slot=GetComponent<InventoryItem>();var image=GetComponent<UnityEngine.UI.Image>();
+                if(image!=null){var button=slot!=null?slot.InteractableElement:null;var sprite=button!=null?button.spriteState.highlightedSprite:null;
+                    var color=button!=null&&button.transition==UnityEngine.UI.Selectable.Transition.ColorTint?button.colors.highlightedColor*button.colors.colorMultiplier:Color.white;
+                    ConfigureSelection(image,sprite,sprite==null&&color==Color.white?Color.yellow:color);}
+            }
+            if(_image==null||!selected&&!_selected)return;
+            _image.overrideSprite=selected?(_highlight!=null?_highlight:_normal):_normal;_image.color=selected?_highlightColor:_normalColor;_selected=selected;
         }
         public void OnPointerEnter(PointerEventData eventData)
         {ItemTooltipDetails.ObservePointer(eventData.position);if(Owner!=null&&Item!=null&&!Owner.ControllerPinned&&(Owner.TrackingGamer==null||!T17RewiredStandaloneInputModule.IsControllerDrivingInput(Owner.TrackingGamer)))Owner.OpenChild(this);}

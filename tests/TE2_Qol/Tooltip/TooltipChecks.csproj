@@ -3,6 +3,8 @@
  <ItemGroup>
   <Compile Include="$(RepoRoot)src/TE2_Qol/TooltipControllerBrowser.cs" />
   <Compile Include="$(RepoRoot)src/TE2_Qol/TooltipNavigationMath.cs" />
+  <Compile Include="$(RepoRoot)src/TE2_Qol/ItemTargetData.cs" />
+  <Compile Include="$(RepoRoot)src/TE2_Qol/HudInputIsolationPatches.cs" />
   <Compile Include="$(RepoRoot)src/TE2_Qol/HudBrowseMath.cs" />
   <Compile Include="$(RepoRoot)src/TE2_ModMenu/Input/InputActionState.cs" />
  </ItemGroup>

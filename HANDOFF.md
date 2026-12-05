@@ -653,3 +653,17 @@ QoL仅新增手柄EnterTooltip（名称“进入tooltip”，默认顶部面键�
 浏览期间固定根提示及子链，控制器静止鼠标不会自动展开其他单元；暂停底层背包导航、提交、隐藏区操作、HUD装备/丢弃。原生BaseMenu.Update的取消读取精确替换，另拦截Player.ProcessCloseContainer，防止B同时关闭容器；CraftingMenu.Update仅在消费期间取消原生长按制作计时，避免退出后继续制作。返回保护覆盖松开帧。切设备、弹窗、切页（即使仍共用同一背包对象）、来源物品变化和停用清理光标/固定/展开链；记录Rewired输入与游戏Player身份，旧Player延后销毁不能移除新场景的浏览器。不接管控制器归属或移动物品，不改配置结构/迁移版本。
 
 验证：正式Release构建与SDK示例均0警告0错误；Input358、迁移/SDK51、背包原生入口/几何77、Tooltip34、存储布局37、布局刷新39，共596项相关检查通过，另verify-detailed-ui.ps1通过。新增tests/TE2_Qol/Tooltip直接编译生产浏览控制器，以引擎边界替身执行进入/空间移动/逐层返回/叶层追踪、取消松开消费、设备/弹窗/物品替换/页签/场景切换/其他玩家隔离及停止清理，不是Unity实机。原生入口检查确认取消读取数量、每个世界输入补丁只有一个目标及制作/关闭容器保护。文档、测试入口和两份累计中文changelog同步，发行包与构建及说明一致，无个人配置/日志/构建缓存。未声明Unity视觉、真实手柄、分屏或联机实测通过。
+
+## QoL 1.37.0 同功能修复：HUD输入上下文、配方入口与选中即预览（2026-12-06）
+
+用户反馈HUD按Y进入tooltip还会打开制作、制作配方不能进入、选中效果不明显，且希望选中单元即预览子tooltip、Y继续进入。最终明确tooltip只使用右摇杆，左摇杆保持正常移动；按此最终要求实现。基线3f1b5cf，ModMenu保持1.14.0、QoL保持1.37.0。仅保留个人release/upload_steam.py差异，不读取或暂存；不安装/启动关闭游戏/AutoLoad同步/上传/推送。本轮业务改动均在QoL，复用现有ModMenu接口，不添加左摇杆接口或配置。
+
+HUD穿透原因：旧TooltipControllerPatches仅保护战斗锁定/标记/名称/关闭容器，未保护原版ProcessShowSelfMenu的制作快捷键松开路径。新增HudInputIsolationPatches统一以HudControllerBrowser.BlocksWorld（包括tooltip及释放保护）隔离12个原生布尔输入入口，覆盖随身/制作、地图、暂停、攻击、拾取、过渡、停止互动、锁定、标记、名称及关闭容器；已有使用/丢弃/格挡/互动保护继续复用。吞掉随身请求时清除m_bInventoryRequested，档案快捷键postfix也检查同一上下文，避免跳过原版后仍开页或退出HUD后延迟打开。EnterTooltip明确共享Hotkey_CraftingMenu，实际优先消费而非允许两个行为同时触发。键鼠操作及未聚焦时原生入口保持。
+
+配方入口原因：原版配方格SetTypeDefForItem/LinkedItemDataID不会绑定实际Item，GetItemDataForItem仅返回实际Item的数据，旧浏览器据此误判为空。ItemTargetData.Resolve先读实际物品，再以有可见内容图标的LinkedItemDataID查ItemManager；空格即使残留ID也不解析，避免旧数据。tooltip、追踪和浏览器共用这一读取；保持未发现配方的材料保密检查。
+
+选择与进入分离：Level.Preview在高亮时立即打开并固定该单元的子提示，Y只把光标推进已有预览并选下一层第一格；父层返回时关闭更深展开、恢复父层高亮及它的子预览，退出到物品栏才关闭整个展开链。制作材料预览按所属原生材料格/物品缓存复用，避免每帧释放和重取提示池。保留B按下/松开消费、追踪当前高亮、滚动显示、物品/页签/设备变化清理及多人归属保护。
+
+样式：移除Outline，NativeRecipeSlotStyle从原版配方按钮读取highlightedSprite及ColorTint，物品/材料格高亮统一用该背景皮肤和颜色，离开后还原自身背景；不调用原版onClick或转移/制作。tooltip仍只读右摇杆；OwnerFixedUpdate精确替换四处轴读取，仅在tooltip导航期间屏蔽CombatTarget轴，人物Move轴原样返回，保留左摇杆正常移动及完整原生fixed update。
+
+Release构建0警告0错误；Tooltip57项直接执行生产浏览器/输入隔离/数据解析（含选中即预览、右摇杆、左摇杆原移动、配方纯数据格与空格残留ID、父层预览、12个HUD输入入口和吞掉待打开请求），物品入口/原生几何77、存储布局37、布局刷新39、Input358，共568项相关离线检查通过，另verify-detailed-ui.ps1通过。原生元数据核对全部隔离入口签名、四处轴读取及原版高亮资产入口；使用说明、测试说明和累计中文changelog同步，发行DLL/说明与最新输出一致，无个人配置/日志或测试缓存。不把引擎边界替身、图形属性读取检查当成Unity视觉或真实手柄实测。

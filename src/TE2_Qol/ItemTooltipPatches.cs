@@ -49,8 +49,7 @@ namespace TE2_Qol
                 var tooltip=Tooltip(slot);if(tooltip==null||!tooltip.gameObject.activeInHierarchy)return;
                 var view=tooltip.GetComponent<ItemTooltipDetails>();
                 if(!display&&(view==null||!view.IsOwner(slot)))return;
-                var item=slot.GetItemDataForItem();
-                if(item==null&&slot.LinkedItemDataID>=0&&ItemManager.GetInstance()!=null)item=ItemManager.GetInstance().GetItemDataWithID(slot.LinkedItemDataID);
+                var item=ItemTargetData.Resolve(slot);
                 if(item==null){if(view!=null)view.Release();return;}
                 if(view==null)view=tooltip.gameObject.AddComponent<ItemTooltipDetails>();
                 view.Bind(tooltip,slot,item,ItemTooltipContext.Resolve(slot));
