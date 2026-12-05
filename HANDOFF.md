@@ -591,3 +591,6 @@ MapControls.NativeButton在当前输入为手柄时直接返回原版Rewired.Pla
 git blame确认相关历史改动：1c49299（ModMenu1.10.0）在ControllerControlsPatches.UnifiedPanel统一ShowPCPanel到ShowDesktopPanel；手柄临时映射与类别缓存位于BindingRuntime。近期QoL地图缩放/底栏修复没有调用SetPCKeyboardMode、AddController或RequestSplitscreenPlayer；但尚未证明ModMenu映射缓存就是此次根因，也不应把“未直接修改加入方法”当作排除间接影响的证据。
 
 新增只读InputOwnershipPatches，注册在KeyboardRuntime：模式切换prefix/postfix及Platform.CheckForAPress返回非null时记录[input ownership]，包含当前模式、primary/local的Rewired ID、各玩家手柄ID和硬件名、激活Start类别（标记临时/原生）以及Start实际输入源。不改设备所有权、配置、动作映射或原生加入返回值，不吞按键/禁止本地合作；不逐帧构造日志，捕获诊断自身异常避免打断原版。SDK说明和累计中文changelog同步；正式ModMenu Release构建0警告0错误。本轮是诊断，尚未确认/修复误加入的根因；需要下一次启动后复现并读取新日志。安装结果见后续记录。
+
+
+本轮调查后在游戏无进程时更新了同版本ModMenu1.13.0诊断包，全部7个插件/声明/SDK文件逐字节核对发行源，发行DLL与最新Release一致，实际游戏DLL含InputOwnershipPatches且BepInPlugin仍1.13.0。安装前后全部7个配置文件路径与字节一致，QoL和存档未修改，未启动/关闭游戏、上传或推送。向用户说明此为只读诊断，不是已确认的误加入修复；需下一次复现读取[input ownership]日志，尚不能认定具体提交导致该症状。
