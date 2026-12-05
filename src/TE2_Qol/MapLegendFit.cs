@@ -14,7 +14,8 @@ namespace TE2_Qol
         private readonly Dictionary<T17Text.ImageData,Glyph> _glyphs=new Dictionary<T17Text.ImageData,Glyph>();
         private readonly List<T17Text.ImageData> _stale=new List<T17Text.ImageData>();
         private T17Text _text;private TextStyleState _style;private int _nativeFont;
-        private string _source,_scaled;private Vector2 _area;private int _baseFont,_chosen,_width,_height;private bool _dirty=true,_restoring,_active;
+        private string _source,_scaled;private Vector2 _area;private Font _font;private float _pixelsPerUnit;private bool _richText;
+        private int _baseFont,_chosen,_width,_height;private bool _dirty=true,_restoring,_active;
         internal static MapLegendFit Get(T17Text text)
         {
             var view=text.GetComponent<MapLegendFit>();if(view!=null)return view;
@@ -34,11 +35,12 @@ namespace TE2_Qol
         {
             if(_restoring||_text==null)return;string source=Markup.GetValue(_text) as string;if(source==null)return;
             var area=Available();if(area.x<=0||area.y<=0)return;int native=PreferredFont;
-            if(_dirty||_source!=source||_baseFont!=native||(_area-area).sqrMagnitude>.01f){
-                _source=source;_baseFont=native;_area=area;
+            float pixels=_text.pixelsPerUnit;
+            if(_dirty||_source!=source||_baseFont!=native||(_area-area).sqrMagnitude>.01f||_font!=_text.font||!Mathf.Approximately(_pixelsPerUnit,pixels)||_richText!=_text.supportRichText){
+                _source=source;_baseFont=native;_area=area;_font=_text.font;_pixelsPerUnit=pixels;_richText=_text.supportRichText;
                 _text.horizontalOverflow=HorizontalWrapMode.Overflow;_text.verticalOverflow=VerticalWrapMode.Overflow;
-                _chosen=MapLegendLayout.Fit(native,area,delegate(int size){
-                    var settings=_text.GetGenerationSettings(area);settings.resizeTextForBestFit=false;settings.fontSize=size;
+                _chosen=MapLegendLayout.Fit(native,area,delegate(int size){_text.fontSize=size;},delegate(int size){
+                    var settings=_text.GetGenerationSettings(area);settings.resizeTextForBestFit=false;
                     string rendered=MapLegendLayout.ScaleMarkup(source,native,size);
                     return new Vector2(_text.cachedTextGeneratorForLayout.GetPreferredWidth(rendered,settings)/_text.pixelsPerUnit,
                         _text.cachedTextGeneratorForLayout.GetPreferredHeight(rendered,settings)/_text.pixelsPerUnit);
@@ -72,7 +74,7 @@ namespace TE2_Qol
             if(_text==null||_restoring||!_active)return;
             if(!MapLegendLayout.Relevant(_text.m_LocalizationTag)){Restore();return;}
             if(_dirty||_width!=Screen.width||_height!=Screen.height){
-                _dirty=true;RestoreGlyphs();if(_source!=null)Markup.SetValue(_text,_source);Parsed();
+                _dirty=true;BeforeParse();if(_source!=null)Markup.SetValue(_text,_source);Parsed();
             }
         }
         internal void Restore()

@@ -16,7 +16,11 @@ namespace TE2_Qol
             if(chosenFont==nativeFont||string.IsNullOrEmpty(markup))return markup;
             return QuadSize.Replace(markup,delegate(Match match){return match.Groups[1].Value+ScaleSize(int.Parse(match.Groups[2].Value,CultureInfo.InvariantCulture),nativeFont,chosenFont).ToString(CultureInfo.InvariantCulture);});
         }
-        internal static int Fit(int nativeFont,Vector2 area,Func<int,Vector2> measure)
-        {return TextLayoutMath.FitFont(nativeFont,area,false,measure);}
+        internal static int Fit(int nativeFont,Vector2 area,Action<int> applyFont,Func<int,Vector2> measure)
+        {
+            // Bitmap fonts ignore TextGenerationSettings.fontSize. Text's own
+            // fontSize controls pixelsPerUnit, so set it BEFORE taking metrics.
+            return TextLayoutMath.FitFont(nativeFont,area,false,delegate(int size){applyFont(size);return measure(size);});
+        }
     }
 }

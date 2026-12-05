@@ -542,3 +542,16 @@ ToggleNpcNames默认gamepad:LeftShoulder，ToggleLandmarks默认gamepad:RightSho
 删除MapZoomRepeat/MapZoomState。鼠标滚轮仍在地图命中范围内使用MapZoomMath及原“地图/鼠标缩放量”；MapControls.NativeButton只排除Mouse，手柄与键盘重新交回MainMap.Update的原生Held连续缩放及声音/上下限。未写m_mapZoomSpeed、m_MinMapZoom、m_MaxMapZoom或修改UV换算。原版每帧缩放变化为m_mapZoomSpeed乘UpdateManager.deltaTime（原有暂停地图补丁仍使用未缩放时间），要加快连续缩放应调m_mapZoomSpeed；源码初始2f可被场景/预制体覆盖，不能断言运行值，倍率增加不改变缩放范围。
 
 QoL正式Release构建0警告0错误；Sources --input-prompts 39项、Resize --map-footer 19项，共58项相关离线检查通过，覆盖文本/图标同比例适配及恢复、长键名与高度约束、原生解析/共享页清理、鼠标步进与控制器原生连续路径。更新说明、测试入口、累计中文changelog及版本1.36.1；发行DLL实际BepInPlugin1.36.1、ModMenu依赖1.13.0，检查两个发行目录无bin/obj/个人cfg/log/tmp。未进行Unity手柄实测；游戏已安装版本仍以上述一次性安装记录为准。
+
+
+## QoL 1.36.1 同功能修复：直接原生持按与位图字体测量（2026-12-05）
+
+用户反馈右摇杆连续缩放仍有间隔跳动，底栏手柄偶尔能缩字、键鼠一直不缩；要求同一功能的修复不再递增版本并写入规则。本次基线f6860f1，保留release/upload_steam.py个人差异，不读取内容/暂存；QoL继续1.36.1，ModMenu保持1.13.0。AGENTS.md明确新增功能/独立改动才升级，同一功能测试反馈后的连续修复/调试/完善保留版本，仍累计changelog并单独本地提交。
+
+只读核对实际游戏DLL及BepInEx日志，游戏当前仍是QoL1.36.0、ModMenu1.13.0；日志的MapControlPatches仍为旧入口，没有MapLegendPatches，确实未运行上一轮仅构建的1.36.1。旧DLL仍有MapZoomRepeat步进，能解释实测间隔跳动及没有新底栏适配。此次不安装、启动/关闭游戏、AutoLoad同步、上传或推送；不要误报为已加载新版本或手柄实测通过。
+
+MapControls.NativeButton在当前输入为手柄时直接返回原版Rewired.Player.GetButton，不再额外经GetCurrentInputSources筛选；原生MainMap.Update仍负责deltaTime连续缩放/声音/边界，未修改速度或尺度。键鼠继续将滚轮步进和键盘持按分开处理。
+
+底栏上一实现的另一个实际缺陷：测量候选字号只写TextGenerationSettings.fontSize，没有先写Text.fontSize；核对实际UnityEngine.dll的TextGenerator.ValidatedSettings后确认非动态字体忽略该覆盖并清零，UnityEngine.UI.Text.pixelsPerUnit反而依赖组件字号。MapLegendLayout.Fit改为先应用组件字号再取度量，GetGenerationSettings生成匹配的像素比例/字体设置，不再强写非动态字体不支持的字号覆盖；文字和quad仍同比例适配。缓存额外观察Font、原始pixelsPerUnit、richText；尺寸变化也先回到原生字号/图标基准，避免按已经缩小的字号误算。实际Unity字体/手柄画面仍待使用新包验证。
+
+正式QoL Release构建0警告0错误；Sources --input-prompts 40项、Resize --map-footer 24项，共64项相关离线检查通过，新增模拟位图生成器忽略参数字号/依赖组件pixelsPerUnit的窄屏适配、宽屏恢复、长键鼠提示，以及控制器原生持按直接返回的路径检查。SDK/ModMenu未改，本次发行仍1.36.1，依赖1.13.0，文档/累计中文changelog更新。不引入新配置、迁移或速度倍率。

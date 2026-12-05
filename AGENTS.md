@@ -12,7 +12,7 @@
 - 不建立手动备份；不把个人配置、日志、缓存、存档混入发行物。Steam发布目录保留必要说明、许可与运行资源，ModMenu保留完整SDK。
 - 开发mock在release/steam/workshop.mock.xml，只列普通模组，不列BepInEx环境、AutoLoad自身或独立服务器。用户可删除item或设subscribed=false来取消订阅；完整有效的空清单表示取消全部托管模组，前置环境和AutoLoad保留。测试不得把订阅数固定为四个；无关任务不改用户订阅选择。AutoLoad通过cfg的General.Source=Steam/Mock或临时TE2_AUTOLOAD_SOURCE切换来源，MockWorkshopManifest/TE2_AUTOLOAD_MOCK_MANIFEST提供本地路径；DLL不含本机源码目录。配置选择下次启动生效，不自动对真实游戏执行同步。
 - 只验证本次相关构建、入口与包结构，不做 SHA256或无关大量回归；未实机验证应如实说明。
-- 只修改授权功能，日常先构建所改项目，发行以对应Steam目录为准；上传仅在明确授权后执行；涉及功能改变仍应正确升级版本。BetterKBM/KeyboardTweak/Network 已退役，相关业务在 QoL/Lan，ModMenu 的 Input/NetworkApi仍有效。
+- 只修改授权功能，日常先构建所改项目，发行以对应Steam目录为准；上传仅在明确授权后执行。新增功能、独立改动或大版本改造才升级对应模组版本；同一功能在测试反馈后的连续修复、调试和完善保持现有版本号，不按修复轮次递增，仍累计更新changelog并形成独立可回退的本地Git提交。BetterKBM/KeyboardTweak/Network 已退役，相关业务在 QoL/Lan，ModMenu 的 Input/NetworkApi仍有效。
 - 配置身份尽量稳定：pluginId、section/key、类型、动作id/page不随文案或普通功能更新改变，新增默认值不覆盖用户已有设置。确需结构、单位或语义变化时，使用ModMenu的独立版本化迁移计划，在Bind前执行；保留完整迁移链、已有新值优先、只显式清理废弃键，不以“未声明”批量删未知/延迟绑定/未连接手柄记录。不继续Bind旧兼容字段或按DLL升级反复重设用户键位；迁移步骤不改存档/网络/安装文件。详见src/TE2_ModMenu/SDK/README-ModMenu.txt。
 
 - 测试按每模组一个顶层目录维护：tests/TE2_AutoLoad、TE2_ChatCheat、TE2_ModMenu、TE2_Qol、TE2_Lan、TE2_LanServer。跨模组契约/协作测试集中于tests/CrossMod；公共辅助代码在tests/Shared，不算独立测试项目。

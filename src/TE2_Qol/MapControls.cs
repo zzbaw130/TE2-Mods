@@ -24,8 +24,10 @@ namespace TE2_Qol
         }
         internal static bool NativeButton(Rewired.Player input,string action)
         {
-            // Only mouse zoom is handled in steps. Keyboard/controller keep the
-            // native continuous path, including its speed, bounds and audio.
+            // Let the active gamepad use exactly the game's held-button query;
+            // current-source enumeration is not part of native controller zoom.
+            if(InputApi.IsController(input))return input.GetButton(action);
+            // Only mouse zoom is handled in steps. Preserve keyboard held zoom.
             return action=="ZoomIn"||action=="ZoomOut"
                 ?KeyboardApi.GetButtonExcept(input,action,ControllerType.Mouse):input.GetButton(action);
         }

@@ -18,7 +18,10 @@ internal static class MapControllerChecks
         check(!Calls("MapNameControls","BeforeUpdate","GetMouseButtonDown")&&!Calls("MapNameControls","BeforeUpdate","GetMouseButtonUp"),"middle click has no second hardcoded handler that could undo the logical action");
         check(!Calls("MapControls","BeforeUpdate","Step")&&Calls("MapControls","BeforeUpdate","Apply")&&Calls("MapControls","BeforeUpdate","GetActionInput"),"only mouse pulses use the wheel-step path without a joystick repeat gate");
         var native=Method("MapControls","NativeButton");var instructions=native.Body.Instructions;
+        int controller=instructions.ToList().FindIndex(i=>i.Operand is MethodReference r&&r.Name=="IsController");
+        int held=instructions.ToList().FindIndex(i=>i.Operand is MethodReference r&&r.Name=="GetButton");
         int except=instructions.ToList().FindIndex(i=>i.Operand is MethodReference r&&r.Name=="GetButtonExcept");
+        check(controller>=0&&held>controller&&except>held&&instructions.Skip(held+1).Take(except-held-1).Any(i=>i.OpCode==Mono.Cecil.Cil.OpCodes.Ret),"active controller returns the original Rewired held-button result before desktop source filtering");
         check(except>0&&instructions[except-1].OpCode==Mono.Cecil.Cil.OpCodes.Ldc_I4_1,"native held zoom excludes only ControllerType.Mouse, preserving joystick and keyboard");
         check(!built.MainModule.Types.Any(t=>t.Name=="MapZoomRepeat"||t.Name=="MapZoomState"),"no stepped controller zoom state remains");
         check(!built.MainModule.Types.Where(t=>t.Name.StartsWith("Map")).SelectMany(t=>t.Methods).Where(m=>m.HasBody).SelectMany(m=>m.Body.Instructions).Any(i=>i.OpCode==Mono.Cecil.Cil.OpCodes.Stfld&&i.Operand is FieldReference f&&new[]{"m_mapZoomSpeed","m_MinMapZoom","m_MaxMapZoom"}.Contains(f.Name)),"map adaptations never change native zoom speed or scale bounds");
