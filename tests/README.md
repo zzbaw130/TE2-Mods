@@ -12,7 +12,7 @@
 | TE2_Qol/Pause | PauseChecks.csproj | 仅保留当前PauseState的权威、修订、过期/非法载荷校验 |
 | TE2_Qol/Native | 3个verify-*.ps1 | NPC页签、提示布局、只读追踪原生接口检查 |
 | TE2_Qol/Vendors | VendorRecoveryChecks.csproj | 商人恢复控制器的房主补齐、原生限制、客机延迟恢复及过期取消 |
-| TE2_Qol/Resize | QolResizeChecks.csproj | 初次显示/隐藏失效调度、分辨率往返的背包/工作台边界、刷新依赖顺序和纯界面入口检查；--storage-layout 仅检查双面板等宽/留白左2中1右2/窄屏回退、原生工作台格子外观及恢复、原生标签/分区留白、18/12格背景切换、格子间距缩放及条件对齐；--map-footer 检查地图提示溢出缩字、位图字体先设置组件字号再测量、图标同比例缩放及恢复、原生文本解析边界与清理；--inventory-controller 检查首次四向入口、格子导航/循环、长短返回手势、跨面板最近行列、原生输入钩子及场景交互消费 |
+| TE2_Qol/Resize | QolResizeChecks.csproj | 初次显示/隐藏失效调度、分辨率往返的背包/工作台边界、刷新依赖顺序和纯界面入口检查；--storage-layout 仅检查双面板等宽/留白左2中1右2/窄屏回退、原生工作台格子外观及恢复、原生标签/分区留白、18/12格背景切换、格子间距缩放及条件对齐；--map-footer 检查地图提示溢出缩字、位图字体先设置组件字号再测量、图标同比例缩放及恢复、原生文本解析边界与清理；--inventory-controller 检查首次四向入口、格子导航/循环、长短返回手势、跨面板最近行列、工作台右摇杆背包限制、确认/丢弃后退出、鼠标与确认共用智能存储及原生输入消费 |
 | TE2_Lan/Client | LanChecks.csproj | 客户端生命周期、离线配置锁、连接诊断 |
 | TE2_Lan/Transport | PhotonLanChecks.csproj | 源码归属LAN的共享Photon后端；不是另一份后端实现 |
 | TE2_LanServer | LanServerChecks.csproj | 独立服务器入口、自定义类型、初始化与真实UDP |

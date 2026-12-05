@@ -20,7 +20,7 @@ namespace TE2_Qol
         private readonly HudStickRepeat _stick=new HudStickRepeat(),_cycle=new HudStickRepeat();
         private readonly HudCancelGesture _cancel=new HudCancelGesture();
         private PlayerInventoryHUD _hud;private Player _player;private InventoryItem[] _items;
-        private int _index=-1,_frame=-1,_consumed=-1;private bool _active,_returnGesture,_progress,_releaseCancel;
+        private int _index=-1,_frame=-1,_consumed=-1;private bool _active,_returnGesture,_progress,_releaseCancel,_releaseSubmit;
         private Item _cancelItem;
         internal static void Advance(Player player)
         {
@@ -34,7 +34,7 @@ namespace TE2_Qol
         internal static bool Browsing(Player player)
         {HudControllerBrowser view;return player!=null&&States.TryGetValue(player,out view)&&view!=null&&view._active&&view.Available();}
         internal static bool BlocksWorld(Player player)
-        {HudControllerBrowser view;return player!=null&&States.TryGetValue(player,out view)&&view!=null&&view.Available()&&(view._active||view._consumed==Time.frameCount||view._releaseCancel);}
+        {HudControllerBrowser view;return player!=null&&States.TryGetValue(player,out view)&&view!=null&&(view._consumed==Time.frameCount||view.Available()&&(view._active||view._releaseCancel||view._releaseSubmit));}
         internal static bool BlocksNavigation(Player player)
         {
             HudControllerBrowser view;if(player==null||!States.TryGetValue(player,out view)||view==null||!view.Available())return false;
@@ -58,12 +58,14 @@ namespace TE2_Qol
         {
             var ownerInput=_player.m_Gamer.m_RewiredPlayer;
             if(ownerInput==null){Exit();return;}
-            if(_releaseCancel&&!ownerInput.GetButton("UI_Cancel")&&!ownerInput.GetButton("UI_Drop"))_releaseCancel=false;
+            if(_releaseCancel&&!ownerInput.GetButton("UI_Cancel")&&!ownerInput.GetButtonUp("UI_Cancel")&&!ownerInput.GetButton("UI_Drop")&&!ownerInput.GetButtonUp("UI_Drop"))_releaseCancel=false;
+            if(_releaseSubmit&&!ownerInput.GetButton("UI_Submit")&&!ownerInput.GetButtonUp("UI_Submit"))_releaseSubmit=false;
             if(!Available()){
                 Exit();bool wait=_player==null||_player.m_Gamer==null||!Plugin.Focused||!InputApi.IsContext(_player.m_Gamer.m_RewiredPlayer,InputPage.Game)
                     ||T17DialogBoxManager.HasDialogsForGamer(_player.m_Gamer)||InGameMenuFlow.Instance!=null&&InGameMenuFlow.Instance.AnyMenusOpen(_player.m_PlayerCameraManagerBindingID);
                 _stick.Reset(wait);_cycle.Reset(wait);return;
             }
+            if(!_active&&(_releaseSubmit||_releaseCancel))return;
             var input=_player.m_Gamer.m_RewiredPlayer;_items=Items.GetValue(_hud) as InventoryItem[];if(_items==null||_items.Length==0){Exit();return;}
             bool locked=(bool)Targetting.GetValue(_player)||input.GetButtonDown("CombatTargetting");BrowseDirection direction;
             if(locked){_stick.Reset(true);direction=BrowseDirection.None;}
@@ -77,11 +79,9 @@ namespace TE2_Qol
             if(!Valid(_index)){int next=HudBrowseMath.Entry(_items.Length,columns,BrowseDirection.Right,Valid);if(next<0){Exit();return;}Select(next);}
             Interacted.SetValue(_hud,true);Elapsed.SetValue(_hud,_hud.m_AutoHideTime);
             if(input.GetButtonDown("UI_Submit")){
-                _consumed=Time.frameCount;_releaseCancel|=_cancel.Pressed;_cancel.Reset();HideProgress();
+                _consumed=Time.frameCount;_releaseSubmit=true;
                 Traverse.Create(_hud).Method("OnItemClicked",_index,true).GetValue();
-                _items=Items.GetValue(_hud) as InventoryItem[];
-                int next=Valid(_index)?_index:HudBrowseMath.Entry(_items!=null?_items.Length:0,columns,BrowseDirection.Right,Valid);
-                if(next>=0)Select(next);else Exit();return;
+                Exit();return;
             }
             if(_releaseCancel)return;
             bool cancelDown=input.GetButtonDown("UI_Cancel"),dropDown=input.GetButtonDown("UI_Drop");
@@ -98,7 +98,7 @@ namespace TE2_Qol
                 if(item!=null&&item==_cancelItem&&HudItemUse.Owned(_player,item)&&_player.CheckInputEnabled(Player.PlayerInputs.DropItemHUD)){
                     if(_player.GetEquippedItem()==item)_player.DropEquipedItem(_player.transform.position);else _player.DropInventoryItem(item);
                 }
-                HideProgress();
+                Exit();
             }
         }
         private void Select(int index)
@@ -111,6 +111,7 @@ namespace TE2_Qol
         {if(!_progress)return;_progress=false;var ui=_player!=null?_player.GetMyTrackedUIElements():null;if(ui!=null)ui.HidePressAndHold();}
         private void Exit()
         {
+            _stick.Reset(true);_cycle.Reset(true);
             HideProgress();_releaseCancel|=_cancel.Pressed;_cancel.Reset();_cancelItem=null;
             if(!_active)return;_active=false;_index=-1;
             if(_hud!=null){Interacted.SetValue(_hud,false);Index.SetValue(_hud,-1);Elapsed.SetValue(_hud,_hud.m_AutoHideTime);Used.SetValue(_hud,false);}
@@ -128,7 +129,8 @@ namespace TE2_Qol
         private static bool Update(PlayerInventoryHUD __instance)
         {if(__instance==null)return true;var player=__instance.CurrentGamePlayer;HudControllerBrowser.Advance(player);return player==null||player.m_Gamer==null||!InputApi.IsController(player.m_Gamer.m_RewiredPlayer);}
         [HarmonyPrefix,HarmonyPatch(typeof(T17RewiredStandaloneInputModule),"Process")]
-        private static void Prepare(T17RewiredStandaloneInputModule __instance){HudControllerBrowser.Advance(HudControllerBrowser.Owner(__instance));}
+        private static void Prepare(T17RewiredStandaloneInputModule __instance)
+        {var player=HudControllerBrowser.Owner(__instance);StorageNavigation.Advance(player);HudControllerBrowser.Advance(player);}
         [HarmonyPrefix,HarmonyPatch(typeof(RewiredStandaloneInputModule),"GetRawMoveVector")]
         private static bool Move(RewiredStandaloneInputModule __instance,ref Vector2 __result)
         {if(!HudControllerBrowser.BlocksNavigation(HudControllerBrowser.Owner(__instance)))return true;__result=Vector2.zero;return false;}

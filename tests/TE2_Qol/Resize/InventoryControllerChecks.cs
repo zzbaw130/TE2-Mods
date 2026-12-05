@@ -18,6 +18,8 @@ static partial class Program
         Check(HudBrowseMath.Move(12,6,5,BrowseDirection.Right,_=>true)==5&&HudBrowseMath.Move(12,6,6,BrowseDirection.Left,_=>true)==6,"grid edges do not wrap into the next row");
         Check(HudBrowseMath.Move(12,6,4,BrowseDirection.Down,HasItem)==10&&HudBrowseMath.Move(12,6,0,BrowseDirection.Right,HasItem)==4,"right stick follows the current row/column and skips empty cells");
         Check(HudBrowseMath.Cycle(12,10,false,HasItem)==0&&HudBrowseMath.Cycle(12,0,true,HasItem)==10,"optional previous/next buttons retain linear cyclic selection");
+        Check(HudBrowseMath.Move(12,6,-1,BrowseDirection.Left,HasItem)==10&&HudBrowseMath.Move(12,6,-1,BrowseDirection.Up,HasItem)==7,"workbench focus enters backpack at the same directional occupied corners");
+        Check(HudBrowseMath.Move(12,6,0,BrowseDirection.Left,HasItem)==0&&HudBrowseMath.Move(12,6,10,BrowseDirection.Down,HasItem)==10,"right-stick panel navigation stays in the backpack at its outer edges");
         var stick=new HudStickRepeat();
         Check(stick.Step(-1,0,0)==BrowseDirection.Left,"the first actual stick push immediately activates browsing");
         Check(stick.Step(-1,0,.1f)==BrowseDirection.None&&stick.Step(-1,0,.31f)==BrowseDirection.Left,"held navigation uses a deliberate initial repeat delay");
@@ -39,6 +41,10 @@ static partial class Program
         var bottom=PanelNavigationMath.Edge(desk,false,false);var top=PanelNavigationMath.Edge(lower,false,true);
         Check(bottom.SequenceEqual(new[]{2,3})&&PanelNavigationMath.Nearest(lower,top,desk[3],false)==1,"six-slot lower panel connects bottom-to-top at the nearest column");
         Check(PanelNavigationMath.Edge(Array.Empty<Vector2>(),true,true).Count==0,"hidden/empty panels create no navigation links");
+        Check(DeskClickRoute.Enabled(true,true,true)&&!DeskClickRoute.Enabled(false,true,true)&&!DeskClickRoute.Enabled(true,false,true),"smart storage respects the option and hidden storage permissions for either activation path");
+        Check(DeskClickRoute.Calculate(true,false,true,false,false).IntoHidden&&DeskClickRoute.Calculate(true,false,true,false,true).IntoHidden,"contraband always targets hidden storage even when full");
+        Check(!DeskClickRoute.Calculate(true,false,false,false,false).IntoHidden&&DeskClickRoute.Calculate(true,false,false,true,false).IntoHidden&&!DeskClickRoute.Calculate(true,false,false,true,true).IntoHidden,"ordinary items overflow only when visible storage is full and hidden storage has room");
+        Check(DeskClickRoute.Calculate(false,true,true,false,false).FromHidden&&!DeskClickRoute.Calculate(false,true,true,false,false).IntoHidden,"retrieving a hidden item retains its actual source compartment");
         using var assembly=AssemblyDefinition.ReadAssembly(Path.Combine(TestPaths.RepoRoot,"src/TE2_Qol/bin/Release/TE2_Qol.dll"));
         MethodDefinition Method(string type,string name)=>assembly.MainModule.Types.Single(t=>t.Name==type).Methods.Single(m=>m.Name==name);
         bool Calls(string type,string method,string name)=>Method(type,method).Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.Name==name);
@@ -50,6 +56,18 @@ static partial class Program
         Check(Calls("StorageNavigation","OnDisable","Restore")&&Calls("StorageNavigation","OnDestroy","Restore"),"cross-panel links restore when pages hide or QoL unloads");
         Check(Calls("StorageNavigation","LateUpdate","Nearest")&&Calls("StorageNavigation","LateUpdate","Edge"),"production navigation uses tested spatial edge matching");
         Check(Calls("StorageNavigation","LateUpdate","ClearBetween"),"layout changes remove obsolete native links between the two panels before reconnecting");
+        Check(Calls("StorageNavigation","Browse","ReadRightStick")&&Calls("StorageNavigation","Browse","Move")&&Calls("StorageNavigation","Browse","FocusUi"),"workbench uses the shared calibrated stick and grid math to focus the owning backpack");
+        Check(!Calls("StorageNavigation","Browse","Write")&&!Calls("StorageNavigation","Browse","Connect"),"right-stick browsing does not rewrite left-stick cross-panel navigation");
+        Check(Calls("HudControllerPatches","Prepare","Advance")&&Method("HudControllerPatches","Prepare").Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.DeclaringType.Name=="StorageNavigation"&&m.Name=="Advance"),"workbench navigation prepares before native UI movement and submission");
+        var tick=Method("HudControllerBrowser","Tick").Body.Instructions;
+        int equip=tick.ToList().FindIndex(i=>i.Operand is string value&&value=="OnItemClicked");
+        Check(equip>=0&&tick.Skip(equip).TakeWhile(i=>i.OpCode.Code!=Mono.Cecil.Cil.Code.Ret).Any(i=>i.Operand is MethodReference m&&m.Name=="Exit")&&!tick.Skip(equip).TakeWhile(i=>i.OpCode.Code!=Mono.Cecil.Cil.Code.Ret).Any(i=>i.Operand is MethodReference m&&m.Name=="Select"),"HUD confirmation exits instead of selecting another item");
+        int drop=tick.ToList().FindLastIndex(i=>i.Operand is MethodReference m&&m.Name=="DropInventoryItem");
+        Check(drop>=0&&tick.Skip(drop).TakeWhile(i=>i.OpCode.Code!=Mono.Cecil.Cil.Code.Ret).Any(i=>i.Operand is MethodReference m&&m.Name=="Exit"),"a completed long drop exits HUD browsing");
+        Check(Calls("HudControllerBrowser","Exit","Reset")&&Method("HudControllerBrowser","Tick").Body.Instructions.Any(i=>i.Operand is FieldReference f&&f.Name=="_releaseSubmit"),"HUD exit rearms the sticks and retains confirmation release protection");
+        Check(Calls("DeskLeftClick","PointerClick","Activate")&&Calls("StorageSubmitPatches","Submit","Activate"),"mouse click and native confirmation share the validated smart transfer implementation");
+        Check(Calls("StorageSubmitPatches","Submit","ShouldSelectableAcceptSubmit")&&!Calls("StorageSubmitPatches","Submit","OnPointerClick")&&!Calls("StorageSubmitPatches","Submit","Invoke"),"submission respects native ownership without generating a second pointer or click event");
+        Check(Calls("DeskLeftClick","Activate","Owned")&&Calls("DeskLeftClick","Activate","DoesPlayerOwnQuestItem")&&Calls("DeskLeftClick","Activate","Calculate"),"shared smart transfer retains ownership, quest and destination routing checks");
         using var native=AssemblyDefinition.ReadAssembly(Path.Combine(TestPaths.GameRoot,"TheEscapists2_Data/Managed/Assembly-CSharp.dll"));
         var module=native.MainModule.Types.Single(t=>t.FullName=="Rewired.Integration.UnityUI.RewiredStandaloneInputModule");
         Check(module.Methods.Any(m=>m.Name=="GetRawMoveVector")&&module.Methods.Any(m=>m.Name=="SendSubmitEventToSelectedObject"),"installed game exposes the scoped native UI hook targets");

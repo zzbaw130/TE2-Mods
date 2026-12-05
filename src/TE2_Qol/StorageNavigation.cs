@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using HarmonyLib;
+using TE2_ModMenu;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -19,12 +21,49 @@ namespace TE2_Qol
     {
         private sealed class Link {internal Selectable From,Before,Applied;internal bool Horizontal,Forward;internal Navigation.Mode Mode;}
         private readonly List<Link> _links=new List<Link>();private DeskMenu _desk;private bool _dirty=true;
+        private readonly HudStickRepeat _stick=new HudStickRepeat();private int _frame=-1;
+        private InventoryItem[] _bag;private Player _player;
+        private static readonly System.Reflection.FieldInfo BackpackItems=AccessTools.Field(typeof(PlayerInventoryMenu),"m_InventoryItems");
         private static readonly List<StorageNavigation> Views=new List<StorageNavigation>();
         internal static void Mark(DeskMenu desk)
         {if(desk==null)return;var view=desk.GetComponent<StorageNavigation>();if(view==null){view=desk.gameObject.AddComponent<StorageNavigation>();view._desk=desk;Views.Add(view);}view._dirty=true;}
         internal static void Mark(PlayerInventoryMenu menu)
         {foreach(var view in Views)if(view!=null&&view._desk!=null){var info=DeskLayout.Information(view._desk);if(info.m_PlayerInventoryMenu==menu)view._dirty=true;}}
-        private void OnEnable(){_dirty=true;}
+        internal static void Advance(Player player)
+        {
+            if(player==null||player.m_Gamer==null||!player.m_Gamer.IsLocal())return;
+            foreach(var view in Views){
+                if(view==null||!view.isActiveAndEnabled||view._desk==null||!view._desk.HasPerformedFirstTimeInitialise())continue;
+                var info=DeskLayout.Information(view._desk);if(info.m_Player!=player||view._frame==Time.frameCount)continue;
+                view._frame=Time.frameCount;view._player=player;
+                try{view.Browse(info.m_PlayerInventoryMenu);}catch(System.Exception e){view._stick.Reset(true);Plugin.Log.LogError("[storage controller] "+e);}
+            }
+        }
+        private void Browse(PlayerInventoryMenu menu)
+        {
+            var input=_player.m_Gamer.m_RewiredPlayer;var root=_desk.GetComponentInParent<InGameRootMenu>();
+            if(!Plugin.Focused||input==null||_player.m_Gamer.m_bIsInPlayerSelectMenu||_player.m_Gamer.m_eCharacterSelectionStage!=Gamer.CharacterSelectionStage.EnabledInGame
+                ||!InputApi.IsController(input)||!InputApi.IsContext(input,InputPage.Interaction)
+                ||menu==null||!menu.gameObject.activeInHierarchy||root==null||root.GetCurrentOpenMenu()!=_desk
+                ||_player.IsBrowsingPauseMenu||_player.IsBrowsingMainMap||T17DialogBoxManager.HasDialogsForGamer(_player.m_Gamer)){
+                _stick.Reset(input!=null&&InputApi.IsController(input));return;
+            }
+            var stick=InputApi.ReadRightStick(input);var direction=_stick.Step(stick.x,stick.y,Time.unscaledTime);if(direction==BrowseDirection.None)return;
+            // The native and expanded arrays both reserve representation zero for the hand.
+            _bag=BackpackItems.GetValue(menu) as InventoryItem[];if(_bag==null||_bag.Length<2)return;
+            var target=InputApi.GetUiTarget(input);var selected=target!=null?target.GetComponentInParent<InventoryItem>():null;int current=-1;
+            int count=Mathf.Min(_bag.Length-1,Plugin.BackpackCapacity());
+            for(int i=0;i<count;i++)if(_bag[i+1]==selected){current=i;break;}
+            int next=HudBrowseMath.Move(count,CapacityPolicy.Columns,current,direction,Valid);
+            if(next>=0&&Valid(next))InputApi.FocusUi(input,_bag[next+1].gameObject);
+        }
+        private bool Valid(int index)
+        {
+            var slot=index>=0&&_bag!=null&&index+1<_bag.Length?_bag[index+1]:null;
+            return slot!=null&&slot.gameObject.activeInHierarchy&&slot.InteractableElement!=null&&slot.InteractableElement.IsInteractable()
+                &&HudItemUse.Owned(_player,slot.GetLinkedItem());
+        }
+        private void OnEnable(){_dirty=true;_stick.Reset(true);}
         private void LateUpdate()
         {
             if(!_dirty||_desk==null||!_desk.HasPerformedFirstTimeInitialise())return;
@@ -61,7 +100,7 @@ namespace TE2_Qol
         {foreach(var item in from)for(int axis=0;axis<2;axis++)for(int direction=0;direction<2;direction++)if(other.Contains(Read(item.navigation,axis==1,direction==1)))Connect(item,null,axis==1,direction==1);}
         private void Restore()
         {for(int i=_links.Count-1;i>=0;i--){var link=_links[i];if(link.From!=null&&Read(link.From.navigation,link.Horizontal,link.Forward)==link.Applied){var nav=Write(link.From.navigation,link.Before,link.Horizontal,link.Forward);nav.mode=link.Mode;link.From.navigation=nav;}}_links.Clear();}
-        private void OnDisable(){Restore();_dirty=true;}
+        private void OnDisable(){Restore();_dirty=true;_stick.Reset(true);_bag=null;_player=null;}
         private void OnDestroy(){Restore();Views.Remove(this);}
     }
 }
