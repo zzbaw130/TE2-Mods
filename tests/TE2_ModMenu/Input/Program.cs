@@ -107,4 +107,5 @@ Check(menuPlayer.controllers.maps.All.Any(m=>m.enabled&&m.controllerType==Contro
 BindingStore.Set(BindingCatalog.CloseBindingId,"114:0");BindingRuntime.Tick();Check(Has(menuPlayer,16,KeyCode.E),"changing close away from E restores native confirm mapping");
 Check(!KeyboardFocusPolicy.UiAction("UI_Close","UI_Horizontal","UI_Vertical","UI_Submit","UI_Cancel"),"close never requests keyboard navigation focus");
 
-Console.WriteLine(passed+" grouped binding and runtime checks passed.");
+ControllerChecks.Run(Check);
+Console.WriteLine(passed+" grouped binding, controller and runtime checks passed.");

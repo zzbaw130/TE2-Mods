@@ -12,16 +12,18 @@ namespace TE2_ModMenu
         {
             if(original==null)throw new ArgumentNullException("original");
             var mouse=original as MouseMap;
-            ControllerMap copy=mouse!=null?(ControllerMap)new MouseMap(mouse):new KeyboardMap((KeyboardMap)original);
-            if(mouse!=null)
+            var joystick=original as JoystickMap;
+            ControllerMap copy=joystick!=null?(ControllerMap)new JoystickMap(joystick):mouse!=null?(ControllerMap)new MouseMap(mouse):new KeyboardMap((KeyboardMap)original);
+            var originalAxes=original as ControllerMapWithAxes;
+            if(originalAxes!=null)
             {
                 // This shipped Rewired constructor uses destination.axisMaps.Count
                 // (zero) as its copy loop bound, so every axis is silently omitted.
                 var axes=AxesField.GetValue(copy) as ICollection<ActionElementMap>;
                 if(axes==null)throw new InvalidOperationException("Native axis map collection unavailable");
-                axes.Clear();foreach(var axis in mouse.AxisMaps)axes.Add(new ActionElementMap(axis));
+                axes.Clear();foreach(var axis in originalAxes.AxisMaps)axes.Add(new ActionElementMap(axis));
             }
-            Initialize(copy,mouse!=null?ControllerType.Mouse:ControllerType.Keyboard,original.categoryId,original.layoutId);
+            Initialize(copy,original.controllerType,original.categoryId,original.layoutId);
             if(copy.GetElementMaps().Length!=original.GetElementMaps().Length)throw new InvalidOperationException("Native map clone lost elements: "+original.controllerType+" category "+original.categoryId);
             return copy;
         }

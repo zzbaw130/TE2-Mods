@@ -53,6 +53,7 @@ namespace TE2_ModMenu
         internal static void Initialize(ConfigFile file)
         {
             _file=file;_file.SaveOnConfigSet=false;
+            ControllerBindingStore.Initialize(file);
             _gamePresetVersion=_file.Bind("兼容","游戏默认键位版本",0,"一次性迁移用户指定的游戏界面键位；不重置其他页面。");_gamePresetChecked=false;
             // ConfigFile keeps definitions from unopened interfaces as orphaned
             // entries. Bind those keys too, so migration preserves stored contexts

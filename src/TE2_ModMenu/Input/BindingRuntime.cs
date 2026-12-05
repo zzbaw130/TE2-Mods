@@ -8,7 +8,7 @@ namespace TE2_ModMenu
 {
     internal static class BindingRuntime
     {
-        private sealed class Applied {internal ControllerMap Original,Copy;internal bool Enabled;internal int ControllerId;}
+        private sealed class Applied {internal ControllerMap Original,Copy;internal bool Enabled;internal int ControllerId;internal Joystick Joystick;}
         private sealed class Assignment {internal ControllerMap Source;internal InputAction Action;internal Pole Pole;internal KeyBinding Key;}
         private sealed class State {internal Rewired.Player Input;internal InGameRootMenu Root;internal string Context,FailedContext;internal bool ReuseCategory;internal int Revision=-1,FailedRevision=-1;internal readonly InputInheritance.Selection Inheritance=new InputInheritance.Selection();internal readonly List<Applied> Maps=new List<Applied>();}
         private static readonly Dictionary<int,State> States=new Dictionary<int,State>();
@@ -36,7 +36,7 @@ namespace TE2_ModMenu
         {
             var list=new List<ControllerMap>();var state=Get(input);
             foreach(var map in input.controllers.maps.GetAllMaps())if(!Temporary.Contains(map))list.Add(map);
-            foreach(var map in state.Maps)if(map.Original!=null)list.Add(map.Original);return list;
+            foreach(var map in state.Maps)if(map.Original!=null&&(map.Joystick==null||ReInput.controllers.GetJoystick(map.ControllerId)==map.Joystick))list.Add(map.Original);return list;
         }
         internal static bool IsTemporary(ControllerMap map){return map!=null&&Temporary.Contains(map);}
         private static int Revision(State state,string context)
@@ -74,6 +74,12 @@ namespace TE2_ModMenu
             {
                 foreach(var original in maps)
                 {
+                    if(original.controllerType==ControllerType.Joystick){
+                        if(!original.enabled)continue;
+                        var controllerCopy=ControllerBindingStore.Apply(input,original,context);
+                        if(controllerCopy!=null){Temporary.Add(controllerCopy);state.Maps.Add(new Applied{Original=original,Copy=controllerCopy,Enabled=original.enabled,ControllerId=original.controllerId,Joystick=ReInput.controllers.GetJoystick(original.controllerId)});}
+                        continue;
+                    }
                     if(original.controllerType!=ControllerType.Keyboard&&original.controllerType!=ControllerType.Mouse)continue;
                     var category=ReInput.mapping.GetMapCategory(original.categoryId);if(category==null)continue;
                     bool inherited=state.Inheritance.ContainsMap(original,category.name);
@@ -175,7 +181,7 @@ namespace TE2_ModMenu
         private static void Restore(State state)
         {
             foreach(var map in state.Maps)
-            {if(map.Original==null)state.Input.controllers.maps.RemoveMap(map.Copy.controllerType,map.ControllerId,map.Copy.id);else if(state.Input.controllers.ContainsController(map.Original.controllerType,map.ControllerId))state.Input.controllers.maps.AddMap(map.Original.controllerType,map.ControllerId,map.Original,map.Enabled);Temporary.Remove(map.Copy);}
+            {if(map.Original==null)state.Input.controllers.maps.RemoveMap(map.Copy.controllerType,map.ControllerId,map.Copy.id);else if(state.Input.controllers.ContainsController(map.Original.controllerType,map.ControllerId)&&(map.Joystick==null||ReInput.controllers.GetJoystick(map.ControllerId)==map.Joystick))state.Input.controllers.maps.AddMap(map.Original.controllerType,map.ControllerId,map.Original,map.Enabled);Temporary.Remove(map.Copy);}
             state.Maps.Clear();state.Context=null;
             state.ReuseCategory=false;
         }

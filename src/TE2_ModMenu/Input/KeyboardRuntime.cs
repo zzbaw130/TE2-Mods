@@ -18,7 +18,9 @@ namespace TE2_ModMenu
             Log=Plugin.Log;Settings=menu.File;
             string bindings=InputMigration.BindingPath(Paths.ConfigPath);
             BindingStore.Initialize(new ConfigFile(bindings,true));
-            foreach(var type in new[]{typeof(ContextPatches),typeof(BindingSavePatches),typeof(NativeDataStorePatches),typeof(KeyboardControlsPatches),typeof(BindingPromptPatches),typeof(KeyboardFocusPatches),typeof(InputFocusPatches),typeof(PointerFilterPatches),typeof(ClickOffPatches)})
+            Rewired.ReInput.ControllerConnectedEvent+=ControllerChanged;
+            Rewired.ReInput.ControllerDisconnectedEvent+=ControllerChanged;
+            foreach(var type in new[]{typeof(ContextPatches),typeof(BindingSavePatches),typeof(NativeDataStorePatches),typeof(KeyboardControlsPatches),typeof(ControllerControlsPatches),typeof(BindingPromptPatches),typeof(KeyboardFocusPatches),typeof(InputFocusPatches),typeof(PointerFilterPatches),typeof(ClickOffPatches)})
             {
                 var patched=harmony.CreateClassProcessor(type,true).Patch();
                 if(patched==null||patched.Count==0)throw new InvalidOperationException("No input patches registered for "+type.Name);
@@ -27,7 +29,8 @@ namespace TE2_ModMenu
         }
         internal static void Tick(){BindingRuntime.Tick();ExternalBindings.Tick();}
         internal static void Focus(bool focused){Focused=focused;BindingRuntime.Tick();}
-        internal static void Shutdown(){BindingRuntime.RestoreAll();}
+        private static void ControllerChanged(Rewired.ControllerStatusChangedEventArgs args){BindingStore.Revision++;}
+        internal static void Shutdown(){Rewired.ReInput.ControllerConnectedEvent-=ControllerChanged;Rewired.ReInput.ControllerDisconnectedEvent-=ControllerChanged;BindingCaptureLock.Reset();BindingRuntime.RestoreAll();}
     }
     internal sealed class InputMigration
     {

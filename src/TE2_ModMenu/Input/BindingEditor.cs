@@ -6,7 +6,7 @@ using UnityEngine;
 using UnityEngine.UI;
 namespace TE2_ModMenu
 {
-    internal sealed class BindingEditor:MonoBehaviour
+    internal sealed partial class BindingEditor:MonoBehaviour
     {
         private sealed class Target {internal string Id,Context,Action,AnalogText;internal bool Analog;internal int Priority;internal KeyBinding Original,Default;}
         private sealed class Row {internal string Action,Name;internal Pole Pole;internal bool Analog;internal int Order;internal T17Text Text;internal readonly List<Target> Targets=new List<Target>();}
@@ -20,9 +20,9 @@ namespace TE2_ModMenu
         {return BindingPolicy.OfferUnbound(context,category,action);}
         internal static BindingEditor Get(OptionsControlsMenu menu)
         {var view=menu.GetComponent<BindingEditor>();if(view==null)view=menu.gameObject.AddComponent<BindingEditor>();view._menu=menu;return view;}
-        internal bool Dirty {get{return _pending.Count>0;}}
-        internal void Discard(){_pending.Clear();}
-        internal void Apply(){foreach(var value in _pending)BindingStore.Set(value.Key,value.Value);_pending.Clear();BindingStore.Save();BindingRuntime.Tick();}
+        internal bool Dirty {get{return _pending.Count>0||_controllerEditor.Dirty;}}
+        internal void Discard(){Close();_controllerEditor.Discard();_pending.Clear();}
+        internal void Apply(){foreach(var value in _pending)BindingStore.Set(value.Key,value.Value);_pending.Clear();_controllerEditor.Apply();BindingStore.Save();BindingRuntime.Tick();}
         private string Raw(Target target){string raw;return _pending.TryGetValue(target.Id,out raw)?raw:BindingStore.Raw(target.Id);}
         private KeyBinding Read(Target target,string action)
         {return BindingGroups.Effective(target.Action??action,target.Original,Raw(target),_context,target.Id);}
@@ -47,9 +47,11 @@ namespace TE2_ModMenu
                 if(!labels.Contains(label))labels.Add(label);
             }
             row.Text.SetNonLocalizedText(labels.Count==0?"未绑定":string.Join(" / ",labels.ToArray()),false);
+            FitRow(row.Text);
         }
         internal void Defaults()
         {
+            if(_joystick!=null){_controllerEditor.Build(_menu,_joystick,_context);_controllerEditor.Defaults();Populate();return;}
             BuildRows(BindingRuntime.Originals(_menu.CurrentGamer.m_RewiredPlayer));
             foreach(var row in _conflicts)foreach(var target in row.Targets)
                 if(BindingPolicy.Normalize(target.Context)==_context)Pending(target.Id,target.Analog?"native":target.Default.Serialize());
@@ -73,10 +75,16 @@ namespace TE2_ModMenu
         internal void Populate()
         {
             if(_menu.m_DesktopPanelScrollView==null||!_menu.m_DesktopPanelScrollView.HasPerformedFirstTimeInitialise())return;
+            SelectDevice();_firstRow=null;
             _menu.m_DesktopPanelScrollView.ClearContents();
             var native=AccessTools.Field(typeof(OptionsControlsMenu),"m_CurrentAttachedControlMapEntries").GetValue(_menu) as List<ControlsRemapEntry>;if(native!=null)native.Clear();
             Add("当前界面",BindingPolicy.Label(_context)+" ▶",delegate{_page=(_page+1)%BindingPolicy.Contexts.Length;_context=BindingPolicy.Contexts[_page];Populate();});
             Add("上个界面","◀",delegate{_page=(_page+BindingPolicy.Contexts.Length-1)%BindingPolicy.Contexts.Length;_context=BindingPolicy.Contexts[_page];Populate();});
+            Add("当前设备",_joystick!=null?_joystick.name:"键盘／鼠标",null);
+            if(_joystick!=null){
+                Add("按键设置","选择条目后重新绑定或清空；录入时仅接受当前手柄，其他输入无效。",null);
+                _controllerEditor.Build(_menu,_joystick,_context);_controllerEditor.Populate(Add);return;
+            }
             Add("按键设置","点击改键，删除或退格键清空，Esc取消。通用按键在游戏界面设置。",null);
             BuildRows(BindingRuntime.Originals(_menu.CurrentGamer.m_RewiredPlayer));
             // Populate the native scroll list in display order so its cached
@@ -162,21 +170,31 @@ namespace TE2_ModMenu
         private T17Text Add(string title,string value,UnityEngine.Events.UnityAction click)
         {
             var go=UnityEngine.Object.Instantiate(_menu.m_ControlsRemapEntryPrefab);go.name="KeyboardTweak_Binding";
-            var entry=go.GetComponent<ControlsRemapEntry>();entry.enabled=false;go.AddComponent<KeyboardBindingRow>();
+            var entry=go.GetComponent<ControlsRemapEntry>();entry.enabled=false;var marker=go.AddComponent<KeyboardBindingRow>();
+            if(_firstRow==null&&click!=null)_firstRow=go.GetComponent<T17Button>();
             var label=entry.ControlMapAction;var text=entry.ControlMapInput;
             foreach(var button in go.GetComponentsInChildren<Button>(true)){button.onClick=new Button.ButtonClickedEvent();if(click!=null)button.onClick.AddListener(click);}
             label.SetNonLocalizedText(title,false);text.SetNonLocalizedText(value,false);label.horizontalOverflow=text.horizontalOverflow=HorizontalWrapMode.Wrap;label.verticalOverflow=text.verticalOverflow=VerticalWrapMode.Overflow;label.resizeTextForBestFit=text.resizeTextForBestFit=false;
             _menu.m_DesktopPanelScrollView.AddNewObject(go);var rect=(RectTransform)go.transform;float line=Mathf.Max(label.fontSize*label.lineSpacing,text.fontSize*text.lineSpacing),padding=Mathf.Max(0,rect.rect.height-line),height=Mathf.Max(rect.rect.height,Mathf.Max(label.preferredHeight,text.preferredHeight)+padding);
+            marker.Minimum=rect.rect.height;marker.Padding=padding;
             var layout=go.GetComponent<LayoutElement>();if(layout==null)layout=go.AddComponent<LayoutElement>();layout.preferredHeight=layout.minHeight=height;rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,height);return text;
+        }
+        internal static void FitRow(T17Text value)
+        {
+            var entry=value.GetComponentInParent<ControlsRemapEntry>();if(entry==null)return;var marker=entry.GetComponent<KeyboardBindingRow>();if(marker==null)return;
+            float height=Mathf.Max(marker.Minimum,Mathf.Max(entry.ControlMapAction.preferredHeight,value.preferredHeight)+marker.Padding);
+            var layout=entry.GetComponent<LayoutElement>();layout.preferredHeight=layout.minHeight=height;((RectTransform)entry.transform).SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,height);
         }
         private void Edit(Row row)
         {
             if(_dialog!=null)return;_editing=row;_frame=Time.frameCount;
             _dialog=T17DialogBoxManager.GetDialog(false,null,false);
+            _dialog.SetGamerForEventSystem(_menu.CurrentGamer,_menu.CachedEventSystem);
             _dialog.Initialize(false,false,true,"设置按键",row.Name+"：按下新按键，删除或退格键清空，Esc取消。",string.Empty,string.Empty,"取消",T17DialogBox.Symbols.Keybinding,false,false,ErrorDialogHandler.Type.None);
             _dialog.OnUpdate=Poll;_dialog.OnCancel=delegate(T17DialogBox dialog){Close();};_dialog.Show();
+            BindingCaptureLock.Begin(null);
         }
-        private void Close(){var dialog=_dialog;_dialog=null;_editing=null;if(dialog!=null){dialog.OnUpdate=null;dialog.OnCancel=null;dialog.Hide();}}
+        private void Close(){var dialog=_dialog;_dialog=null;_editing=null;if(dialog!=null){BindingCaptureLock.End();if(dialog.OnUpdate==Poll){dialog.OnUpdate=null;dialog.OnCancel=null;dialog.Hide();}}}
         private static bool SharedGesture(string a,string b)
         {
             if(a=="UI_Drop"&&b=="UI_PutIntoHidden"||b=="UI_Drop"&&a=="UI_PutIntoHidden")return true;
@@ -199,10 +217,10 @@ namespace TE2_ModMenu
         }
         private void Poll(T17DialogBox dialog)
         {
-            if(Time.frameCount<=_frame+1)return;if(Input.GetKeyDown(KeyCode.Escape)){Close();return;}
+            if(Time.frameCount<=_frame+1||!KeyboardRuntime.Focused)return;if(Input.GetKeyDown(KeyCode.Escape)){Close();return;}
             if(Input.GetKeyDown(KeyCode.Delete)||Input.GetKeyDown(KeyCode.Backspace)){Queue(_editing,"0:0");Close();return;}
             if(!Input.anyKeyDown)return;KeyCode chosen=KeyCode.None;
-            foreach(KeyCode key in Enum.GetValues(typeof(KeyCode)))if(key!=KeyCode.None&&Input.GetKeyDown(key)&&!Rewired.Keyboard.IsModifierKey(key)){chosen=key;break;}
+            foreach(KeyCode key in Enum.GetValues(typeof(KeyCode)))if(ControllerDevices.DesktopKey(key)&&Input.GetKeyDown(key)&&!Rewired.Keyboard.IsModifierKey(key)){chosen=key;break;}
             if(chosen==KeyCode.None)return;var binding=BindingStore.Capture(chosen);
             foreach(var other in _conflicts)
             {
@@ -246,9 +264,9 @@ namespace TE2_ModMenu
             }
             return null;
         }
-        private void OnDisable(){Close();}
+        private void OnDisable(){ActiveEditors.Remove(this);Close();_controllerEditor.Close();_deviceInitialized=false;}
     }
-    internal sealed class KeyboardBindingRow:MonoBehaviour{}
+    internal sealed class KeyboardBindingRow:MonoBehaviour{internal float Minimum,Padding;}
     internal static class KeyboardControlsPatches
     {
         [HarmonyPrefix,HarmonyPatch(typeof(OptionsControlsMenu),"CreateMappingsList")]
