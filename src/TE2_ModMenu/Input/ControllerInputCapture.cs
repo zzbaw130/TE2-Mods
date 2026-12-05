@@ -25,19 +25,21 @@ namespace TE2_ModMenu
         private static Joystick _joystick;
         private static bool _releasing;
         private static int _frame;
-        internal static void Begin(Joystick joystick){_joystick=joystick;Recording=true;_releasing=false;}
+        private static int _cancelFrame=-1;
+        internal static void SuppressCancel(){_cancelFrame=Time.frameCount+1;}
+        internal static void Begin(Joystick joystick){_joystick=joystick;Recording=true;_releasing=false;_cancelFrame=-1;}
         internal static void End(){if(!Recording)return;Recording=false;_releasing=true;_frame=Time.frameCount;}
         internal static bool Blocked
         {
             get{
                 if(!ReInput.isReady){Reset();return false;}
-                if(Recording)return true;if(!_releasing)return false;
+                if(Recording||Time.frameCount<=_cancelFrame)return true;if(!_releasing)return false;
                 bool held=_joystick!=null?ReInput.controllers.GetJoystick(_joystick.id)==_joystick&&_joystick.PollForFirstElement().success:Input.anyKey;
                 if(Time.frameCount<=_frame+1||held)return true;
                 _releasing=false;_joystick=null;return false;
             }
         }
-        internal static void Reset(){Recording=false;_releasing=false;_joystick=null;}
+        internal static void Reset(){Recording=false;_releasing=false;_joystick=null;_cancelFrame=-1;}
     }
 
     internal sealed class ControllerInputCapture

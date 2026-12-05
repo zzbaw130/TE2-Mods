@@ -16,7 +16,7 @@ namespace TE2_ModMenu
         public InputPage Page {get;set;}
         public InputPage[] Contexts {get;set;}
         public KeyboardShortcut KeyboardDefault {get;set;}
-        /// <summary>Optional native action whose physical binding supplies a portable controller default; null means unbound.</summary>
+        /// <summary>Optional native action or gamepad: semantic default; null means unbound.</summary>
         public string ControllerDefault {get;set;}
         public InputValueKind Kind {get;set;}
         public string[] SharedInputWith {get;set;}
@@ -41,6 +41,7 @@ namespace TE2_ModMenu
         {
             if(owner==null||options==null)throw new ArgumentNullException("owner/options");
             if(!Enum.IsDefined(typeof(InputValueKind),options.Kind))throw new ArgumentException("Unknown input value kind.");
+            ControllerDefaults.Validate(options.ControllerDefault);
             var contexts=new List<KeyboardPage>();if(options.Contexts!=null)foreach(var page in options.Contexts)contexts.Add((KeyboardPage)page);
             var pageType=(KeyboardPage)options.Page;
             ExternalBindings.Add(new ExternalBinding{Id=owner.Info.Metadata.GUID+"/"+ExternalBindings.Identifier(options.Id),Name=options.Name??options.Id,OwnerName=owner.Info.Metadata.Name,
@@ -104,6 +105,7 @@ namespace TE2_ModMenu
         internal static ControllerBinding ControllerDefault(Rewired.Player player,Joystick joystick,ExternalBinding action)
         {
             if(string.IsNullOrEmpty(action.ControllerDefault)||action.ControllerDefault=="None")return TE2_ModMenu.ControllerBinding.Empty();
+            if(action.ControllerDefault.StartsWith(ControllerDefaults.Prefix,StringComparison.Ordinal))return ControllerDefaults.Resolve(player,joystick,action.ControllerDefault.Substring(ControllerDefaults.Prefix.Length));
             var native=ReInput.mapping.GetAction(action.ControllerDefault);if(native==null)return TE2_ModMenu.ControllerBinding.Empty();
             ActionElementMap fallback=null;
             foreach(var map in player.controllers.maps.GetAllMaps())if(map.controllerType==ControllerType.Joystick&&map.controllerId==joystick.id)

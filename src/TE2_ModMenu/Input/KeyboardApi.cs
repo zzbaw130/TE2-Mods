@@ -108,6 +108,7 @@ namespace TE2_ModMenu
                 string kind=(string)item["kind"]??"button";if(kind!="button"&&kind!="axis")throw new FormatException("Action kind must be button or axis.");
                 var entry=new ExternalBinding{Id=expectedId+"/"+id,Name=(string)item["name"]??id,OwnerName=(string)root["name"]??expectedId,Visible=(bool?)item["visible"]??true,Page=Context(page),Contexts=Contexts(page,pages.ToArray()),Default=From(shortcut),PollOnly=(bool?)item["pollOnly"]??item["handler"]==null,ControllerDefault=(string)item["controllerDefault"],Kind=kind=="axis"?InputValueKind.Axis:InputValueKind.Button};
                 if(!entry.PollOnly)AssignHandler(entry,(string)item["handler"],assembly);
+                ControllerDefaults.Validate(entry.ControllerDefault);
                 entry.Localization=texts;entry.NameKey=texts.Reference(item["nameKey"]);entry.OwnerNameKey=ownerNameKey;
                 var legacyIds=item["legacyBindingIds"] as JArray;if(legacyIds!=null){var values=new List<string>();foreach(var value in legacyIds){string text=(string)value;if(string.IsNullOrEmpty(text))throw new FormatException("Legacy binding id required.");values.Add(text);}entry.LegacyBindingIds=values.ToArray();}
                 var shared=item["sharedInputWith"] as JArray;if(shared!=null){var values=new List<string>();foreach(var value in shared)values.Add((string)value);entry.SharedInputWith=values.ToArray();}

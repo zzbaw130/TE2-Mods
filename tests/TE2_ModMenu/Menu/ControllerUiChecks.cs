@@ -21,6 +21,11 @@ partial class Program
             TypeDefinition Type(string name)=>built.MainModule.Types.Single(t=>t.Name==name);
             bool Calls(string type,string method,string called)=>Type(type).Methods.Single(m=>m.Name==method).Body.Instructions.Any(i=>i.Operand is MethodReference r&&r.Name==called);
             foreach(string phase in new[]{"Edit","BeginCapture","Conflict"})Check(Calls("ControllerBindingEditor",phase,"Configure"),"controller dialog phase uses literal text and independent button layout: "+phase);
+            Check(Calls("ControllerBindingEditor","Close","Release")&&!Calls("ControllerBindingEditor","Close","Hide"),"dialog callback uses the tested single-release path instead of hiding the popup twice");
+            Check(Calls("ControllerBindingEditor","CheckConnected","GetButtonUp")&&Calls("ControllerBindingEditor","Close","SuppressCancel"),"B cancels the choice popup without propagating into the parent settings page");
+            var edit=Type("ControllerBindingEditor").Methods.Single(m=>m.Name=="Edit");Check(!edit.Body.Instructions.Any(i=>i.OpCode==Mono.Cecil.Cil.OpCodes.Ldstr&&(string)i.Operand=="取消"),"controller choice popup has no visible Return/Cancel button");
+            Check(Calls("BindingEditor","BeforeUi","TakeReturnFocus"),"native UI processing restores the initiating row after the popup closes");
+            Check(Calls("ControllerBindingEditor","PrepareUi","SetSelectedGameObject")&&Calls("BindingEditor","BeforeUi","PrepareUi"),"queued popup selects Rebind before the next controller submit rather than defaulting to Clear");
             Check(Calls("BindingDialogView","Set","SetNonLocalizedText"),"dialog labels are literal text rather than missing translation tags");
             Check(Calls("BindingDialogView","OnDisable","Restore"),"pooled dialogs restore native label styles, rectangles and navigation on close");
             var row=Type("ModMenuPage").NestedTypes.Single(t=>t.Name=="EditorRow");Check(row.Methods.Single(m=>m.Name=="get_First").Body.Instructions.Any(i=>i.Operand is FieldReference f&&f.Name=="_focus"),"each setting navigates through its row proxy rather than directly entering a text field");

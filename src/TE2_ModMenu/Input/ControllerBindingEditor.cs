@@ -19,6 +19,15 @@ namespace TE2_ModMenu
         private readonly List<Row> _rows=new List<Row>(),_conflicts=new List<Row>();
         private OptionsControlsMenu _menu;private Rewired.Player _player;private Joystick _joystick;private string _context;
         private Row _editing;private ControllerInputCapture _capture;private T17DialogBox _dialog;private float _deadline;private int _frame;
+        private GameObject _returnTarget,_restoreTarget;
+        private bool _wasActive,_choiceFocused;
+        internal GameObject TakeReturnFocus(){var target=_restoreTarget;_restoreTarget=null;return target;}
+        internal void PrepareUi()
+        {
+            // Show is queued; selecting Confirm immediately after Show is too early.
+            if(_dialog==null||!_dialog.IsActive||_capture!=null||_choiceFocused||_dialog.OnUpdate!=CheckConnected)return;
+            _choiceFocused=true;if(_menu.CachedEventSystem!=null)_menu.CachedEventSystem.SetSelectedGameObject(_dialog.m_ConfirmButton.gameObject);
+        }
         internal bool Open {get{return _dialog!=null;}}
         internal bool Dirty {get{return _pending.Count>0;}}
         internal void Discard(){Close();_pending.Clear();}
@@ -88,29 +97,37 @@ namespace TE2_ModMenu
         }
         private void Edit(Row row)
         {
-            if(Open||BindingCaptureLock.Blocked)return;_editing=row;
+            if(Open||BindingCaptureLock.Blocked)return;_editing=row;_returnTarget=row.Text.GetComponentInParent<ControlsRemapEntry>().gameObject;_frame=Time.frameCount;_wasActive=false;_choiceFocused=false;
             _dialog=T17DialogBoxManager.GetDialog(false,_menu.CurrentGamePlayer,false);
             _dialog.SetGamerForEventSystem(_menu.CurrentGamer,_menu.CachedEventSystem);
-            _dialog.Initialize(true,true,true,"设置手柄按键",row.Name+"：仅修改当前玩家的 "+_joystick.name+"。", "重新绑定","清空","取消",T17DialogBox.Symbols.Keybinding,false,false,ErrorDialogHandler.Type.None);
-            BindingDialogView.Configure(_dialog,"设置手柄按键",row.Name+"：仅修改当前玩家的 "+_joystick.name+"。","重新绑定","清空","取消");
+            _dialog.Initialize(true,true,false,"设置手柄按键",row.Name+"：仅修改当前玩家的 "+_joystick.name+"。按 B 返回。", "重新绑定","清空",string.Empty,T17DialogBox.Symbols.Keybinding,false,false,ErrorDialogHandler.Type.None);
+            BindingDialogView.Configure(_dialog,"设置手柄按键",row.Name+"：仅修改当前玩家的 "+_joystick.name+"。按 B 返回。","重新绑定","清空",null);
             _dialog.OnConfirm=delegate(T17DialogBox d){BeginCapture();};
             _dialog.OnDecline=delegate(T17DialogBox d){Queue(_editing,ControllerBinding.Empty().Serialize());Close();};
             _dialog.OnCancel=delegate(T17DialogBox d){Close();};_dialog.OnUpdate=CheckConnected;_dialog.Show();
             if(_dialog.IsActive&&_menu.CachedEventSystem!=null)_menu.CachedEventSystem.SetSelectedGameObject(_dialog.m_ConfirmButton.gameObject);
         }
-        private void CheckConnected(T17DialogBox dialog){if(!ControllerDevices.Connected(_player,_joystick))Close();}
+        private void CheckConnected(T17DialogBox dialog)
+        {PrepareUi();_wasActive|=dialog.IsActive;if(!ControllerDevices.Connected(_player,_joystick)||Time.frameCount>_frame&&_player.GetButtonUp("UI_Cancel"))Close();}
         internal void Tick()
         {
             if(_dialog==null)return;
+            _wasActive|=_dialog.IsActive;
             if(_dialog.OnUpdate!=Poll&&_dialog.OnUpdate!=CheckConnected){
                 // Native dialogs are pooled. If another flow has recycled this
                 // box, release our capture without hiding the new owner's dialog.
                 _dialog=null;_editing=null;if(_capture!=null){_capture=null;BindingCaptureLock.End();}return;
             }
-            if(!ControllerDevices.Connected(_player,_joystick)||_capture!=null&&(Time.realtimeSinceStartup>=_deadline||Time.frameCount>_frame+2&&!_dialog.IsActive))Close();
+            if(!ControllerDevices.Connected(_player,_joystick)||_wasActive&&!_dialog.IsActive||_capture!=null&&Time.realtimeSinceStartup>=_deadline)Close();
         }
         private void BeginCapture()
         {
+            // Confirm hides/releases the pooled dialog before invoking us. Acquire
+            // it again so the manager owns the new capture session as well.
+            _dialog=T17DialogBoxManager.GetDialog(false,_menu.CurrentGamePlayer,false);
+            if(_dialog==null){_restoreTarget=_returnTarget;_returnTarget=null;_editing=null;BindingCaptureLock.SuppressCancel();return;}
+            _dialog.SetGamerForEventSystem(_menu.CurrentGamer,_menu.CachedEventSystem);
+            _wasActive=false;
             var original=Read(_editing.Targets[0]);_capture=new ControllerInputCapture(_joystick,_editing.FullAxis,original.Invert);_deadline=Time.realtimeSinceStartup+12;_frame=Time.frameCount;
             _dialog.Initialize(false,false,false,"设置手柄按键",_editing.Name+"：先松开按键和摇杆，再"+(_editing.FullAxis?"推动要绑定的摇杆轴":"按下手柄按键或推动摇杆")+"。只接受此手柄输入；12秒无操作自动取消。",string.Empty,string.Empty,string.Empty,T17DialogBox.Symbols.Keybinding,false,false,ErrorDialogHandler.Type.None);
             BindingDialogView.Configure(_dialog,"设置手柄按键",_editing.Name+"：先松开按键和摇杆，再"+(_editing.FullAxis?"推动要绑定的摇杆轴":"按下手柄按键或推动摇杆")+"。只接受此手柄输入；12秒无操作自动取消。",null,null,null);
@@ -142,8 +159,15 @@ namespace TE2_ModMenu
         internal void Close()
         {
             var dialog=_dialog;_dialog=null;_editing=null;
-            if(_capture!=null){_capture=null;BindingCaptureLock.End();}
-            if(dialog!=null&&(dialog.OnUpdate==Poll||dialog.OnUpdate==CheckConnected)){dialog.OnUpdate=null;dialog.OnConfirm=null;dialog.OnDecline=null;dialog.OnCancel=null;dialog.Hide();}
+            if(dialog==null)return;
+            _restoreTarget=_returnTarget;_returnTarget=null;
+            if(_capture!=null){_capture=null;BindingCaptureLock.End();}else BindingCaptureLock.SuppressCancel();
+            if(dialog.OnUpdate==Poll||dialog.OnUpdate==CheckConnected){
+                dialog.OnUpdate=null;dialog.OnConfirm=null;dialog.OnDecline=null;dialog.OnCancel=null;
+                // Cancel/Decline already called Hide. A second Hide clears the
+                // pre-popup selection that the first Hide just restored.
+                BindingDialogLifetime.Release(dialog);
+            }
         }
     }
 }

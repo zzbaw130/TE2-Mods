@@ -31,7 +31,7 @@ namespace TE2_ModMenu
                     var action=ReInput.mapping.GetAction(element.actionId);if(action==null)continue;
                     string group=element.actionId+"/"+element.axisContribution;int slot;slots.TryGetValue(group,out slot);slots[group]=slot+1;
                     string canonical=BindingGroups.Canonical(action.name),scope=ControllerBindingPolicy.Scope(context,category.name,action.name);
-                    bool locked=ControllerMovement.Locked(action.name),collapsed=BindingGroups.Collapsed(action.name),full=element.elementType==ControllerElementType.Axis&&element.axisRange==AxisRange.Full;
+                    bool locked=ControllerMovement.Locked(action.name),collapsed=BindingGroups.Collapsed(action.name)||ControllerDefaults.MapRole(scope,action.name)!=null,full=element.elementType==ControllerElementType.Axis&&element.axisRange==AxisRange.Full&&ControllerDefaults.MapRole(scope,action.name)==null;
                     if(locked)canonical=ControllerMovement.Group(action.name);
                     string key=scope+"/"+map.layoutId+"/"+(locked||collapsed?canonical:group+"/"+slot+"/"+full);
                     T row;if(!index.TryGetValue(key,out row)){
@@ -41,7 +41,7 @@ namespace TE2_ModMenu
                     row.Visible|=ControllerBindingPolicy.Include(context,category.name,action.name);
                     row.Targets.Add(new ControllerBindingTarget{Id=ControllerBindingStore.Id(player,joystick,context,map,element,slot),Scope=scope,
                         AssignmentGroup=map.categoryId+"/"+map.layoutId+"/"+group,Original=element,Factory=ControllerBindingStore.Find(factory,element.actionId,element.axisContribution,slot),
-                        DefaultBinding=locked?ControllerMovement.Default(player,joystick,action.name,ControllerBindingStore.Find(factory,element.actionId,element.axisContribution,slot)??element):null});
+                        DefaultBinding=locked?ControllerMovement.Default(player,joystick,action.name,ControllerBindingStore.Find(factory,element.actionId,element.axisContribution,slot)??element):ControllerDefaults.MapDefault(player,joystick,scope,action.name,slot)});
                 }
             }
             if(context=="游戏")result.Sort(delegate(T a,T b){int rank=BindingGroups.GameOrder(a.Action=="Move"?"Move_Horizontal":a.Action,a.Pole==Pole.Positive).CompareTo(BindingGroups.GameOrder(b.Action=="Move"?"Move_Horizontal":b.Action,b.Pole==Pole.Positive));return rank!=0?rank:a.Order.CompareTo(b.Order);});

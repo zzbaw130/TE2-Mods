@@ -5,7 +5,7 @@ using TE2_ModMenu;
 namespace ExampleMod
 {
  [BepInPlugin("ExampleMod","ExampleMod","1.0.0")]
- [BepInDependency(MenuApi.PluginId,"1.12.0")]
+ [BepInDependency(MenuApi.PluginId,"1.13.0")]
  public sealed class Plugin:BaseUnityPlugin
  {
   internal static ConfigEntry<float> Rate;internal static ConfigEntry<bool> ShowHints;internal static MenuConfig Menu;

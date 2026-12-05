@@ -35,6 +35,12 @@ public class GlobalStart
 public static class T17DialogBoxManager
 {
     public static HashSet<Gamer> Blocked=new();public static bool HasDialogsForGamer(Gamer gamer)=>Blocked.Contains(gamer);
+    public static int Releases;public static void ReleaseMe(T17DialogBox dialog){Releases++;}
+}
+public class T17DialogBox
+{
+    public bool IsActive;public int Hides;public T17EventSystem Events;public GameObject Previous;
+    public void Hide(){IsActive=false;Hides++;Events.SetSelectedGameObject(Previous);Previous=null;}
 }
 public class T17EventSystemsManager
 {

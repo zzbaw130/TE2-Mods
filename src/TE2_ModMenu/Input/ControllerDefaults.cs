@@ -1,0 +1,53 @@
+using System;
+using System.Text;
+using Rewired;
+
+namespace TE2_ModMenu
+{
+    // Old Rewired exposes hardware element names but no modern IGamepadTemplate.
+    // Resolve semantic defaults from that device's identifiers, never button ids.
+    internal static class ControllerDefaults
+    {
+        internal const string Prefix="gamepad:";
+        internal static bool Known(string role)
+        {return role=="LeftShoulder"||role=="RightShoulder"||role=="RightStickPress"||role=="RightStickUp"||role=="RightStickDown"||role=="DPadLeft"||role=="DPadRight";}
+        internal static void Validate(string value)
+        {if(value!=null&&value.StartsWith(Prefix,StringComparison.Ordinal)&&!Known(value.Substring(Prefix.Length)))throw new FormatException("Unknown gamepad default: "+value);}
+        private static string Normalize(string value)
+        {var result=new StringBuilder();foreach(char c in value??string.Empty)if(char.IsLetterOrDigit(c))result.Append(char.ToLowerInvariant(c));return result.ToString();}
+        private static ControllerElementIdentifier Find(System.Collections.Generic.IList<ControllerElementIdentifier> elements,params string[] aliases)
+        {foreach(var element in elements){string name=Normalize(element.name);foreach(string alias in aliases)if(name==Normalize(alias))return element;}return null;}
+        internal static ControllerBinding Resolve(Rewired.Player player,Joystick joystick,string role)
+        {
+            ControllerElementIdentifier element=null;bool axis=false;AxisRange range=AxisRange.Positive;
+            switch(role){
+                case "LeftShoulder":element=Find(joystick.ButtonElementIdentifiers,"Left Shoulder","Left Shoulder Button","Left Bumper","LB","L1","L");break;
+                case "RightShoulder":element=Find(joystick.ButtonElementIdentifiers,"Right Shoulder","Right Shoulder Button","Right Bumper","RB","R1","R");break;
+                case "RightStickPress":element=Find(joystick.ButtonElementIdentifiers,"Right Stick Button","Right Stick Click","Right Stick Press","Right Stick","Right Thumbstick Button","Right Thumb Button","Right Thumb","R3","RS");break;
+                case "DPadLeft":case "DPadRight":
+                    element=role=="DPadLeft"?Find(joystick.ButtonElementIdentifiers,"D-Pad Left","DPad Left","Hat Left"):Find(joystick.ButtonElementIdentifiers,"D-Pad Right","DPad Right","Hat Right");
+                    if(element==null){element=Find(joystick.AxisElementIdentifiers,"D-Pad X","D-Pad Horizontal","Hat X","Hat Horizontal");axis=true;range=role=="DPadLeft"?AxisRange.Negative:AxisRange.Positive;}break;
+                case "RightStickUp":case "RightStickDown":
+                    element=Find(joystick.AxisElementIdentifiers,"Right Stick Y","Right Stick Vertical","Right Joystick Y","Right Thumb Y","Right Analog Y","Right Analog Stick Y","RS Y","Right Y");axis=true;
+                    bool inverted=ControllerMovement.Default(player,joystick,"Move_Vertical",null).Invert;
+                    range=(role=="RightStickUp")!=inverted?AxisRange.Positive:AxisRange.Negative;break;
+            }
+            return element!=null?new ControllerBinding{Type=axis?ControllerElementType.Axis:ControllerElementType.Button,Element=element.id,Range=range}:ControllerBinding.Empty();
+        }
+        internal static string MapRole(string context,string action)
+        {
+            if(BindingPolicy.Normalize(context)!="地图")return null;
+            switch(action){case "CycleFilter2":return "DPadLeft";case "CycleFilter1":return "DPadRight";case "ZoomIn":return "RightStickUp";case "ZoomOut":return "RightStickDown";default:return null;}
+        }
+        internal static ControllerBinding MapDefault(Rewired.Player player,Joystick joystick,string context,string action,int slot)
+        {string role=MapRole(context,action);return role==null?null:slot==0?Resolve(player,joystick,role):ControllerBinding.Empty();}
+        internal static ControllerBinding Effective(Rewired.Player player,Joystick joystick,string context,string raw,ActionElementMap original,ActionElementMap factory,int slot)
+        {
+            if(raw=="inherit"||raw=="native"){
+                var action=ReInput.mapping.GetAction(original.actionId);var preset=action!=null?MapDefault(player,joystick,context,action.name,slot):null;
+                if(preset!=null)return preset;
+            }
+            return ControllerBindingStore.Read(raw,original,factory);
+        }
+    }
+}

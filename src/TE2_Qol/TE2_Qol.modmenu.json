@@ -276,7 +276,7 @@
         "map"
       ],
       "nameKey": "Actions.ToggleNpcNames",
-      "controllerDefault": "None"
+      "controllerDefault": "gamepad:LeftShoulder"
     },
     {
       "id": "ToggleLandmarks",
@@ -288,15 +288,15 @@
         "map"
       ],
       "nameKey": "Actions.ToggleLandmarks",
-      "controllerDefault": "None"
+      "controllerDefault": "gamepad:RightShoulder"
     },
     {
       "id": "ToggleFocusedNpcName",
-      "name": "当前NPC名称显隐",
+      "name": "选定NPC名称显影",
       "nameKey": "Actions.ToggleFocusedNpcName",
       "page": "map",
-      "default": "None",
-      "controllerDefault": "None",
+      "default": "Mouse2",
+      "controllerDefault": "gamepad:RightStickPress",
       "pollOnly": true
     },
     {
@@ -708,8 +708,8 @@
         "zh-CN": "变更楼层",
         "en": "Change floor"
       },
-      "Actions.ToggleFocusedNpcName": {"en": "Toggle current NPC name", "zh-CN": "当前NPC名称显隐"},
-      "Map.CurrentNpc": {"en": "Current NPC", "zh-CN": "当前NPC"},
+      "Actions.ToggleFocusedNpcName": {"en": "Toggle selected NPC name", "zh-CN": "选定NPC名称显影"},
+      "Map.CurrentNpc": {"en": "Selected NPC name", "zh-CN": "选定NPC名称显影"},
       "Map.TagHold": {"en": " (hold to clear all)", "zh-CN": "（长按清空全部）"},
       "Map.Places": {
         "zh-CN": "地标",

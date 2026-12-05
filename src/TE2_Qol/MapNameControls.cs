@@ -96,19 +96,23 @@ namespace TE2_Qol
             {_pressed=false;return;}
             if(InputApi.Read(_gamer.m_RewiredPlayer,Plugin.Id,"ToggleNpcNames").Down)_names.ToggleAll();
             if(InputApi.Read(_gamer.m_RewiredPlayer,Plugin.Id,"ToggleLandmarks").Down)_placesVisible=!_placesVisible;
-            if(InputApi.Read(_gamer.m_RewiredPlayer,Plugin.Id,"ToggleFocusedNpcName").Down&&MapCursor.Available(_gamer))_names.Toggle(HitNpc(MapCursor.Position(_map,_gamer,EventCamera)));
+            var selected=InputApi.Read(_gamer.m_RewiredPlayer,Plugin.Id,"ToggleFocusedNpcName");
+            if(InputApi.IsController(_gamer.m_RewiredPlayer)){
+                _pressed=false;if(selected.Down&&MapCursor.Available(_gamer))_names.Toggle(HitNpc(MapCursor.Position(_map,_gamer,EventCamera)));return;
+            }
             if(!_gamer.m_RewiredPlayer.controllers.hasMouse||_gamer.m_RewiredPlayer.controllers.Mouse==null)return;
             Vector2 pointer=_gamer.m_RewiredPlayer.controllers.Mouse.screenPosition;
             bool inside=RectTransformUtility.RectangleContainsScreenPoint(_map.m_ActiveRawImage.rectTransform,pointer,EventCamera);
-            if(Input.GetMouseButtonDown(2)&&inside)
+            if(selected.Down&&inside)
             {_pressed=true;_dragged=false;_pressPosition=pointer;_pressTarget=HitNpc(pointer);}
             if(_pressed&&(pointer-_pressPosition).sqrMagnitude>ClickTolerance*ClickTolerance)_dragged=true;
-            if(Input.GetMouseButtonUp(2))
+            if(selected.Up)
             {
                 if(_pressed&&!_dragged&&inside)
                     _names.Toggle(_pressTarget);
                 _pressed=false;
             }
+            else if(_pressed&&!selected.Held)_pressed=false;
         }
         private bool NpcIcon(PinManager.Pin pin,out T17Image icon)
         {

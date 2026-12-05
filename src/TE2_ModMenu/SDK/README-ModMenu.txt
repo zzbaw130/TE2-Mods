@@ -1,8 +1,8 @@
-TE2_ModMenu 1.12.0 —— 模组配置、统一输入、动态提示、配置迁移与生命周期 SDK
+TE2_ModMenu 1.13.0 —— 模组配置、统一输入、动态提示、配置迁移与生命周期 SDK
 
 接入与构建
 需要 BepInEx 5.4.21 x86、游戏原版程序集；目标 net35 / C# 7.3 / Unity 5.5。
-业务模组依赖 [BepInDependency(MenuApi.PluginId,"1.12.0")]，自己的 DLL 和 名称.modmenu.json 放在同一目录；每个模组独立声明。
+业务模组依赖 [BepInDependency(MenuApi.PluginId,"1.13.0")]，自己的 DLL 和 名称.modmenu.json 放在同一目录；每个模组独立声明。
 Awake 中调用 var menu=MenuApi.Load(this,"ExampleMod.modmenu.json")；menu.Get<float>("Gameplay","Rate") 返回菜单使用的同一个 ConfigEntry<float>。
 统一声明负责配置、绑定与显示；游戏业务、玩家归属、房主权限、物品状态仍由模组检查。
 完整可编译示例在 SDK/ExampleMod：Plugin.cs、ExampleMod.modmenu.json，以及独立展示复杂转换的 MigrationExample.cs。
@@ -29,6 +29,10 @@ name/nameKey 控制显示名，不改身份；动作列表显示“模组名-动
 default 为键鼠初始快捷键，例如 F10、P + LeftControl、Mouse1；省略或 None 表示未绑定。
 controllerDefault 为可选的原版 Rewired 动作名，例如 Tag 或 UI_Submit。它从该玩家该手柄的现有原生映射解析默认物理输入；不写死 Xbox/PS/Switch 的按钮编号。
 省略或 None 表示手柄初始未绑定，玩家仍能在设置中绑定。原版没有该动作或映射时也保持未绑定。
+1.13.0起也可声明硬件语义默认值：gamepad:LeftShoulder、gamepad:RightShoulder、gamepad:RightStickPress、gamepad:RightStickUp、gamepad:RightStickDown、gamepad:DPadLeft、gamepad:DPadRight。
+例如 "controllerDefault":"gamepad:LeftShoulder"。JSON和InputActionOptions.ControllerDefault使用相同格式；未知语义名称会报错。
+语义通过实际Rewired物理元素名称解析，支持Xbox肩键/PS的L1、R1、R3/Switch肩键等别名及按钮/轴形式的十字键，不共用物理编号；右摇杆上下沿用原生垂直轴方向约定。原生硬件定义缺少可识别名称时保持未绑定，不猜其他厂商编号。
+这些值只是默认值，显式改绑和清空优先；恢复默认后才重新采用声明值，提示仍按实际绑定查原生图标。
 手柄动作与键鼠动作同时出现在同一设置界面；用户使用哪种设备就显示哪种设备的绑定。两类配置独立，不用开发者分别注册。
 手柄按玩家、硬件 GUID 和硬件标识保存，使用原版支持的每一种设备映射和图标。相同玩家的同一硬件档案共用配置；Steam Input 转换后按游戏实际识别的设备保存。
 这是输入框架能力，不新增驱动或游戏不存在的硬件映射；没有图标时回退 Rewired 物理按钮/轴名称。
@@ -123,7 +127,8 @@ QoL 当前只移除三个已废弃布局项；ModMenu 绑定文件清理旧默�
 鼠标指向一行后切为手柄，按动作身份保留对应行，第一下上下移动或确认照常处理，不跳回列表顶部，也不先触发旧设备的改键弹窗。
 角色移动和地图平移分别合并为“移动”，锁定该硬件原生角色移动的左摇杆轴，保留反转/校准，不能改绑或清空。不会把键鼠移动一起锁定。
 历史手柄移动覆盖不再应用，但不删除其他键位记录或重置其他设备；游戏原生档案/存档映射仍不改写。无原生轴可解析的设备保留其现有原生映射，不猜物理轴编号。
-改键弹窗使用普通显示文字，确认/清空/取消各占独立按钮位置，关闭时还原共享原生弹窗的字体、位置、导航和本地化状态。
+手柄改键选择弹窗只显示“重新绑定/清空”，B直接返回；不额外显示返回按钮。返回、清空、录入结束后恢复原条目高亮和导航，不重复关闭原生弹窗或让同一个B松开继续关闭设置页。录入仍等待新绑定松开后才恢复操作。
+弹窗使用普通显示文字，各按钮独立排列，关闭时还原共享原生弹窗的字体、位置、导航和本地化状态。1.13.0地图手柄默认十字键左右切图例、右摇杆上下缩放，释放原有肩键缩放；键鼠默认不变，已有显式改键保留。
 
 settings 的 section/key/type/default 必填且不可重复。type 支持 bool/int/float/double/string/shortcut 及本程序集完整枚举名。
 min/max 同时提供；step 为以 min 为起点的正步长。choices 为非空数组，不与 min/max 混用。默认、原版、推荐值应满足范围和步长。

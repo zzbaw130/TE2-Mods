@@ -66,6 +66,8 @@ partial class Program
         Check(action.Default.Key==UnityEngine.KeyCode.None&&action.ControllerDefault=="Tag"&&action.Kind==InputValueKind.Axis,"one declaration can omit keyboard defaults and use a portable native controller default");
         action.PlayerPressed(new InputActionEvent());Check(UnifiedActionFixture.Calls==1,"typed handler receives the unified input event");
         Fails(()=>ExternalBindings.Parse(json.Replace("\"axis\"","\"unknown\""),"fixture",Assembly.GetExecutingAssembly()),"unknown logical input kind is rejected");
+        Check(ExternalBindings.Parse(json.Replace("\"Tag\"","\"gamepad:LeftShoulder\""),"fixture",Assembly.GetExecutingAssembly())[0].ControllerDefault=="gamepad:LeftShoulder","semantic controller defaults are accepted without per-device button numbers");
+        Fails(()=>ExternalBindings.Parse(json.Replace("\"Tag\"","\"gamepad:Typo\""),"fixture",Assembly.GetExecutingAssembly()),"unknown semantic controller defaults are rejected");
         Check(PromptApi.Expand("[ACTION=NewAction] action  [IN=Tag] native","fixture")=="[IN=mod:fixture/NewAction] action  [IN=Tag] native","single localized template combines custom and native action markers");
         Check(PromptApi.Expand("plain text","fixture")=="plain text","ordinary localized text is unchanged");
         Fails(()=>PromptApi.Expand("[ACTION=bad/path]","fixture"),"invalid prompt action ids are rejected");

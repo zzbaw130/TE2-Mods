@@ -39,14 +39,22 @@ namespace TE2_ModMenu
         private void OnEnable(){if(!ActiveEditors.Contains(this))ActiveEditors.Add(this);}
         internal static bool BeforeUi(T17RewiredStandaloneInputModule module)
         {
-            if(BindingCaptureLock.Blocked)return false;
+            bool blocked=BindingCaptureLock.Blocked;
             var events=module.GetComponent<T17EventSystem>();
-            foreach(var editor in ActiveEditors)
-                if(editor._menu!=null&&events!=null&&editor._menu.CurrentGamer==events.AssignedGamer
-                    &&(editor.DeviceTick()||editor._deviceSwitchFrame==Time.frameCount)){
+            foreach(var editor in ActiveEditors){
+                if(editor._menu==null||events==null||editor._menu.CurrentGamer!=events.AssignedGamer)continue;
+                editor._controllerEditor.PrepareUi();if(T17DialogBoxManager.HasDialogsForGamer(events.AssignedGamer))continue;
+                var returned=editor._controllerEditor.TakeReturnFocus();
+                if(editor._joystick!=null&&returned!=null&&returned.activeInHierarchy)MenuFocusMemory.Handoff(module,events,returned);
+                if(blocked)continue;
+                bool switched=editor.DeviceTick()||editor._deviceSwitchFrame==Time.frameCount;
+                if(editor._joystick!=null&&events.currentSelectedGameObject==null){var target=editor._focusMemory.Last;if(target==null&&editor._viewRows.Count>0)target=editor._viewRows[0].gameObject;MenuFocusMemory.Handoff(module,events,target);}
+                if(switched){
                         if(editor._joystick!=null)MenuFocusMemory.Handoff(module,events,events.currentSelectedGameObject);
                         if(editor._joystick!=null&&editor._unavailableFocus&&editor._devicePlayer.GetButtonDown("UI_Submit"))return false;
                     }
+            }
+            if(blocked)return false;
             ModMenuPage.PrepareController(module,events);
             return true;
         }

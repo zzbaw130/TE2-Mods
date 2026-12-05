@@ -96,7 +96,10 @@ namespace TE2_ModMenu
                     if(factory==null)factory=ReInput.mapping.GetControllerMapInstance(joystick,original.categoryId,original.layoutId);
                     var fixedInput=ControllerMovement.Default(player,joystick,action.name,Find(factory,element.actionId,element.axisContribution,slot)??element);
                     if(nativeMovement.Add(action.id)&&element.axisContribution==Pole.Positive&&ControllerBinding.From(element).Serialize()==fixedInput.Serialize())continue;
-                }else if(raw=="inherit")continue;
+                }else if(raw=="inherit"){
+                    var preset=ControllerDefaults.MapDefault(player,joystick,context,action.name,slot);
+                    if(preset==null||ControllerBinding.From(element).Serialize()==preset.Serialize())continue;
+                }
                 if(copy==null)copy=NativeMapFactory.Clone(original);
                 if((raw=="native"||ControllerMovement.Locked(action.name))&&factory==null)factory=ReInput.mapping.GetControllerMapInstance(joystick,original.categoryId,original.layoutId);
             }
@@ -107,8 +110,8 @@ namespace TE2_ModMenu
             for(int i=0;i<originals.Length;i++){
                 var element=originals[i];var action=ReInput.mapping.GetAction(element.actionId);if(action==null||ReInput.mapping.GetMapCategory(original.categoryId)==null)continue;
                 string group=element.actionId+"/"+element.axisContribution;int slot;slots.TryGetValue(group,out slot);slots[group]=slot+1;
-                string raw=Raw(Id(player,joystick,context,original,element,slot));bool locked=ControllerMovement.Locked(action.name);if(raw=="inherit"&&!locked)continue;
-                var binding=locked?ControllerMovement.Default(player,joystick,action.name,Find(factory,element.actionId,element.axisContribution,slot)??element):Read(raw,element,Find(factory,element.actionId,element.axisContribution,slot));if(!binding.Available(joystick))continue;
+                string raw=Raw(Id(player,joystick,context,original,element,slot));bool locked=ControllerMovement.Locked(action.name);if(raw=="inherit"&&!locked&&ControllerDefaults.MapRole(context,action.name)==null)continue;
+                var binding=locked?ControllerMovement.Default(player,joystick,action.name,Find(factory,element.actionId,element.axisContribution,slot)??element):ControllerDefaults.Effective(player,joystick,context,raw,element,Find(factory,element.actionId,element.axisContribution,slot),slot);if(!binding.Available(joystick))continue;
                 copy.DeleteElementMap(copied[i].id);
                 if(locked&&!movementAssigned.Add(action.id))continue;
                 if(locked&&binding.Type==ControllerElementType.Axis&&binding.Range==AxisRange.Full){if(!copy.CreateElementMap(new ElementAssignment(ControllerType.Joystick,binding.Type,binding.Element,binding.Range,KeyCode.None,ModifierKeyFlags.None,action.id,Pole.Positive,binding.Invert,-1)))throw new InvalidOperationException("Could not restore native movement "+action.name);continue;}

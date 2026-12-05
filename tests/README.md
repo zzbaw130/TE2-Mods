@@ -48,6 +48,7 @@ dotnet run --project tests/TE2_ChatCheat -c Release --no-build -- "D:/SteamLibra
 Sources的3个参数与fixture来源见TE2_Qol/Sources/README.txt。Lan/Client传仓库根目录，可加--room-lock或--advertise（对外端点菜单/校验/重连/默认自动）；CrossMod/Lifecycle传仓库根目录和游戏目录。
 ModMenu的--migration-core使用真实BepInEx配置读取器和隔离cfg，覆盖迁移链、目标优先、失败/降级保护、未知项与手柄档案保留，以及声明动作/提示SDK；Input套件另含逐玩家统一输入、轴阈值/连续值、焦点/对话框/捕获隔离和原生默认映射。QoL的--input-prompts验证地图键鼠/手柄分支共用模板与动态动作标记，无需来源fixture参数。
 ModMenu的--controller-ui检查三按钮布局、设置草稿的左右步进和原生弹窗/导航契约；Input套件执行生产焦点组件、按动作匹配设备切换焦点、固定左摇杆及键鼠/手柄原生动作继承。QoL的--input-prompts同时检查地图标记短按/长按/切换取消，以及地图中心定位、当前NPC动作和统一继承入口，无需真实手柄或启动游戏。
+Input还包含原生Cancel/Decline回调后只关闭一次、返回B释放保护，以及Xbox/PS/Switch不同编号的语义肩键/右摇杆/十字键默认映射、垂直方向、旧缩放备用槽清理及显式改键/解绑保留。--controller-ui核对实际编辑器使用相同关闭路径和返回焦点入口；QoL的--input-prompts覆盖摇杆缩放的回中、死区、首次推动、按住重复、反向及与滚轮共用步长，检查选定NPC仅走一个统一动作入口。
 Lan/Transport有--friends-cache、--oversize-join、--compatibility选择；LanServer有--custom-types、--initialization-audit选择。这些是真实本地UDP/子进程检查，按网络相关任务选择，不作为每次整理的默认全量回归。
 三个Native脚本可以直接调用，默认读本机游戏和对应生产bin；换机器传-GameDir/-PluginPath。
 TE2_GAME_DIR环境变量同时为测试编译和TestPaths运行期指定游戏位置；也可构建时-p:GameDir覆盖HintPath，但需要游戏路径的命令行参数仍需同步。

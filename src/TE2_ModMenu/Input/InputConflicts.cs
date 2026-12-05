@@ -23,7 +23,7 @@ namespace TE2_ModMenu
                         if(ExternalBindings.Shared(editing.Id,action.name))continue;
                         string raw=read(ControllerBindingStore.Id(player,joystick,context,map,element,slot));
                         var original=ControllerBindingStore.Find(factory,element.actionId,element.axisContribution,slot);
-                        var binding=ControllerMovement.Locked(action.name)?ControllerMovement.Default(player,joystick,action.name,original??element):ControllerBindingStore.Read(raw,element,original);
+                        var binding=ControllerMovement.Locked(action.name)?ControllerMovement.Default(player,joystick,action.name,original??element):ControllerDefaults.Effective(player,joystick,context,raw,element,original,slot);
                         if(chosen.Overlaps(binding))return BindingDescriptions.Caption(action.name,string.Empty,element.axisContribution==Pole.Positive,element.elementType==ControllerElementType.Axis)??action.name;
                     }
                 }

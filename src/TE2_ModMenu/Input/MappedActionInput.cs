@@ -32,7 +32,7 @@ namespace TE2_ModMenu
                     // A rebound/unbound action never reads the old wheel binding.
                     if(device==ControllerType.Mouse&&source.elementIdentifierName!=null&&source.elementIdentifierName.IndexOf("Wheel",StringComparison.OrdinalIgnoreCase)>=0)
                         value=Input.mouseScrollDelta.y;
-                    else value=axes.GetAxisRawById(map.elementIdentifierId);
+                    else value=device==ControllerType.Joystick?axes.GetAxisById(map.elementIdentifierId):axes.GetAxisRawById(map.elementIdentifierId);
                     if(map.invert)value=-value;
                     pulse=map.axisRange==AxisRange.Negative?Math.Max(0,-value):map.axisRange==AxisRange.Positive?Math.Max(0,value):Math.Abs(value);
                     result.Held|=pulse>0;

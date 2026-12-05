@@ -63,7 +63,7 @@
       "nameKey": "Hints.Toggle",
       "page": "map",
       "default": "F10",
-      "controllerDefault": "None",
+      "controllerDefault": "gamepad:RightStickPress",
       "handler": "ExampleMod.Actions.ToggleHint"
     },
     {
