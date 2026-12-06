@@ -739,3 +739,12 @@ Release构建0警告0错误；Tooltip57项直接执行生产浏览器/输入隔�
 - 验证：QoL Release与相关项目0警告0错误；布局/原生元数据286、生产快照/视口/相对放置的边界宿主520、手柄导航110、原布局37、刷新39、tooltip190，共1182项离线检查通过。仍未启动Unity，不宣称实机通过。README/测试说明和Update VDF累计更新。
 - 新增临时[split layout]日志，仅在已有Reflow实际重建时记录绑定、最终显示视口、主面板及地图的投影矩形，供这轮实机核对，不逐帧输出。确认实测后可按用户要求一起清理。
 - 安装：用户回复已退出；再次确认无游戏进程后，从release/steam/TE2_Qol安装DLL、声明、README三份运行文件，逐字节核对并确认DLL与Release一致。未改个人配置/日志/存档，未启动/结束游戏，不合并、不上传。
+
+## 2026-12-06：修复手柄加入后选人界面不弹出的事件时序错误
+- 基线107be6f，继续codex/local-splitscreen-layout，main仍95c4407；QoL仍1.37.0，ModMenu仍1.14.0，不合并/上传/推送。个人release/upload_steam.py未读取/暂存，现有HUD使用与split layout诊断保留。
+- 在TheEscapists2_Data/output_log.txt发现两次相同堆栈：InventoryItem.ResetTooltip访问已销毁Behaviour的isActiveAndEnabled，来自CameraManager.SetTarget → InGameMenuFlow.SelectPlayerForGamer → OnGamerCreated → Gamer.InsertGamer，异常继续传播到RPC_InsertGamer。BepInEx日志没有完整记录这段Unity异常；退出时的Rewired未初始化消息不是本次加入中断的原因。
+- 原因是克隆准备在CameraManager.OnTargetsUpdated的分发过程中立即销毁扩展格/生成页。原版InventoryItem.Start向该事件订阅ResetTooltip，OnDestroy虽会退订，但当前已捕获的多播调用列表仍包含旧回调，随后调用已销毁组件导致后续选人逻辑中断。
+- 新InventoryUiLifetime.Retire先标记、隐藏并脱离复制层级，再用Unity的帧末Destroy释放。HUD/背包快照裁剪、工作台克隆格、动态隐藏页及背包生成壳共用该路径；不拦截/吞掉原版SetTarget或加入RPC。LiveCapacity.SceneObjects排除已标记根及后代，防止同帧刷新重新处理正在退役的界面；原生OnDestroy仍负责最终退订。
+- JoinDispatchChecks直接执行生产克隆准备及退役逻辑：用立即销毁先复现“已退订但当前通知仍调用”的中断，再检查HUD和面板均可继续执行后续选人回调、复制前层级已干净、回调对象暂时存活但不可见、帧末销毁后下一次事件不再调用，以及隐藏页后代与同帧刷新排除。原生DLL元数据核对Start/OnDestroy/ResetTooltip约定；不启动Unity，不宣称真实选人已验证。
+- 验证：Release及相关测试构建0警告0错误；分屏/事件时序536、手柄导航与原生约定114、布局286、原布局37、刷新39、tooltip190，共1202项相关离线检查通过。README、测试说明与Update VDF累计更新。
+- 安装：确认无游戏进程后，已安装QoL的DLL、声明、README共3份运行文件并逐字节核对，DLL与Release构建一致。未改配置/日志/存档，未启动/结束游戏。下轮先实测关卡内按A加入与原版选人弹出，再继续验证分屏布局。

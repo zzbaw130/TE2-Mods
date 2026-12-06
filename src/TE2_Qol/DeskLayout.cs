@@ -117,7 +117,7 @@ namespace TE2_Qol
         private static void TrimCloneSlots(GameObject section,int nativeCount)
         {
             var slots=section.GetComponentsInChildren<InventoryItem>(true);
-            for(int i=slots.Length-1;i>=nativeCount;i--)UnityEngine.Object.DestroyImmediate(slots[i].gameObject);
+            for(int i=slots.Length-1;i>=nativeCount;i--)InventoryUiLifetime.Retire(slots[i].gameObject);
         }
         internal static void PrepareClone(DeskMenu desk)
         {
@@ -276,7 +276,7 @@ namespace TE2_Qol
                     if(bodies!=null)for(int i=0;i<bodies.Length;i++)if(bodies[i]==pair.Value)bodies[i]=null;
                 }
                 Secondary.Remove(pair.Value);HiddenPages.Remove(pair.Key);
-                if(pair.Value!=null)UnityEngine.Object.DestroyImmediate(pair.Value.gameObject);
+                if(pair.Value!=null)InventoryUiLifetime.Retire(pair.Value.gameObject);
             }
         }
         // 注册发生在菜单 Show 之前；GetComponentInParent 会漏掉未激活的父对象。

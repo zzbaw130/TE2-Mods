@@ -106,8 +106,10 @@ static partial class Program
         Check(Calls("LiveCapacity","RefreshInterfaces","BeforeRefresh")&&Calls("LiveCapacity","RefreshInterfaces","AfterRefresh"),"capacity refresh clears stale cross-panel links and rebuilds all open local menus");
         Check(Calls("SplitScreenInventoryPatches","HudBefore","Prepare")&&Calls("SplitScreenInventoryPatches","MenuBefore","Prepare"),"both native split-screen cloning flows normalize their source hierarchy");
         Check(Calls("SplitScreenInventoryPatches","HudFinished","Finished")&&Calls("SplitScreenInventoryPatches","MenuFinished","Finished"),"each cloning flow has its own finalizer to restore the source and new screens");
-        Check(Calls("SplitScreenInventory","Prepare","PrepareClone")&&Calls("NativeInventoryState","PrepareClone","DestroyImmediate"),"hidden expanded slots are removed before cloning, so they cannot become a new native baseline");
+        Check(Calls("SplitScreenInventory","Prepare","PrepareClone")&&Calls("NativeInventoryState","PrepareClone","Retire"),"expanded slots leave the hierarchy before cloning without destroying a native object inside camera event dispatch");
         Check(!Calls("DeskTabs","PrepareClone","SetMenuBodies"),"removing generated clone pages never hides or switches unrelated crafting/self pages");
+        Check(Calls("InventoryUiLifetime","Retire","Destroy")&&!Calls("InventoryUiLifetime","Retire","DestroyImmediate")&&Calls("InventoryUiLifetime","Retire","SetParent"),"retired UI leaves the copy hierarchy immediately but native destruction waits until the frame boundary");
+        Check(Calls("DeskLayout","TrimCloneSlots","Retire")&&Calls("DeskTabs","PrepareClone","Retire")&&Calls("InventoryPaging","ResetAll","Retire"),"all expanded slots, generated desk pages and backpack shells share event-safe retirement");
         Check(Calls("MultiTagInput","CanWorld","AllowsWorld")&&Calls("GameplayInputContext","AllowsWorld","IsScope")&&Calls("GameplayInputContext","AllowsWorld","BlocksWorld"),"custom multitags use the same runtime HUD scope and release protection as native world actions");
         using(var ui=AssemblyDefinition.ReadAssembly(Path.Combine(TestPaths.GameRoot,"TheEscapists2_Data/Managed/UnityEngine.UI.dll"))){
             var selectable=ui.MainModule.Types.Single(t=>t.Name=="Selectable");
@@ -127,6 +129,9 @@ static partial class Program
         var guarded=Method("HudInputIsolationPatches",".cctor").Body.Instructions.Select(i=>i.Operand).OfType<string>().Where(s=>s.StartsWith("Process")).ToList();
         Check(guarded.Count==12&&guarded.All(name=>player.Methods.Any(m=>m.Name==name&&m.ReturnType.FullName=="System.Boolean")),"all twelve HUD input-isolation targets match real boolean player methods");
         var baseMenu=native.MainModule.Types.Single(t=>t.Name=="BaseMenuBehaviour");
+        var nativeSlot=native.MainModule.Types.Single(t=>t.Name=="InventoryItem");
+        Check(nativeSlot.Methods.Single(m=>m.Name=="Start").Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.Name=="Combine")&&nativeSlot.Methods.Single(m=>m.Name=="OnDestroy").Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.Name=="Remove"),"installed native inventory items subscribe at Start and unsubscribe during OnDestroy");
+        Check(nativeSlot.Methods.Single(m=>m.Name=="ResetTooltip").Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.Name=="get_isActiveAndEnabled"),"native stale callbacks access exactly the destroyed behaviour property reported in the join log");
         foreach(var type in new[]{"HUDMenuFlow","InGameMenuFlow"})
             Check(native.MainModule.Types.Single(t=>t.Name==type).Methods.Any(m=>m.Name=="CheckMenuInstances"&&m.Parameters.Count==0),"split-screen hook matches installed native flow "+type);
         Check(baseMenu.Methods.Single(m=>m.Name=="Update").Body.Instructions.Count(i=>i.Operand is MethodReference m&&m.Name=="GetButtonUp")==1,"menu cancel transpiler matches the real native reader count");

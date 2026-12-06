@@ -5,9 +5,12 @@ namespace UnityEngine
     public class Object
     {
         internal bool Destroyed;
+        private static readonly List<Object> PendingDestroy=new();
+        public static void Destroy(Object value){if(value!=null&&!value.Destroyed&&!PendingDestroy.Contains(value))PendingDestroy.Add(value);}
+        internal static void EndFrame(){var pending=PendingDestroy.ToArray();PendingDestroy.Clear();foreach(var value in pending)if(!value.Destroyed)DestroyImmediate(value);}
         public static void DestroyImmediate(Object value)
         {
-            if(value is GameObject go){foreach(var child in go.transform.Children.ToArray())DestroyImmediate(child.gameObject);go.transform.parent?.Children.Remove(go.transform);GameObject.All.Remove(go);}
+            if(value is GameObject go){foreach(var child in go.transform.Children.ToArray())DestroyImmediate(child.gameObject);foreach(var slot in go.Components.OfType<InventoryItem>())slot.UnbindTargets();go.transform.parent?.Children.Remove(go.transform);GameObject.All.Remove(go);}
             else if(value is Component c)c.gameObject.Components.Remove(c);
             value.Destroyed=true;
         }
@@ -19,6 +22,7 @@ namespace UnityEngine
         public T GetComponentInParent<T>() where T:Component{for(var node=transform;node!=null;node=node.parent){var value=node.GetComponent<T>();if(value!=null)return value;}return null;}
         public T[] GetComponentsInChildren<T>(bool inactive=false) where T:Component=>gameObject.GetComponentsInChildren<T>(inactive);
     }
+    public class MonoBehaviour:Component{}
     public class Transform:Component
     {
         public readonly List<Transform> Children=new();private Transform _parent;
@@ -104,7 +108,13 @@ namespace HarmonyLib
 }
 public class T17GridLayoutGroup:UnityEngine.UI.LayoutGroup
 {public UnityEngine.Vector2 cellSize,spacing,scalingFactor;public bool scaleAspect,resizeToFitChildren;public UnityEngine.TextAnchor childAlignment;public UnityEngine.RectOffset padding=new(),ourPadding=new();public void ForceRefresh(){}}
-public class InventoryItem:UnityEngine.Component{public int Index;}
+public class InventoryItem:UnityEngine.Component
+{
+    public int Index,ResetCalls;private CameraManager _camera;
+    public void BindTargets(CameraManager camera){_camera=camera;camera.OnTargetsUpdated+=ResetTooltip;}
+    public void UnbindTargets(){if(_camera!=null)_camera.OnTargetsUpdated-=ResetTooltip;}
+    private void ResetTooltip(){if(Destroyed||gameObject.Destroyed)throw new InvalidOperationException("InventoryItem.ResetTooltip called after native destruction");ResetCalls++;if(!gameObject.activeInHierarchy)return;}
+}
 public class BaseMenu:UnityEngine.Component{public bool Initialized=true;public bool HasPerformedFirstTimeInitialise()=>Initialized;}
 public class PlayerInventoryMenu:BaseMenu
 {
@@ -132,6 +142,7 @@ public class CameraManager
 {
     public static CameraManager Current=new();public int Count=1;public readonly Dictionary<int,UnityEngine.Camera> Cameras=new();
     public UnityEngine.Rect[] DisplayViewports;public int[] ActiveBindings;
+    public Action OnTargetsUpdated;
     public static CameraManager GetInstance()=>Current;public int GetUsedCameraCount(bool any)=>Count;public UnityEngine.Camera GetCamera(int binding)=>Cameras.GetValueOrDefault(binding);
     public int GetUsedBindingID(int index)=>ActiveBindings!=null?ActiveBindings[index]:Cameras.Keys.OrderBy(x=>x).ElementAt(index);
     public UnityEngine.Rect[] GetCameraViewportRects()=>DisplayViewports??Cameras.OrderBy(x=>x.Key).Select(x=>{var r=x.Value.pixelRect;return new UnityEngine.Rect(r.x/UnityEngine.Screen.width,r.y/UnityEngine.Screen.height,r.width/UnityEngine.Screen.width,r.height/UnityEngine.Screen.height);}).ToArray();

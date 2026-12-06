@@ -9,7 +9,7 @@ namespace TE2_Qol
         internal static T[] SceneObjects<T>() where T:Component
         {
             var result=new List<T>();foreach(var item in Resources.FindObjectsOfTypeAll<T>())
-                if(item!=null && item.gameObject.scene.IsValid())result.Add(item);
+                if(item!=null && item.gameObject.scene.IsValid()&&!InventoryUiLifetime.IsRetiring(item))result.Add(item);
             return result.ToArray();
         }
         internal static bool TryApply(int backpack,int drawer,int hidden,out string message)

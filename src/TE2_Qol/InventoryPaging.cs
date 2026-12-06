@@ -213,8 +213,8 @@ namespace TE2_Qol
             p.Shell.RestorePosition();
             foreach(var skin in p.OriginalAppearance.Values)skin.Restore();
             foreach(var slot in menu.GetComponentsInChildren<InventoryItem>(true))slot.transform.SetParent(menu.transform,false);
-            if(p.Frame!=null)UnityEngine.Object.DestroyImmediate(p.Frame.gameObject);
-            if(p.HandHost!=null)UnityEngine.Object.DestroyImmediate(p.HandHost.gameObject);
+            if(p.Frame!=null)InventoryUiLifetime.Retire(p.Frame.gameObject);
+            if(p.HandHost!=null)InventoryUiLifetime.Retire(p.HandHost.gameObject);
             Panels.Remove(menu);
         }
     }

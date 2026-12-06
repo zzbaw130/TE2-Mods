@@ -74,7 +74,7 @@ namespace TE2_Qol
             Snapshot s;if(!States.TryGetValue(owner,out s))return;
             Restore(owner,arrayField);
             foreach(var slot in s.Root.GetComponentsInChildren<InventoryItem>(true))
-                if(System.Array.IndexOf(s.Slots,slot)<0)Object.DestroyImmediate(slot.gameObject);
+                if(System.Array.IndexOf(s.Slots,slot)<0)InventoryUiLifetime.Retire(slot.gameObject);
         }
     }
 }

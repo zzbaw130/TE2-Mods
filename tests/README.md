@@ -24,6 +24,8 @@
 
 共14个csproj、3个PowerShell检查，以及独立的Python发布检查。根Directory.Build.props统一RepoRoot/GameDir与共享辅助代码引用；项目引用用RepoRoot定位，不再靠固定的父目录层数。工作输出放work/<模组名>/<suite>；CrossMod输出放work/CrossMod。不要并发执行会重置同一工作子目录的同套检查。
 
+SplitScreen的JoinDispatchChecks在生产克隆准备逻辑中模拟正在分发的相机事件：先以立即销毁复现ResetTooltip已退订仍被当前通知调用、中断后续选人回调，再验证隐藏/脱离/帧末销毁以及同帧刷新排除。原生DLL元数据检查确认InventoryItem的Start/OnDestroy订阅约定；引擎边界替身不启动Unity。
+
 ## 使用
 
 生产DLL引用读src下的bin/Release，游戏引用只读GameDir，不依赖游戏中安装的旧版菜单DLL。原生DLL检查之前先正常构建对应生产项目；需要独立服务器引用的测试也应先构建服务端。
