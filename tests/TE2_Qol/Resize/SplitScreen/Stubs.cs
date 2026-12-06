@@ -64,7 +64,7 @@ namespace UnityEngine
     public readonly record struct Vector3(float x,float y,float z)
     {public float sqrMagnitude=>x*x+y*y+z*z;public static Vector3 operator+(Vector3 a,Vector3 b)=>new(a.x+b.x,a.y+b.y,a.z+b.z);public static Vector3 operator-(Vector3 a,Vector3 b)=>new(a.x-b.x,a.y-b.y,a.z-b.z);public static Vector3 operator*(Vector3 a,float s)=>new(a.x*s,a.y*s,a.z*s);}
     public record struct Rect(float x,float y,float width,float height)
-    {public float xMin=>x;public float yMin=>y;public float xMax=>x+width;public float yMax=>y+height;public Vector2 size=>new(width,height);public static Rect MinMaxRect(float l,float b,float r,float t)=>new(l,b,r-l,t-b);}
+    {public float xMin=>x;public float yMin=>y;public float xMax=>x+width;public float yMax=>y+height;public Vector2 size=>new(width,height);public bool Overlaps(Rect other)=>xMin<other.xMax&&xMax>other.xMin&&yMin<other.yMax&&yMax>other.yMin;public static Rect MinMaxRect(float l,float b,float r,float t)=>new(l,b,r-l,t-b);}
     public readonly record struct Matrix4x4(Vector3 Position,Vector3 Scale)
     {public static Matrix4x4 TRS(Vector3 p,Quaternion q,Vector3 s)=>new(p,s);public Vector3 MultiplyPoint3x4(Vector3 p)=>Position+new Vector3(p.x*Scale.x,p.y*Scale.y,p.z*Scale.z);}
     public static class Mathf{public static float Min(float a,float b)=>Math.Min(a,b);public static float Max(float a,float b)=>Math.Max(a,b);public static int Min(int a,int b)=>Math.Min(a,b);public static int Max(int a,int b)=>Math.Max(a,b);public static float Clamp(float a,float min,float max)=>Math.Clamp(a,min,max);public static float Abs(float a)=>Math.Abs(a);}
@@ -164,7 +164,7 @@ namespace TE2_Qol
 {
     internal static class PointerTools{internal static UnityEngine.Camera CameraFor(UnityEngine.RectTransform space)=>null;}
     internal static class NativeInventoryPanels
-    {internal static UnityEngine.Rect BoundsIn(UnityEngine.RectTransform space,UnityEngine.RectTransform target){var corners=new UnityEngine.Vector3[4];target.GetWorldCorners(corners);var min=space.InverseTransformPoint(corners[0]);var max=space.InverseTransformPoint(corners[2]);return UnityEngine.Rect.MinMaxRect(min.x,min.y,max.x,max.y);}}
+    {internal static void PrepareClone(UnityEngine.Transform source){}internal static UnityEngine.Rect BoundsIn(UnityEngine.RectTransform space,UnityEngine.RectTransform target){var corners=new UnityEngine.Vector3[4];target.GetWorldCorners(corners);var min=space.InverseTransformPoint(corners[0]);var max=space.InverseTransformPoint(corners[2]);return UnityEngine.Rect.MinMaxRect(min.x,min.y,max.x,max.y);}}
     internal static class Trace{internal static List<string> Events=new();internal static void Add(string value)=>Events.Add(value);}
     internal class Setting<T>{public T Value;}
     internal class Config{public bool SaveOnConfigSet;public void Save(){}}

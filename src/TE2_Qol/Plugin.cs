@@ -169,7 +169,7 @@ bool save=Cfg.SaveOnConfigSet;Cfg.SaveOnConfigSet=false;
             TE2_ModMenu.MenuApi.NotifyChanged(Id);
         }
         private string _stopFailure;
-        private void LateUpdate(){if(!_running||CoordinatedStop.Active)return;QolLayoutRefresh.Tick();MultiTagStore.Flush();MultiplayerSession.Tick();ItemTrackingInput.Tick();GamePause.Enforce();PausedNetwork.Tick();VendorRecovery.Tick();}
+        private void LateUpdate(){if(!_running||CoordinatedStop.Active)return;QolLayoutRefresh.Tick();NativeInventoryPanels.TickMinimaps();MultiTagStore.Flush();MultiplayerSession.Tick();ItemTrackingInput.Tick();GamePause.Enforce();PausedNetwork.Tick();VendorRecovery.Tick();}
         private void OnApplicationFocus(bool focused){Focused=focused;SelfMenuMovement.Focus(focused);GamePause.Focus(focused);}
         private void OnDestroy(){Cleanup();NetworkClockLifetime.Shutdown();}
         private void OnGUI(){if(_running)GamePause.Draw();}

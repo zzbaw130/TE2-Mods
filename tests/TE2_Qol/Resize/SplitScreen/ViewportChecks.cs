@@ -100,11 +100,19 @@ static class ViewportChecks
                 float pixelsPerMenuUnit=menuNative.width/main.rect.width;
                 var layout=SplitBackpackLayout.Calculate(viewport,menuNative.size,mapNative,capacity,23.238f*pixelsPerMenuUnit,
                     28*pixelsPerMenuUnit,12*pixelsPerMenuUnit,36*pixelsPerMenuUnit,122*pixelsPerMenuUnit,8*pixelsPerMenuUnit);
-                menus.PlacePixels(main,layout.Main,layout.Scale);maps.PlacePixels(map,layout.Map,layout.MapScale);
+                menus.PlacePixels(main,layout.Main,layout.Scale);maps.PlacePositionPixels(map,layout.Map);
                 var actualMain=PlayerViewport.ScreenBounds(main);var actualMap=PlayerViewport.ScreenBounds(map);
                 check(Inside(viewport,actualMain)&&Inside(viewport,actualMap),"rendered main and minimap remain inside their own half/quarter screen despite different UI cameras and scales");
                 check(Near(actualMain.xMin,layout.Main.xMin)&&Near(actualMain.yMax,layout.Main.yMax)&&Near(actualMain.width,layout.Main.width),"actual projected main bounds match the centered pixel layout, including its top edge");
                 check(Near(actualMap.xMin,layout.Map.xMin)&&Near(actualMap.yMax,layout.Map.yMax)&&Near(actualMap.width,layout.Map.width),"minimap uses its own inverse camera projection rather than menu-world displacement");
+                check(Near(actualMap.width,mapNative.width)&&Near(actualMap.height,mapNative.height),"projected minimap dimensions exactly match original native dimensions under both HUD cameras");
+                menus.Restore();var closed=PlayerViewport.ScreenBounds(map);
+                var closedLayout=SplitBackpackLayout.Calculate(viewport,menus.PixelBoundsOf(main).size,maps.PixelBoundsOf(map),capacity,23.238f*pixelsPerMenuUnit,
+                    28*pixelsPerMenuUnit,12*pixelsPerMenuUnit,36*pixelsPerMenuUnit,122*pixelsPerMenuUnit,8*pixelsPerMenuUnit);
+                maps.PlacePositionPixels(map,closedLayout.Map);
+                check(Near(closed.xMin,PlayerViewport.ScreenBounds(map).xMin)&&Near(closed.yMax,PlayerViewport.ScreenBounds(map).yMax)&&Near(closedLayout.Map.xMin,layout.Map.xMin),"closing the menu and running HUD placement leaves map pose unchanged");
+                menus.PlacePixels(main,layout.Main,layout.Scale);maps.PlacePositionPixels(map,layout.Map);
+                check(Near(PlayerViewport.ScreenBounds(map).xMin,closed.xMin)&&Near(PlayerViewport.ScreenBounds(map).yMax,closed.yMax),"reopening keeps the exact HUD map pose without a size/position jump");
                 var local=PlayerViewport.FromPixels(frame.parent as RectTransform,layout.Backpack.Frame);frame.pivot=new(0,0);frame.localPosition=new(local.xMin,local.yMin,0);frame.sizeDelta=local.size;
                 var actualBag=PlayerViewport.ScreenBounds(frame);
                 check(Inside(viewport,actualBag)&&Near(actualBag.xMin,layout.Backpack.Frame.xMin)&&Near(actualBag.yMax,layout.Backpack.Frame.yMax),"backpack pixel rectangles convert back into its transformed inventory hierarchy exactly");
@@ -117,7 +125,12 @@ static class ViewportChecks
                 check(Near(back.xMin,actualMap.xMin)&&Near(back.yMax,actualMap.yMax),"cross-canvas tooltip anchors round-trip through screen pixels correctly");
             }
             menus.Restore();maps.Restore();
-            check(Near(PlayerViewport.ScreenBounds(main).xMin,menuNative.xMin)&&Near(PlayerViewport.ScreenBounds(map).xMin,mapNative.xMin),"closing either player's menu restores both independent canvases");
+            check(Near(PlayerViewport.ScreenBounds(main).xMin,menuNative.xMin)&&Near(PlayerViewport.ScreenBounds(map).xMin,mapNative.xMin),"leaving expanded split layout restores both independent canvases");
+            map.localPosition=new(100,200,0);map.localScale=new(.4f,.4f,1);var updatedNative=PlayerViewport.ScreenBounds(map);var updatedScale=map.localScale;
+            maps.PixelBoundsOf(map);
+            maps.PlacePositionPixels(map,new Rect(viewport.xMax-updatedNative.width-20,viewport.yMax-updatedNative.height-20,updatedNative.width,updatedNative.height));
+            check(map.localScale==updatedScale&&Near(PlayerViewport.ScreenBounds(map).width,updatedNative.width),"a later native HUD scale update remains exact; our position-only placement never overwrites it");
+            maps.Restore();check(Near(PlayerViewport.ScreenBounds(map).xMin,updatedNative.xMin)&&map.localScale==updatedScale,"disabling or leaving expanded split layout restores the latest native map position and size");
         }
         var fallback=new GameObject().AddComponent<Canvas>();fallback.renderMode=RenderMode.WorldSpace;
         fallback.gameObject.AddComponent<UnityEngine.UI.GraphicRaycaster>().eventCamera=hudCamera;

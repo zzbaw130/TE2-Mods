@@ -23,7 +23,7 @@ namespace TE2_Qol
             foreach(var menu in LiveCapacity.SceneObjects<BaseMenuBehaviour>())Watch(menu);
             foreach(var hud in LiveCapacity.SceneObjects<PlayerInventoryHUD>())Watch(hud);
         }
-        internal static void Stop(){if(_active)QualityManager.PostScreenChangeEvent-=Changed;_active=false;_pending=_geometryPending=false;Views.Clear();}
+        internal static void Stop(){if(_active)QualityManager.PostScreenChangeEvent-=Changed;_active=false;_pending=_geometryPending=false;Views.Clear();NativeInventoryPanels.ResetAll();}
         internal static void Changed(){if(_active&&!Refreshing){_pending=true;_geometryPending=true;}}
         internal static void Wake(){if(_active)_pending=true;}
         internal static void Register(QolLayoutWatcher view){if(!Views.Contains(view))Views.Add(view);view.CheckGeometry(true);}

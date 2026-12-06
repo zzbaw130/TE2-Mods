@@ -38,6 +38,12 @@ namespace TE2_Qol
             }
             return Rect.MinMaxRect(min.x,min.y,max.x,max.y);
         }
+        internal void PlacePositionPixels(RectTransform child,Rect desired)
+        {
+            Observe();var actual=PlayerViewport.ScreenBounds(child);
+            PlayerViewport.MovePixels(Target,new Vector2(desired.xMin-actual.xMin,desired.yMax-actual.yMax));
+            _appliedPosition=Target.localPosition;_appliedScale=Target.localScale;_applied=true;
+        }
         internal void PlacePixels(RectTransform child,Rect desired,float scale)
         {
             Observe();var desiredScale=_nativeScale*scale;

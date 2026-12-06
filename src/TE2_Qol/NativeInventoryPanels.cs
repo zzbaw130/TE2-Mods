@@ -6,6 +6,8 @@ namespace TE2_Qol
     // 左侧仅平移整个菜单；保留原生尺寸和内部布局，恢复原生背包时还原位置。
     internal sealed class NativeInventoryPanels
     {
+        private static readonly Dictionary<RectTransform,NativeInventoryPanels> Shells=new Dictionary<RectTransform,NativeInventoryPanels>();
+        private static readonly List<RectTransform> DeadShells=new List<RectTransform>();
         internal RectTransform MenuPanel, MainPanel, SafeZone;
         internal T17Image Background;
         internal T17Text Caption;
@@ -32,6 +34,7 @@ namespace TE2_Qol
                 if (t.name == "MenuPanel" && t.Find("MainPanel") != null)
                 { menu = t as RectTransform; main = t.Find("MainPanel") as RectTransform; break; }
             if (menu == null) return null;
+            NativeInventoryPanels cached;if(Shells.TryGetValue(menu,out cached))return cached;
             var b = main.Find("BackingGraphic");
             var body = main.Find("PanelBacker/MenuBody");
             if (b == null || body == null) return null;
@@ -54,7 +57,33 @@ namespace TE2_Qol
             result.SkinBorderPixels = BoundsIn(main, result.Splitter).height / scale;
             float trim = sprite.rect.height - sprite.textureRect.height - sprite.textureRectOffset.y;
             result.SkinHeaderPixels = (frame.yMax - title.yMin) / scale - trim;
-            return result;
+            Shells[menu]=result;return result;
+        }
+        internal static void TickMinimaps()
+        {
+            DeadShells.Clear();foreach(var pair in Shells)if(pair.Key==null)DeadShells.Add(pair.Key);
+            foreach(var key in DeadShells)Shells.Remove(key);
+            var hud=HUDMenuFlow.Instance;var menus=InGameMenuFlow.Instance;
+            if(hud==null||menus==null||hud.m_PlayersHUDData==null)return;
+            // Run for hidden inventory menus too, before the first open.
+            foreach(var data in hud.m_PlayersHUDData){
+                var inventory=data!=null?data.PlayerInventory:null;
+                var player=inventory!=null?inventory.CurrentGamePlayer:null;if(player==null)continue;
+                var menu=menus.GetInventoryMenu(player.m_PlayerCameraManagerBindingID);if(menu==null)continue;
+                var shell=Find(menu.transform);if(shell==null)continue;shell.BindHud(player);
+                if(Plugin.BackpackCapacity()>CapacityPolicy.Columns&&PlayerViewport.Split(player))shell.PositionMinimap(shell.CalculateSplit(Plugin.BackpackCapacity()));
+                else if(shell._mapPlacement!=null)shell._mapPlacement.Restore();
+            }
+        }
+        internal static void PrepareClone(Transform source)
+        {foreach(var shell in Shells.Values)if(shell._mapRect!=null&&shell._mapRect.IsChildOf(source)&&shell._mapPlacement!=null)shell._mapPlacement.Restore();}
+        internal static void ResetAll()
+        {
+            foreach(var shell in Shells.Values){
+                if(shell.MenuPanel!=null)shell.RestorePosition();
+                if(shell._mapRect!=null&&shell._mapPlacement!=null)shell._mapPlacement.Restore();
+            }
+            Shells.Clear();DeadShells.Clear();
         }
         internal void BindHud(Player player,bool force=false)
         {
@@ -109,7 +138,8 @@ namespace TE2_Qol
         internal void RestorePosition()
         {
             if(_menuPlacement!=null)_menuPlacement.Restore();
-            if(_mapPlacement!=null)_mapPlacement.Restore();Stacked=false;
+            // Closing a panel restores only that panel. The HUD map stays put.
+            Stacked=false;
         }
         internal BackpackLayout LayoutBackpack(RectTransform root,int capacity)
         {
@@ -117,23 +147,29 @@ namespace TE2_Qol
             bool stacked=PlayerViewport.Split(_hudPlayer);
             if(!stacked){if(Stacked)RestorePosition();Stacked=false;return BackpackLayout.Calculate(BackpackArea(root),HorizontalInset,CaptionTopInset,CaptionHeight,capacity,NativeCell,NativeGap);}
             Stacked=true;
-            // These objects belong to different screen-space canvases. Their world
-            // coordinates are not a common visible coordinate system.
-            Rect viewport=PlayerViewport.Pixels(_hudPlayer);
-            Rect main=_menuPlacement.PixelBoundsOf(MainPanel);
-            if(main.width<=.01f||main.height<=.01f||MainPanel.rect.width<=.01f||MainPanel.rect.height<=.01f)return new BackpackLayout();
-            float nativeScale=main.width/MainPanel.rect.width;
-            Rect map=_mapPlacement!=null&&_mapRect!=null?_mapPlacement.PixelBoundsOf(_mapRect)
-                :new Rect(viewport.xMax-NativeCell*3f*nativeScale,viewport.yMax-NativeCell*3f*nativeScale,NativeCell*3f*nativeScale,NativeCell*3f*nativeScale);
-            var layout=SplitBackpackLayout.Calculate(viewport,main.size,map,capacity,_verticalGap*main.height/MainPanel.rect.height,
-                HorizontalInset*nativeScale,CaptionTopInset*nativeScale,CaptionHeight*nativeScale,NativeCell*nativeScale,NativeGap*nativeScale);
+            var layout=CalculateSplit(capacity);
             if(layout.Backpack.Cell<=0f)return new BackpackLayout();
             _menuPlacement.PlacePixels(MainPanel,layout.Main,layout.Scale);
-            if(_mapPlacement!=null&&_mapRect!=null)_mapPlacement.PlacePixels(_mapRect,layout.Map,layout.MapScale);
+            PositionMinimap(layout);
             var bag=layout.Backpack;float factor=PlayerViewport.FromPixels(root,new Rect(0,0,1,1)).width;
             bag.Frame=PlayerViewport.FromPixels(root,bag.Frame);bag.Title=PlayerViewport.FromPixels(root,bag.Title);
             bag.Viewport=PlayerViewport.FromPixels(root,bag.Viewport);bag.Hand=PlayerViewport.FromPixels(root,bag.Hand);
             bag.Cell*=factor;bag.Gap*=factor;return bag;
+        }
+        private void PositionMinimap(SplitBackpackLayout layout)
+        {if(layout.Backpack.Cell>0f&&_mapPlacement!=null&&_mapRect!=null)_mapPlacement.PlacePositionPixels(_mapRect,layout.Map);}
+        private SplitBackpackLayout CalculateSplit(int capacity)
+        {
+            // These objects belong to different screen-space canvases. Their world
+            // coordinates are not a common visible coordinate system.
+            Rect viewport=PlayerViewport.Pixels(_hudPlayer);
+            Rect main=_menuPlacement.PixelBoundsOf(MainPanel);
+            if(main.width<=.01f||main.height<=.01f||MainPanel.rect.width<=.01f||MainPanel.rect.height<=.01f)return new SplitBackpackLayout();
+            float nativeScale=main.width/MainPanel.rect.width;
+            Rect map=_mapPlacement!=null&&_mapRect!=null?_mapPlacement.PixelBoundsOf(_mapRect)
+                :new Rect(viewport.xMax-NativeCell*3f*nativeScale,viewport.yMax-NativeCell*3f*nativeScale,NativeCell*3f*nativeScale,NativeCell*3f*nativeScale);
+            return SplitBackpackLayout.Calculate(viewport,main.size,map,capacity,_verticalGap*main.height/MainPanel.rect.height,
+                HorizontalInset*nativeScale,CaptionTopInset*nativeScale,CaptionHeight*nativeScale,NativeCell*nativeScale,NativeGap*nativeScale);
         }
         internal string ScreenDiagnostic()
         {return "binding="+(_hudPlayer!=null?_hudPlayer.m_PlayerCameraManagerBindingID.ToString():"none")+" viewport="+PlayerViewport.Pixels(_hudPlayer)

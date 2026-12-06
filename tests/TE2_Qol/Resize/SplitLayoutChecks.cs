@@ -27,6 +27,7 @@ static partial class Program
             float middle=layout.Map.xMin-layout.Main.xMax;
             Check(Math.Abs(layout.Main.xMin-viewport.xMin-2f*middle)<.02f&&Math.Abs(viewport.xMax-layout.Map.xMax-2f*middle)<.02f,"unequal-width main and minimap preserve 2:1:2 horizontal margins");
             Check(Math.Abs(layout.Map.yMax-map.yMax)<.02f,"minimap keeps its native top for each player's viewport");
+            Check(layout.MapScale==1&&layout.Map.size==map.size,"minimap retains exact native dimensions even when the stack needs to shrink");
             Check(bag.Hand.xMin>=bag.Frame.xMax&&bag.Hand.yMax<=bag.Frame.yMax+.01f&&!bag.Hand.Overlaps(layout.Map),"hand occupies the backpack's upper-right side below the minimap");
             Check(Math.Abs(bag.Hand.yMax-bag.Viewport.yMax)<.01f&&Math.Abs(bag.Hand.height-bag.Cell)<.01f,"side hand matches the first item row rather than the title/frame top");
             var cells=Enumerable.Range(0,count).Select(i=>new Vector2(bag.Viewport.xMin+bag.Cell*.5f+(i%6)*(bag.Cell+bag.Gap),bag.Viewport.yMax-bag.Cell*.5f-(i/6)*(bag.Cell+bag.Gap))).ToArray();
@@ -36,15 +37,17 @@ static partial class Program
         var area=new Rect(0,0,960,1080);var originalMap=new Rect(760,800,160,250);
         SplitBackpackLayout For(int n)=>SplitBackpackLayout.Calculate(area,new Vector2(414,405),originalMap,n,11.62f,14,12,24,61,4);
         var two=For(12);var three=For(18);var twoAgain=For(12);
+        var half=SplitBackpackLayout.Calculate(area,new Vector2(579.6f,567.34f),new Rect(1618,725,249.2f,300.24f),18,16,20,12,25,85,5);
+        Check(half.Scale==1,"a native-size minimap never forces an otherwise fitting half-screen stack to shrink just to reserve unused hand space");
         Check(three.Main.yMax>two.Main.yMax&&three.Backpack.Frame.yMin<two.Backpack.Frame.yMin,"adding a row moves the centered main up and backpack bottom down");
         Check(two.Main==twoAgain.Main&&two.Backpack.Frame==twoAgain.Backpack.Frame&&two.Backpack.Hand==twoAgain.Backpack.Hand,"12 to 18 to 12 restores geometry without accumulating offsets");
         Check(two.Map==three.Map,"row changes leave minimap position and size unchanged when the group fits");
-        foreach(var misplacedMap in new[]{new Rect(0,-600,145,154),new Rect(0,1000,145,154),new Rect(0,-100,145,1800)}){
+        foreach(var misplacedMap in new[]{new Rect(0,-600,145,154),new Rect(0,1000,145,154),new Rect(0,-100,145,800)}){
             var fitted=SplitBackpackLayout.Calculate(area,new Vector2(414,405),misplacedMap,18,11.62f,14,12,24,61,4);
             Check(Inside(area,fitted.Main)&&Inside(area,fitted.Map)&&Inside(area,fitted.Backpack.Hand),"an out-of-range native minimap or oversized right column cannot put any fitted object outside the viewport");
             Check(!fitted.Map.Overlaps(fitted.Backpack.Hand),"right-column fallback reserves room for the side hand below the minimap");
             Check(Math.Abs(fitted.Backpack.Hand.yMax-fitted.Backpack.Viewport.yMax)<.01f,"even a displaced or tall minimap cannot displace the hand from row one");
-            Check(Math.Abs(fitted.Map.width-misplacedMap.width*fitted.MapScale)<.01f&&Math.Abs(fitted.Map.height-misplacedMap.height*fitted.MapScale)<.01f,"map-specific fallback keeps its aspect ratio and actual placement scale consistent");
+            Check(fitted.Map.size==misplacedMap.size&&fitted.MapScale==1,"even a tall minimap moves without shrinking; left-stack spacing protects the hand");
         }
         Check(SplitBackpackLayout.Calculate(area,new Vector2(0,0),originalMap,18,12,14,12,24,61,4).Backpack.Cell==0,"uninitialized native rectangles defer layout instead of dividing by zero");
         Check(ViewportGeometry.Intersect(new Rect(96,54,1728,972),new Rect(0,0,960,1080)).xMax==960,"left tooltip boundary stops exactly at the split divider");
@@ -76,8 +79,13 @@ static partial class Program
         Check(Calls("ItemTooltipDetails","LateUpdate","TooltipLayoutGate","Reconcile")&&Calls("ItemTooltipDetails","SettleInitialLayout","ItemTooltipDetails","RefreshGeometry")&&Calls("ItemTooltipDetails","Release","TooltipLayoutGate","Reset"),"first-display correction runs without navigation and pooled release resets its lifecycle");
         Check(Calls("PlayerViewport","Pixels","CameraManager","GetCameraViewportRects")&&Calls("PlayerViewport","Pixels","CameraManager","GetUsedBindingID")&&!Calls("PlayerViewport","Pixels","Camera","get_pixelRect")&&Calls("PlayerViewport","FromPixels","RectTransformUtility","ScreenPointToLocalPointInRectangle"),"display bounds resolve the native normalized viewport by player binding and never use overscan render-texture pixels");
         Check(Calls("PlayerViewport","Pixels","PlayerViewport","FromComposite")&&Calls("PlayerViewport","Changed","CameraManager","GetUsedBindingID"),"compositor top-origin rows convert to UI bottom-origin and binding reorder invalidates geometry");
-        Check(Calls("NativeInventoryPanels","LayoutBackpack","SplitBackpackLayout","Calculate")&&Calls("InventoryPaging","Reflow","NativeInventoryPanels","LayoutBackpack"),"all inventory panels use the stacked layout through their shared shell");
-        Check(Calls("NativeInventoryPanels","LayoutBackpack","RelativeUiPlacement","PixelBoundsOf")&&Calls("NativeInventoryPanels","LayoutBackpack","RelativeUiPlacement","PlacePixels")&&Calls("NativeInventoryPanels","LayoutBackpack","PlayerViewport","FromPixels"),"menu, HUD minimap and backpack are measured and placed through their own canvas projections in common screen pixels");
+        Check(Calls("NativeInventoryPanels","CalculateSplit","SplitBackpackLayout","Calculate")&&Calls("InventoryPaging","Reflow","NativeInventoryPanels","LayoutBackpack"),"all inventory panels use the stacked layout through their shared shell");
+        Check(Calls("NativeInventoryPanels","CalculateSplit","RelativeUiPlacement","PixelBoundsOf")&&Calls("NativeInventoryPanels","LayoutBackpack","RelativeUiPlacement","PlacePixels")&&Calls("NativeInventoryPanels","LayoutBackpack","PlayerViewport","FromPixels"),"menu, HUD minimap and backpack are measured and placed through their own canvas projections in common screen pixels");
+        Check(Calls("Plugin","LateUpdate","NativeInventoryPanels","TickMinimaps")&&Calls("NativeInventoryPanels","TickMinimaps","NativeInventoryPanels","CalculateSplit")&&Calls("NativeInventoryPanels","LayoutBackpack","NativeInventoryPanels","CalculateSplit"),"HUD and opened panels use the same canonical map layout even before the first inventory open");
+        Check(!Method("NativeInventoryPanels","RestorePosition").Body.Instructions.Any(i=>i.Operand is FieldReference f&&f.Name=="_mapPlacement")&&Calls("NativeInventoryPanels","ResetAll","RelativeUiPlacement","Restore")&&Calls("QolLayoutRefresh","Stop","NativeInventoryPanels","ResetAll"),"closing panels never restores the HUD map; stop restores all native placements");
+        Check(Calls("SplitScreenInventory","Prepare","NativeInventoryPanels","PrepareClone")&&Calls("NativeInventoryPanels","PrepareClone","RelativeUiPlacement","Restore"),"native HUD cloning restores map templates before another local player copies them");
+        Check(Calls("NativeInventoryPanels","PositionMinimap","RelativeUiPlacement","PlacePositionPixels")&&!Calls("RelativeUiPlacement","PlacePositionPixels","Transform","set_localScale"),"map positioning only translates and never writes a local scale or applies a fit factor");
+        Check(!Calls("NativeInventoryPanels","TickMinimaps","GameObject","get_activeInHierarchy")&&Calls("NativeInventoryPanels","TickMinimaps","InGameMenuFlow","GetInventoryMenu"),"HUD positioning can read the native menu shell while all inventory pages are closed");
         Check(Calls("PlayerViewport","CameraFor","Canvas","get_rootCanvas")&&Calls("RelativeUiPlacement","PlacePixels","PlayerViewport","MovePixels")&&Calls("PlayerViewport","MovePixels","RectTransformUtility","ScreenPointToWorldPointInRectangle"),"effective root canvas camera and inverse screen projection control physical displacement");
         Check(Calls("ItemTooltipDetails","Position","PlayerViewport","SafeBounds")&&Calls("ItemTooltipDetails","Position","PlayerViewport","FitTooltip")&&Calls("CraftIngredientNames","PositionAtRecipe","PlayerViewport","SafeBounds"),"item, nested and crafting tooltips share the same per-player bounds and fitting path");
         Check(Calls("PagingPatches","InventoryHidden","InventoryPaging","Hidden")&&Calls("NativeInventoryPanels","RestorePosition","RelativeUiPlacement","Restore"),"closing inventory restores native minimap and main-panel placement");

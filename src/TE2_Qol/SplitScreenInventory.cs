@@ -7,6 +7,7 @@ namespace TE2_Qol
     {
         internal static void Prepare(GameObject source)
         {
+            NativeInventoryPanels.PrepareClone(source.transform);
             StorageNavigation.BeforeRefresh();
             DeskTabs.PrepareClone(source);
             foreach(var menu in source.GetComponentsInChildren<PlayerInventoryMenu>(true))
