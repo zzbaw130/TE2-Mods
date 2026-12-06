@@ -86,7 +86,7 @@ namespace TE2_Qol
                         state.Renderer.GetPropertyBlock(state.Tinted);
                         Color original=state.Original.GetVector(_color);
                         if(original==Color.clear)original=state.MaterialColor;
-                        var tint=Color.Lerp(Color.white,info.colour,0.30f);
+                        var tint=Color.Lerp(Color.white,info.colour,0.75f);
                         tint.a=1f;
                         state.Tinted.SetColor(_color,original*tint);
                         Applied.Add(state);
