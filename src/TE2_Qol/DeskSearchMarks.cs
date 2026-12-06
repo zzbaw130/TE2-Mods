@@ -1,0 +1,160 @@
+using System;
+using System.Collections.Generic;
+using HarmonyLib;
+using UnityEngine;
+
+namespace TE2_Qol
+{
+    // Records belong to actual local Player objects, never to a reusable slot number.
+    // Only desks whose contents were successfully shown enter this cache.
+    internal static class DeskSearchMarks
+    {
+        private static readonly Dictionary<Player,HashSet<DeskVisual>> Seen=new Dictionary<Player,HashSet<DeskVisual>>();
+        private static readonly Dictionary<DeskInteraction,DeskVisual> Desks=new Dictionary<DeskInteraction,DeskVisual>();
+        private static readonly List<RendererState> Applied=new List<RendererState>();
+        private static int _color;
+        private static bool _running;
+
+        internal static void Initialize()
+        {
+            if(_running)return;
+            _color=Shader.PropertyToID("_Color");
+            Camera.onPreRender+=BeforeCamera;
+            Camera.onPostRender+=AfterCamera;
+            Plugin.MarkSearchedDesks.SettingChanged+=SettingChanged;
+            _running=true;
+        }
+
+        internal static void Shutdown()
+        {
+            if(_running)
+            {
+                Camera.onPreRender-=BeforeCamera;
+                Camera.onPostRender-=AfterCamera;
+                Plugin.MarkSearchedDesks.SettingChanged-=SettingChanged;
+            }
+            _running=false;Clear();
+        }
+
+        private static void SettingChanged(object sender,EventArgs args){Clear();}
+        private static bool Local(Player player)
+        {return player!=null&&player.m_Gamer!=null&&player.m_Gamer.IsLocal();}
+
+        internal static void Opened(DeskMenu menu,bool shown)
+        {
+            if(!shown||!Plugin.MarkSearchedDesks.Value||menu==null)return;
+            var player=menu.CurrentGamePlayer;
+            var container=menu.GetDrawerContainer();
+            if(!Local(player)||container==null||!container.IsDesk())return;
+            var desk=container.GetDeskInteraction();if(desk==null)return;
+            HashSet<DeskVisual> seen;
+            if(!Seen.TryGetValue(player,out seen))Seen.Add(player,seen=new HashSet<DeskVisual>());
+            DeskVisual visual;
+            if(!Desks.TryGetValue(desk,out visual))Desks.Add(desk,visual=new DeskVisual(desk));
+            seen.Add(visual);
+        }
+
+        internal static void Forget(DeskInteraction desk)
+        {
+            DeskVisual visual;if(!Desks.TryGetValue(desk,out visual))return;
+            Restore();Desks.Remove(desk);
+            foreach(var seen in Seen.Values)seen.Remove(visual);
+        }
+
+        internal static void Forget(Player player){Restore();Seen.Remove(player);}
+        internal static void Clear(){Restore();Seen.Clear();Desks.Clear();}
+
+        private static void BeforeCamera(Camera camera)
+        {
+            // Also restore for UI/map/unbound cameras, so a previous view cannot leak.
+            Restore();
+            if(!Plugin.MarkSearchedDesks.Value||Seen.Count==0)return;
+            var manager=CameraManager.GetInstance();if(manager==null)return;
+            var player=manager.GetCameraTargetCharacter(camera) as Player;
+            HashSet<DeskVisual> seen;
+            if(!Local(player)||player.m_Gamer.m_eCharacterSelectionStage!=Gamer.CharacterSelectionStage.EnabledInGame
+                ||!Seen.TryGetValue(player,out seen))return;
+            var data=PlayerDataManager.GetInstance();if(data==null)return;
+            var info=data.GetPlayerSpecificStuff(player.m_PlayerNumber);if(info==null)return;
+            foreach(var desk in seen)
+                foreach(var state in desk.Renderers)
+                    if(state.Renderer!=null)
+                    {
+                        // GetPropertyBlock copies all native lighting/animation properties.
+                        // Both blocks and renderer lists are allocated once, on first search.
+                        state.Renderer.GetPropertyBlock(state.Original);
+                        state.Renderer.GetPropertyBlock(state.Tinted);
+                        Color original=state.Original.GetVector(_color);
+                        if(original==Color.clear)original=state.MaterialColor;
+                        var tint=Color.Lerp(Color.white,info.colour,0.30f);
+                        tint.a=1f;
+                        state.Tinted.SetColor(_color,original*tint);
+                        Applied.Add(state);
+                        state.Renderer.SetPropertyBlock(state.Tinted);
+                    }
+        }
+
+        private static void AfterCamera(Camera camera){Restore();}
+        private static void Restore()
+        {
+            for(int i=0;i<Applied.Count;i++)
+            {
+                var state=Applied[i];
+                if(state.Renderer!=null)state.Renderer.SetPropertyBlock(state.Original);
+            }
+            Applied.Clear();
+        }
+
+        private sealed class DeskVisual
+        {
+            internal readonly List<RendererState> Renderers=new List<RendererState>();
+            internal DeskVisual(DeskInteraction desk)
+            {
+                // Match native DeskWrapper's mesh scope; never color the floor or colliders.
+                foreach(var renderer in desk.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    var material=renderer.sharedMaterial;
+                    if(material==null||!material.HasProperty(_color))continue;
+                    if(renderer.name.IndexOf("shadow",StringComparison.OrdinalIgnoreCase)>=0
+                        ||(material.shader!=null&&material.shader.name.IndexOf("shadow",StringComparison.OrdinalIgnoreCase)>=0))continue;
+                    Renderers.Add(new RendererState(renderer,material.GetColor(_color)));
+                }
+            }
+        }
+
+        private sealed class RendererState
+        {
+            internal readonly MeshRenderer Renderer;
+            internal readonly Color MaterialColor;
+            internal readonly MaterialPropertyBlock Original=new MaterialPropertyBlock(),Tinted=new MaterialPropertyBlock();
+            internal RendererState(MeshRenderer renderer,Color color){Renderer=renderer;MaterialColor=color;}
+        }
+    }
+
+    internal static class DeskSearchMarkPatches
+    {
+        [HarmonyPostfix,HarmonyPatch(typeof(DeskMenu),"Show")]
+        internal static void Shown(DeskMenu __instance,bool __result){DeskSearchMarks.Opened(__instance,__result);}
+
+        // These native messages reach both host and guests. Same-day resyncs are not refreshes.
+        [HarmonyPrefix,HarmonyPatch(typeof(RoutineManager),"RPC_SetRefreshedItemContainerDay")]
+        internal static void Refresh(int RefreshedItemContainerDay,int ___m_RefreshedItemContainerDay)
+        {if(RefreshedItemContainerDay!=___m_RefreshedItemContainerDay)DeskSearchMarks.Clear();}
+
+        [HarmonyPrefix,HarmonyPatch(typeof(RoutineManager),"RPC_MasterSendingSync")]
+        internal static void Sync(int RefreshedItemContainerDay,int ___m_RefreshedItemContainerDay)
+        {Refresh(RefreshedItemContainerDay,___m_RefreshedItemContainerDay);}
+
+        [HarmonyPrefix,HarmonyPatch(typeof(RoutineManager),"StartInit")]
+        internal static void Loading(){DeskSearchMarks.Clear();}
+
+        [HarmonyPrefix,HarmonyPatch(typeof(RoutineManager),"OnDestroy")]
+        internal static void Leaving(){DeskSearchMarks.Clear();}
+
+        [HarmonyPrefix,HarmonyPatch(typeof(DeskInteraction),"OnDestroy")]
+        internal static void DeskDestroyed(DeskInteraction __instance){DeskSearchMarks.Forget(__instance);}
+
+        [HarmonyPrefix,HarmonyPatch(typeof(Player),"OnDestroy")]
+        internal static void PlayerDestroyed(Player __instance){DeskSearchMarks.Forget(__instance);}
+    }
+}

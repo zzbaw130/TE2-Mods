@@ -5,6 +5,21 @@
   "configFile": "te2qol.cfg",
   "settings": [
     {
+      "section": "工作台",
+      "key": "已搜索工作台标记",
+      "label": "已搜索工作台标记",
+      "type": "bool",
+      "default": false,
+      "recommended": true,
+      "original": false,
+      "description": "成功打开工作台内容后，按游戏分配给自己的玩家颜色添加淡色标记；每位玩家只看见自己的记录，本地同屏也互不干扰。跟随原版次日工作台刷新统一清空。不修改联机数据，可与原版玩家一起使用。关闭选项、重新加载或停用模组会清空本地记录。",
+      "scope": "local",
+      "visible": true,
+      "order": 94,
+      "labelKey": "Settings.MarkSearchedDesks.Label",
+      "descriptionKey": "Settings.MarkSearchedDesks.Description"
+    },
+    {
       "section": "联机",
       "key": "睡觉加速",
       "label": "睡觉加速",
@@ -598,6 +613,14 @@
       "Settings.ShrinkWarning": {
         "zh-CN": "{0}\n超出容量的物品可能丢失。\n请先整理物品，是否继续？",
         "en": "{0}\nItems exceeding the new capacity may be lost.\nOrganize your items first. Continue?"
+      },
+      "Settings.MarkSearchedDesks.Label": {
+        "zh-CN": "已搜索工作台标记",
+        "en": "Mark searched desks"
+      },
+      "Settings.MarkSearchedDesks.Description": {
+        "zh-CN": "成功打开工作台内容后，按游戏分配给自己的玩家颜色添加淡色标记；每位玩家只看见自己的记录，本地同屏也互不干扰。跟随原版次日工作台刷新统一清空。不修改联机数据，可与原版玩家一起使用。关闭选项、重新加载或停用模组会清空本地记录。",
+        "en": "After successfully opening a desk, tint it with your assigned player color. Each player sees only their own marks, including in local split-screen. Marks reset with the native daily desk refresh. Entirely local; works with unmodded players. Turning this option off, reloading or disabling QoL clears the records."
       },
       "Settings.SmartStorage.Label": {
         "zh-CN": "智能存放",
