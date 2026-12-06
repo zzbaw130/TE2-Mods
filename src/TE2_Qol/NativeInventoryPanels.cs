@@ -22,6 +22,7 @@ namespace TE2_Qol
         private RelativeUiPlacement _menuPlacement,_mapPlacement;
         private RectTransform _mapRect;
         private float _verticalGap;
+        private float _rowBottomInset;
         private readonly AdaptiveInventoryLayout _layout=new AdaptiveInventoryLayout();
         internal bool Stacked{get;private set;}
         internal static NativeInventoryPanels Find(Transform scope)
@@ -46,6 +47,7 @@ namespace TE2_Qol
             result._verticalGap=Mathf.Max(0f,BoundsIn(menu,main).yMin-BoundsIn(menu,scope as RectTransform).yMax);
             result.NativeCell = result.NativeGrid.cellSize.x;
             result.NativeGap = result.NativeGrid.spacing.x;
+            result._rowBottomInset=BoundsIn(main,result.HiddenList).yMin-main.rect.yMin;
             Rect frame = BoundsIn(main, b as RectTransform), title = BoundsIn(main, result.Caption.transform as RectTransform);
             result.HorizontalInset = BoundsIn(main, result.DrawerHeader).xMin - frame.xMin;
             result.CaptionHeight = title.height; result.CaptionTopInset = frame.yMax - title.yMax;
@@ -137,7 +139,7 @@ namespace TE2_Qol
             Rect map=_mapPlacement!=null&&_mapRect!=null?_mapPlacement.PixelBoundsOf(_mapRect)
                 :new Rect(viewport.xMax-NativeCell*3f*nativeScale,viewport.yMax-NativeCell*3f*nativeScale,NativeCell*3f*nativeScale,NativeCell*3f*nativeScale);
             return _layout.Calculate(viewport,main,map,capacity,_verticalGap*main.height/MainPanel.rect.height,
-                HorizontalInset*nativeScale,CaptionTopInset*nativeScale,CaptionHeight*nativeScale,NativeCell*nativeScale,NativeGap*nativeScale);
+                HorizontalInset*nativeScale,CaptionTopInset*nativeScale,CaptionHeight*nativeScale,NativeCell*nativeScale,NativeGap*nativeScale,_rowBottomInset*main.height/MainPanel.rect.height);
         }
         internal string ScreenDiagnostic()
         {return "binding="+(_hudPlayer!=null?_hudPlayer.m_PlayerCameraManagerBindingID.ToString():"none")+" layout="+(Stacked?"below":"beside")+" viewport="+PlayerViewport.Pixels(_hudPlayer)

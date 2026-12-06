@@ -174,7 +174,8 @@ namespace TE2_Qol
             if(menu==null||!Panels.TryGetValue(menu,out p)||p.Shell.Stacked||p.Items==null||p.Items.Length<SlotsPerPage*2||p.Content==null)return false;
             var first=NativeInventoryPanels.BoundsIn(space,p.Items[0].transform as RectTransform);
             var second=NativeInventoryPanels.BoundsIn(space,p.Items[SlotsPerPage].transform as RectTransform);
-            last=NativeInventoryPanels.BoundsIn(space,p.Items[(p.Items.Length-1)/SlotsPerPage*SlotsPerPage].transform as RectTransform);
+            // The left panel aligns to the first two rows even with a third row.
+            last=second;
             var next=NativeInventoryPanels.BoundsIn(space,p.Items[1].transform as RectTransform);
             cell=first.height;gap=new Vector2(Mathf.Max(0f,next.xMin-first.xMax),Mathf.Max(0f,first.yMin-second.yMax));
             return cell>0f;

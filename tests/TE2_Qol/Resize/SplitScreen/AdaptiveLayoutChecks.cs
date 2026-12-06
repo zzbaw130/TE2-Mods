@@ -20,8 +20,12 @@ static class AdaptiveLayoutChecks
             check(AdaptiveInventoryLayout.Score(result,view,main.width,14*factor,61*factor,4*factor)>0,"selected candidate fits all four rectangles without panel/map/hand overlap");
             check(Math.Abs(result.Map.width-map.width)<.002f&&Math.Abs(result.Map.height-map.height)<.002f,"automatic orientation never changes the native map dimensions");
             if(result.Horizontal){
-                check(result.Main.xMax<=result.Backpack.Frame.xMin&&result.Backpack.Hand.yMax<=result.Map.yMin+.02f,"side layout puts backpack/hand below map and main to its left");
+                check(result.Main.xMax<=result.Backpack.Frame.xMin&&result.Backpack.Frame.yMax<=result.Map.yMin+.02f&&!result.Backpack.Hand.Overlaps(result.Map),"side layout keeps the panel below the map while allowing the separate hand beside it");
                 check(result.Backpack.Hand.yMin>=result.Backpack.Frame.yMax,"side layout hand stays above backpack for existing up/down hand navigation");
+                float twoRowsBottom=result.Backpack.Viewport.yMax-2*result.Backpack.Cell-result.Backpack.Gap;
+                check(Math.Abs(twoRowsBottom-result.Main.yMin-14*factor*result.Scale)<.01f,"first two backpack rows align with the native left-content bottom, independent of total rows");
+                float middle=result.Backpack.Frame.xMin-result.Main.xMax;
+                check(Math.Abs(result.Main.xMin-view.xMin-2*middle)<.01f&&Math.Abs(view.xMax-result.Backpack.Frame.xMax-2*middle)<.01f,"equal-width side panels retain original 2:1:2 margins instead of docking to the far map edge");
             }else{
                 check(result.Main.yMin>=result.Backpack.Frame.yMax&&Math.Abs(result.Backpack.Hand.yMax-result.Backpack.Viewport.yMax)<.002f,"below layout keeps main above bag and hand beside its first row");
             }
@@ -40,5 +44,14 @@ static class AdaptiveLayoutChecks
         check(!At(1080).Horizontal,"initial tall viewport chooses below when both candidates retain native sizes");
         foreach(float height in new[]{1000f,930,870,810,750,700,660})check(!At(height).Horizontal,"small successive shape changes keep a settled orientation while candidate scores remain near equal");
         check(At(520).Horizontal,"a significant readability advantage can still switch the settled mode after resizing");
+        var aligned=new AdaptiveInventoryLayout();
+        var screen=new Rect(0,0,1920,1080);var left=new Rect(400,240,828,810);var miniMap=new Rect(1510,620,356,428);
+        foreach(float nativeBottom in new[]{40f,64f,40f})foreach(int capacity in new[]{12,18,24}){
+            var panel=aligned.Calculate(screen,left,miniMap,capacity,32,28,24,48,122,8,nativeBottom);
+            check(panel.Horizontal,"full-screen side arrangement remains readable after native row-anchor changes");
+            float bottomOfSecond=panel.Backpack.Viewport.yMax-2*panel.Backpack.Cell-panel.Backpack.Gap;
+            check(Math.Abs(bottomOfSecond-panel.Main.yMin-nativeBottom*panel.Scale)<.01f,"native content inset, rather than caption/map position or final backpack row, anchors the first two rows");
+            check(Math.Abs(panel.Backpack.Viewport.yMin-(bottomOfSecond-(panel.Backpack.Rows-2)*(panel.Backpack.Cell+panel.Backpack.Gap)))<.01f,"third/fourth rows extend below the aligned first two without changing their reference");
+        }
     }
 }
