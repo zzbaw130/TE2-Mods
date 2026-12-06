@@ -7,11 +7,11 @@
     {
       "section": "工作台",
       "key": "标记强度",
-      "label": "标记强度",
+      "label": "已搜索工作台标记强度",
       "type": "int",
       "default": 0,
       "original": 0,
-      "description": "已搜索工作台的颜色标记强度，0为关闭，范围0–100，每次调整5。成功打开工作台后，保留纹理明暗并用游戏分配的玩家颜色标记，每位玩家只看见自己的记录，本地同屏也互不干扰。次日工作台刷新后统一清空。调整非零强度保留当前记录，设为0、重载关卡或停用模组会清空记录。",
+      "description": "按玩家颜色标记当天搜过的工作台，仅自己可见，次日刷新清空。0关闭，数值越大越明显。",
       "scope": "local",
       "visible": true,
       "order": 94,
@@ -29,7 +29,7 @@
       "default": false,
       "recommended": true,
       "original": false,
-      "description": "多人全员躺在各自床上时自动加速；单人非熄灯睡眠需确认，取消则仅休息。本次躺床只确认一次，起床后重问。早晨第一次点名期间禁止加速，结束后仍全员在床且单人已确认则自动继续。有人起床立即停止，正常熄灯睡眠保持原版。豁免跳过时段的缺席、工作失败及点名搜桌，期间暂停已接任务推进。由房主设置，需全员使用兼容QoL；混合原版房间、限时运输关卡、对战及封锁期间不启用。",
+      "description": "全员在各自床上时加速，单人白天需确认；起床或晨间点名时停止。跳过时段免缺席与工作惩罚，已接任务暂停。房主控制，需全员使用兼容QoL。",
       "scope": "host",
       "visible": true,
       "order": 95,
@@ -617,12 +617,12 @@
         "en": "{0}\nItems exceeding the new capacity may be lost.\nOrganize your items first. Continue?"
       },
       "Settings.DeskMarkStrength.Label": {
-        "zh-CN": "标记强度",
-        "en": "Mark strength"
+        "zh-CN": "已搜索工作台标记强度",
+        "en": "Searched desk mark strength"
       },
       "Settings.DeskMarkStrength.Description": {
-        "zh-CN": "已搜索工作台的颜色标记强度，0为关闭，范围0–100，每次调整5。成功打开工作台后，保留纹理明暗并用游戏分配的玩家颜色标记，每位玩家只看见自己的记录，本地同屏也互不干扰。次日工作台刷新后统一清空。调整非零强度保留当前记录，设为0、重载关卡或停用模组会清空记录。",
-        "en": "Color strength for searched desk marks: 0 disables marks, range 0–100 in steps of 5. Open a desk to mark it with your assigned player color while preserving texture shading. Each player sees only their own marks, including in split-screen. Marks reset with the native daily refresh. Changing a nonzero strength keeps current records; setting 0, reloading or disabling QoL clears them."
+        "zh-CN": "按玩家颜色标记当天搜过的工作台，仅自己可见，次日刷新清空。0关闭，数值越大越明显。",
+        "en": "Mark desks searched today with your player color. Only you see your marks; they clear at the daily refresh. 0 disables marks; higher values make them stronger."
       },
       "Settings.SmartStorage.Label": {
         "zh-CN": "智能存放",
@@ -657,8 +657,8 @@
         "en": "Fast-forward sleep until morning roll call? Choosing No will only rest without speeding up time."
       },
       "Settings.SleepAcceleration.Description": {
-        "zh-CN": "多人全员躺在各自床上时自动加速；单人非熄灯睡眠需确认，取消则仅休息。本次躺床只确认一次，起床后重问。早晨第一次点名期间禁止加速，结束后仍全员在床且单人已确认则自动继续。有人起床立即停止，正常熄灯睡眠保持原版。豁免跳过时段的缺席、工作失败及点名搜桌，期间暂停已接任务推进。由房主设置，需全员使用兼容QoL；混合原版房间、限时运输关卡、对战及封锁期间不启用。",
-        "en": "Multiplayer fast-forwards automatically while everyone sleeps in their own bed. Solo daytime sleep asks for confirmation once per bed visit; No only rests. Stops throughout morning roll call and resumes afterward if everyone stays in bed and solo consent was given. Getting up stops it. Native night sleep is unchanged. Skipped routines do not cause absence penalties, job failures or roll-call searches; active quest progression is paused. Host-controlled, requiring compatible QoL on every peer. Unavailable in mixed vanilla rooms, timed/transport prisons, Versus and lockdown."
+        "zh-CN": "全员在各自床上时加速，单人白天需确认；起床或晨间点名时停止。跳过时段免缺席与工作惩罚，已接任务暂停。房主控制，需全员使用兼容QoL。",
+        "en": "Fast-forward while everyone sleeps in their own bed; solo daytime sleep requires confirmation. Stops when anyone gets up or during morning roll call. Skipped routines and jobs incur no penalties; active quests pause. Host-controlled; all players need compatible QoL."
       },
       "Settings.DisableFriendlyFire.Description": {
         "zh-CN": "开启后合作玩家之间无法互相锁定，攻击范围内也不会命中彼此。支持本地同屏，由房主统一设置；不影响NPC和对战模式。联机双方需使用支持此功能的QoL版本。应用后实时生效。",
