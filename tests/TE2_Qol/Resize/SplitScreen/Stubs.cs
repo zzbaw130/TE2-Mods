@@ -16,6 +16,7 @@ namespace UnityEngine
     {
         public GameObject gameObject;public Transform transform=>gameObject.transform;
         public T GetComponent<T>() where T:Component=>gameObject.GetComponent<T>();
+        public T GetComponentInParent<T>() where T:Component{for(var node=transform;node!=null;node=node.parent){var value=node.GetComponent<T>();if(value!=null)return value;}return null;}
         public T[] GetComponentsInChildren<T>(bool inactive=false) where T:Component=>gameObject.GetComponentsInChildren<T>(inactive);
     }
     public class Transform:Component
@@ -51,26 +52,38 @@ namespace UnityEngine
         public void SetActive(bool value){activeSelf=value;}
     }
     public readonly record struct Scene(bool Valid){public bool IsValid()=>Valid;}
-    public readonly record struct Vector2(float x,float y){public static Vector2 one=>new(1,1);public static Vector2 Min(Vector2 a,Vector2 b)=>new(Math.Min(a.x,b.x),Math.Min(a.y,b.y));public static Vector2 Max(Vector2 a,Vector2 b)=>new(Math.Max(a.x,b.x),Math.Max(a.y,b.y));public static Vector2 operator*(Vector2 a,float s)=>new(a.x*s,a.y*s);public static implicit operator Vector2(Vector3 a)=>new(a.x,a.y);}
+    public readonly record struct Vector2(float x,float y){public static Vector2 one=>new(1,1);public float sqrMagnitude=>x*x+y*y;public static Vector2 operator+(Vector2 a,Vector2 b)=>new(a.x+b.x,a.y+b.y);public static Vector2 Min(Vector2 a,Vector2 b)=>new(Math.Min(a.x,b.x),Math.Min(a.y,b.y));public static Vector2 Max(Vector2 a,Vector2 b)=>new(Math.Max(a.x,b.x),Math.Max(a.y,b.y));public static Vector2 operator*(Vector2 a,float s)=>new(a.x*s,a.y*s);public static implicit operator Vector2(Vector3 a)=>new(a.x,a.y);}
     public readonly record struct Vector3(float x,float y,float z)
     {public float sqrMagnitude=>x*x+y*y+z*z;public static Vector3 operator+(Vector3 a,Vector3 b)=>new(a.x+b.x,a.y+b.y,a.z+b.z);public static Vector3 operator-(Vector3 a,Vector3 b)=>new(a.x-b.x,a.y-b.y,a.z-b.z);public static Vector3 operator*(Vector3 a,float s)=>new(a.x*s,a.y*s,a.z*s);}
     public record struct Rect(float x,float y,float width,float height)
     {public float xMin=>x;public float yMin=>y;public float xMax=>x+width;public float yMax=>y+height;public Vector2 size=>new(width,height);public static Rect MinMaxRect(float l,float b,float r,float t)=>new(l,b,r-l,t-b);}
     public readonly record struct Matrix4x4(Vector3 Position,Vector3 Scale)
     {public static Matrix4x4 TRS(Vector3 p,Quaternion q,Vector3 s)=>new(p,s);public Vector3 MultiplyPoint3x4(Vector3 p)=>Position+new Vector3(p.x*Scale.x,p.y*Scale.y,p.z*Scale.z);}
-    public static class Mathf{public static float Min(float a,float b)=>Math.Min(a,b);public static float Max(float a,float b)=>Math.Max(a,b);public static float Abs(float a)=>Math.Abs(a);}
-    public class Camera{public Rect pixelRect;}
+    public static class Mathf{public static float Min(float a,float b)=>Math.Min(a,b);public static float Max(float a,float b)=>Math.Max(a,b);public static int Min(int a,int b)=>Math.Min(a,b);public static int Max(int a,int b)=>Math.Max(a,b);public static float Clamp(float a,float min,float max)=>Math.Clamp(a,min,max);public static float Abs(float a)=>Math.Abs(a);}
+    public class Camera
+    {
+        public static Camera main;public Rect pixelRect;public Rect rect=new(0,0,1,1);public Vector2 ScreenOrigin,WorldOrigin;public float PixelsPerWorld=1;
+        public Vector2 Project(Vector3 world)=>new((world.x-WorldOrigin.x)*PixelsPerWorld+ScreenOrigin.x,(world.y-WorldOrigin.y)*PixelsPerWorld+ScreenOrigin.y);
+        public Vector3 Unproject(Vector2 screen,float z)=>new((screen.x-ScreenOrigin.x)/PixelsPerWorld+WorldOrigin.x,(screen.y-ScreenOrigin.y)/PixelsPerWorld+WorldOrigin.y,z);
+    }
     public static class Screen{public static int width=1920,height=1080;}
-    public static class RectTransformUtility{public static bool ScreenPointToLocalPointInRectangle(RectTransform space,Vector2 pixel,Camera camera,out Vector2 point){point=space.InverseTransformPoint(new(pixel.x,pixel.y,0));return true;}}
+    public static class RectTransformUtility
+    {
+        public static Vector2 WorldToScreenPoint(Camera camera,Vector3 world)=>camera!=null?camera.Project(world):(Vector2)world;
+        public static bool ScreenPointToWorldPointInRectangle(RectTransform space,Vector2 pixel,Camera camera,out Vector3 point){point=camera!=null?camera.Unproject(pixel,space.position.z):new(pixel.x,pixel.y,space.position.z);return true;}
+        public static bool ScreenPointToLocalPointInRectangle(RectTransform space,Vector2 pixel,Camera camera,out Vector2 point){ScreenPointToWorldPointInRectangle(space,pixel,camera,out var world);point=space.InverseTransformPoint(world);return true;}
+    }
     public readonly record struct Quaternion(float x,float y,float z,float w);
     public class RectOffset{public int left,right,top,bottom;public RectOffset(){}public RectOffset(int l,int r,int t,int b){left=l;right=r;top=t;bottom=b;}}
     public enum TextAnchor{UpperLeft,UpperCenter}
-    public class Canvas:Component{public static void ForceUpdateCanvases(){TE2_Qol.Trace.Add("canvas");}}
+    public enum RenderMode{ScreenSpaceOverlay,ScreenSpaceCamera,WorldSpace}
+    public class Canvas:Component{public Canvas Root=null;public Canvas rootCanvas=>Root??this;public RenderMode renderMode=RenderMode.ScreenSpaceOverlay;public Camera worldCamera=null;public static void ForceUpdateCanvases(){TE2_Qol.Trace.Add("canvas");}}
     public class CanvasGroup:Component{public float alpha;public bool blocksRaycasts;}
     public static class Resources{public static T[] FindObjectsOfTypeAll<T>() where T:Component=>GameObject.All.SelectMany(x=>x.Components).OfType<T>().ToArray();}
 }
 namespace UnityEngine.UI
 {
+    public class GraphicRaycaster:UnityEngine.Component{public UnityEngine.Camera eventCamera;}
     public class LayoutGroup:UnityEngine.Component{public bool enabled=true;}
     public class LayoutElement:UnityEngine.Component{public bool ignoreLayout;}
     public struct Navigation{public Selectable selectOnLeft,selectOnRight,selectOnUp,selectOnDown;}
@@ -116,7 +129,13 @@ public class ItemContainer:UnityEngine.Component
     public int GetItemCount()=>0;public int GetHiddenItemCount()=>0;
 }
 public class CameraManager
-{public static CameraManager Current=new();public int Count=1;public readonly Dictionary<int,UnityEngine.Camera> Cameras=new();public static CameraManager GetInstance()=>Current;public int GetUsedCameraCount(bool any)=>Count;public UnityEngine.Camera GetCamera(int binding)=>Cameras.GetValueOrDefault(binding);public UnityEngine.Rect[] GetCameraViewportRects()=>Cameras.OrderBy(x=>x.Key).Select(x=>x.Value.pixelRect).ToArray();}
+{
+    public static CameraManager Current=new();public int Count=1;public readonly Dictionary<int,UnityEngine.Camera> Cameras=new();
+    public UnityEngine.Rect[] DisplayViewports;public int[] ActiveBindings;
+    public static CameraManager GetInstance()=>Current;public int GetUsedCameraCount(bool any)=>Count;public UnityEngine.Camera GetCamera(int binding)=>Cameras.GetValueOrDefault(binding);
+    public int GetUsedBindingID(int index)=>ActiveBindings!=null?ActiveBindings[index]:Cameras.Keys.OrderBy(x=>x).ElementAt(index);
+    public UnityEngine.Rect[] GetCameraViewportRects()=>DisplayViewports??Cameras.OrderBy(x=>x.Key).Select(x=>{var r=x.Value.pixelRect;return new UnityEngine.Rect(r.x/UnityEngine.Screen.width,r.y/UnityEngine.Screen.height,r.width/UnityEngine.Screen.width,r.height/UnityEngine.Screen.height);}).ToArray();
+}
 public class HUDMenuFlow{public class PlayerHUDData{public UnityEngine.Canvas m_ParentObject;}public List<PlayerHUDData> m_PlayersHUDData=new();}
 public class InGameMenuFlow{public class PlayerIGMData{public UnityEngine.Canvas m_ParentObject;}public List<PlayerIGMData> m_PlayersIGMData=new();}
 namespace TE2_Qol

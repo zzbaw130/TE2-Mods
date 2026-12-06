@@ -117,20 +117,27 @@ namespace TE2_Qol
             bool stacked=PlayerViewport.Split(_hudPlayer);
             if(!stacked){if(Stacked)RestorePosition();Stacked=false;return BackpackLayout.Calculate(BackpackArea(root),HorizontalInset,CaptionTopInset,CaptionHeight,capacity,NativeCell,NativeGap);}
             Stacked=true;
-            Rect viewport=PlayerViewport.Bounds(SafeZone,_hudPlayer);
-            Rect main=_menuPlacement.BoundsOf(MainPanel,SafeZone);
-            float nativeScale=_menuPlacement.NativeScale.x;
-            Rect map=_mapPlacement!=null&&_mapRect!=null?_mapPlacement.BoundsOf(_mapRect,SafeZone)
+            // These objects belong to different screen-space canvases. Their world
+            // coordinates are not a common visible coordinate system.
+            Rect viewport=PlayerViewport.Pixels(_hudPlayer);
+            Rect main=_menuPlacement.PixelBoundsOf(MainPanel);
+            if(main.width<=.01f||main.height<=.01f||MainPanel.rect.width<=.01f||MainPanel.rect.height<=.01f)return new BackpackLayout();
+            float nativeScale=main.width/MainPanel.rect.width;
+            Rect map=_mapPlacement!=null&&_mapRect!=null?_mapPlacement.PixelBoundsOf(_mapRect)
                 :new Rect(viewport.xMax-NativeCell*3f*nativeScale,viewport.yMax-NativeCell*3f*nativeScale,NativeCell*3f*nativeScale,NativeCell*3f*nativeScale);
-            var layout=SplitBackpackLayout.Calculate(viewport,main.size,map,capacity,_verticalGap*_menuPlacement.NativeScale.y,
+            var layout=SplitBackpackLayout.Calculate(viewport,main.size,map,capacity,_verticalGap*main.height/MainPanel.rect.height,
                 HorizontalInset*nativeScale,CaptionTopInset*nativeScale,CaptionHeight*nativeScale,NativeCell*nativeScale,NativeGap*nativeScale);
-            _menuPlacement.Place(MainPanel,SafeZone,layout.Main,layout.Scale);
-            if(_mapPlacement!=null&&_mapRect!=null)_mapPlacement.Place(_mapRect,SafeZone,layout.Map,layout.Scale);
-            var bag=layout.Backpack;float factor=ConvertRect(SafeZone,root,new Rect(0,0,1,1)).width;
-            bag.Frame=ConvertRect(SafeZone,root,bag.Frame);bag.Title=ConvertRect(SafeZone,root,bag.Title);
-            bag.Viewport=ConvertRect(SafeZone,root,bag.Viewport);bag.Hand=ConvertRect(SafeZone,root,bag.Hand);
+            if(layout.Backpack.Cell<=0f)return new BackpackLayout();
+            _menuPlacement.PlacePixels(MainPanel,layout.Main,layout.Scale);
+            if(_mapPlacement!=null&&_mapRect!=null)_mapPlacement.PlacePixels(_mapRect,layout.Map,layout.Scale);
+            var bag=layout.Backpack;float factor=PlayerViewport.FromPixels(root,new Rect(0,0,1,1)).width;
+            bag.Frame=PlayerViewport.FromPixels(root,bag.Frame);bag.Title=PlayerViewport.FromPixels(root,bag.Title);
+            bag.Viewport=PlayerViewport.FromPixels(root,bag.Viewport);bag.Hand=PlayerViewport.FromPixels(root,bag.Hand);
             bag.Cell*=factor;bag.Gap*=factor;return bag;
         }
+        internal string ScreenDiagnostic()
+        {return "binding="+(_hudPlayer!=null?_hudPlayer.m_PlayerCameraManagerBindingID.ToString():"none")+" viewport="+PlayerViewport.Pixels(_hudPlayer)
+            +" main="+PlayerViewport.ScreenBounds(MainPanel)+" map="+(_mapRect!=null?PlayerViewport.ScreenBounds(_mapRect).ToString():"none");}
         internal Rect BackpackArea(RectTransform root)
         {
             // 只在 HUD 尚未准备好或被替换时重绑；正常每帧只读取已缓存控件的几何信息。

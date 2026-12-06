@@ -35,5 +35,63 @@ static class ViewportChecks
         var newNative=placement.BoundsOf(panel,canvas);check(Near(newNative.width,207),"a native split-screen scale update is adopted as the new baseline");
         placement.Place(panel,canvas,new Rect(-200,-150,103.5f,101.25f),.5f);placement.Restore();
         check(panel.localPosition==new Vector3(77,88,0)&&panel.localScale==new Vector3(.25f,.25f,1),"later restore preserves native camera-layout updates instead of restoring a stale full-screen transform");
+        cameras.DisplayViewports=new[]{new Rect(0,0,.5f,1),new Rect(.5f,0,.5f,1)};cameras.ActiveBindings=new[]{11,29};
+        cameras.Cameras[11].pixelRect=new(0,0,1152,1296);cameras.Cameras[29].pixelRect=new(1152,0,1152,1296);
+        check(PlayerViewport.Pixels(one)==new Rect(0,0,960,1080)&&PlayerViewport.Pixels(two)==new Rect(960,0,960,1080),"1920x1080 display halves stay 960 pixels wide despite 2304x1296 player render textures");
+        check(PlayerViewport.Bounds(canvas,two)==new Rect(0,-540,960,1080),"overscan cannot enlarge the right player's UI bounds or move its origin to 1152 pixels");
+        cameras.DisplayViewports=new[]{new Rect(0,0,.5f,1),new Rect(.5f,0,.5f,.5f),new Rect(.5f,.5f,.5f,.5f)};cameras.ActiveBindings=new[]{29,11,42};
+        check(PlayerViewport.Pixels(two)==new Rect(0,0,960,1080)&&PlayerViewport.Pixels(one)==new Rect(960,0,960,540),"native display order and nonconsecutive active bindings determine asymmetric three-player areas");
+        var third=new GameObject().AddComponent<Player>();third.m_PlayerCameraManagerBindingID=42;
+        check(PlayerViewport.Pixels(third)==new Rect(960,540,960,540),"display assignment works before a newly assigned player's render camera is ready");
+        Screen.width=1280;Screen.height=720;
+        check(PlayerViewport.Pixels(one)==new Rect(640,0,640,360),"display resolution changes rescale the normalized viewport independently of existing render-target dimensions");
+        Screen.width=1920;Screen.height=1080;
+        cameras.DisplayViewports=null;cameras.ActiveBindings=null;
+        CrossCanvas(check);
+    }
+    private static void CrossCanvas(Action<bool,string> check,bool sharedCamera=false)
+    {
+        bool Near(float a,float b)=>Math.Abs(a-b)<.03f;
+        bool Inside(Rect v,Rect r)=>r.xMin>=v.xMin-.03f&&r.xMax<=v.xMax+.03f&&r.yMin>=v.yMin-.03f&&r.yMax<=v.yMax+.03f;
+        RectTransform Node(RectTransform parent,Vector2 size){var t=new GameObject().transform;t.SetParent(parent,false);t.sizeDelta=size;t.pivot=new(.5f,.5f);return t;}
+        var menuCamera=new Camera{PixelsPerWorld=1.2f,WorldOrigin=new(5000,-2000)};
+        var hudCamera=sharedCamera?menuCamera:new Camera{PixelsPerWorld=.75f,WorldOrigin=new(-3200,6000)};
+        var menuCanvas=new GameObject().AddComponent<Canvas>();menuCanvas.renderMode=RenderMode.ScreenSpaceCamera;menuCanvas.worldCamera=menuCamera;menuCanvas.transform.localPosition=new(5000,-2000,0);
+        var hudCanvas=new GameObject().AddComponent<Canvas>();hudCanvas.renderMode=RenderMode.ScreenSpaceCamera;hudCanvas.worldCamera=hudCamera;hudCanvas.transform.localPosition=new(hudCamera.WorldOrigin.x,hudCamera.WorldOrigin.y,0);
+        foreach(var viewport in new[]{new Rect(0,0,960,1080),new Rect(960,0,960,1080),new Rect(960,540,960,540)}){
+            var menu=Node((RectTransform)menuCanvas.transform,new(828,971.72f));menu.localScale=new(.68f,.68f,1);menu.position=menuCamera.Unproject(new(viewport.xMin+300,viewport.yMin+400),0);
+            var main=Node(menu,new(828,810));main.localPosition=new(0,65,0);
+            var inventory=Node(menu,new(828,138));inventory.localPosition=new(0,-420,0);
+            var frame=Node(inventory,new(828,300));
+            var map=Node((RectTransform)hudCanvas.transform,new(356,428.92f));map.localScale=new(.68f,.68f,1);
+            map.position=hudCamera.Unproject(new(viewport.xMax-130,viewport.yMax-150),0);
+            var menus=new RelativeUiPlacement(menu);var maps=new RelativeUiPlacement(map);
+            var menuNative=menus.PixelBoundsOf(main);var mapNative=maps.PixelBoundsOf(map);
+            check(Math.Abs(maps.BoundsOf(map,(RectTransform)menuCanvas.transform).xMin-mapNative.xMin)>(sharedCamera?10:1000),"fixture reproduces the old invalid world-coordinate comparison under shared or separate menu/HUD camera projections");
+            foreach(int capacity in new[]{12,18,24,12,18,12}){
+                float pixelsPerMenuUnit=menuNative.width/main.rect.width;
+                var layout=SplitBackpackLayout.Calculate(viewport,menuNative.size,mapNative,capacity,23.238f*pixelsPerMenuUnit,
+                    28*pixelsPerMenuUnit,12*pixelsPerMenuUnit,36*pixelsPerMenuUnit,122*pixelsPerMenuUnit,8*pixelsPerMenuUnit);
+                menus.PlacePixels(main,layout.Main,layout.Scale);maps.PlacePixels(map,layout.Map,layout.Scale);
+                var actualMain=PlayerViewport.ScreenBounds(main);var actualMap=PlayerViewport.ScreenBounds(map);
+                check(Inside(viewport,actualMain)&&Inside(viewport,actualMap),"rendered main and minimap remain inside their own half/quarter screen despite different UI cameras and scales");
+                check(Near(actualMain.xMin,layout.Main.xMin)&&Near(actualMain.yMax,layout.Main.yMax)&&Near(actualMain.width,layout.Main.width),"actual projected main bounds match the centered pixel layout, including its top edge");
+                check(Near(actualMap.xMin,layout.Map.xMin)&&Near(actualMap.yMax,layout.Map.yMax)&&Near(actualMap.width,layout.Map.width),"minimap uses its own inverse camera projection rather than menu-world displacement");
+                var local=PlayerViewport.FromPixels(frame.parent as RectTransform,layout.Backpack.Frame);frame.pivot=new(0,0);frame.localPosition=new(local.xMin,local.yMin,0);frame.sizeDelta=local.size;
+                var actualBag=PlayerViewport.ScreenBounds(frame);
+                check(Inside(viewport,actualBag)&&Near(actualBag.xMin,layout.Backpack.Frame.xMin)&&Near(actualBag.yMax,layout.Backpack.Frame.yMax),"backpack pixel rectangles convert back into its transformed inventory hierarchy exactly");
+                check(Near(menus.PixelBoundsOf(main).width,menuNative.width)&&Near(maps.PixelBoundsOf(map).xMin,mapNative.xMin),"pixel placement does not accumulate offsets in the native basis");
+                var translatedAnchor=PlayerViewport.InSpace(inventory,map);var back=PlayerViewport.ToPixels(inventory,translatedAnchor);
+                check(Near(back.xMin,actualMap.xMin)&&Near(back.yMax,actualMap.yMax),"cross-canvas tooltip anchors round-trip through screen pixels correctly");
+            }
+            menus.Restore();maps.Restore();
+            check(Near(PlayerViewport.ScreenBounds(main).xMin,menuNative.xMin)&&Near(PlayerViewport.ScreenBounds(map).xMin,mapNative.xMin),"closing either player's menu restores both independent canvases");
+        }
+        var fallback=new GameObject().AddComponent<Canvas>();fallback.renderMode=RenderMode.WorldSpace;
+        fallback.gameObject.AddComponent<UnityEngine.UI.GraphicRaycaster>().eventCamera=hudCamera;
+        var child=Node((RectTransform)fallback.transform,new(100,100));check(PlayerViewport.CameraFor(child)==hudCamera,"world-space canvas without an assigned world camera uses its raycaster camera");
+        var nested=child.gameObject.AddComponent<Canvas>();nested.Root=menuCanvas;nested.renderMode=RenderMode.WorldSpace;nested.worldCamera=hudCamera;
+        check(PlayerViewport.CameraFor(child)==menuCamera,"nested canvases project through their effective root canvas camera");
+        if(!sharedCamera)CrossCanvas(check,true);
     }
 }

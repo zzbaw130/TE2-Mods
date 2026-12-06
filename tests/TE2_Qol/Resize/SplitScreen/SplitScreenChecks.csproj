@@ -8,5 +8,7 @@
     <Compile Include="$(RepoRoot)src/TE2_Qol/LiveCapacity.cs" />
     <Compile Include="$(RepoRoot)src/TE2_Qol/RelativeUiPlacement.cs" />
     <Compile Include="$(RepoRoot)src/TE2_Qol/PlayerViewport.cs" />
+    <Compile Include="$(RepoRoot)src/TE2_Qol/BackpackLayout.cs" />
+    <Compile Include="$(RepoRoot)src/TE2_Qol/SplitBackpackLayout.cs" />
   </ItemGroup>
 </Project>

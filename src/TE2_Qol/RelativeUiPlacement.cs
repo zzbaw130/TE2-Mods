@@ -26,6 +26,28 @@ namespace TE2_Qol
             }
             return Rect.MinMaxRect(min.x,min.y,max.x,max.y);
         }
+        internal Rect PixelBoundsOf(RectTransform child)
+        {
+            Observe();var matrix=Matrix4x4.TRS(_nativePosition,Target.localRotation,_nativeScale);
+            child.GetWorldCorners(_corners);var camera=PlayerViewport.CameraFor(child);
+            Vector2 min=new Vector2(float.MaxValue,float.MaxValue),max=new Vector2(float.MinValue,float.MinValue);
+            foreach(var corner in _corners){
+                var world=Target.parent.TransformPoint(matrix.MultiplyPoint3x4(Target.InverseTransformPoint(corner)));
+                var point=RectTransformUtility.WorldToScreenPoint(camera,world);
+                min=Vector2.Min(min,point);max=Vector2.Max(max,point);
+            }
+            return Rect.MinMaxRect(min.x,min.y,max.x,max.y);
+        }
+        internal void PlacePixels(RectTransform child,Rect desired,float scale)
+        {
+            Observe();var desiredScale=_nativeScale*scale;
+            if((Target.localScale-desiredScale).sqrMagnitude>.0001f)Target.localScale=desiredScale;
+            var actual=PlayerViewport.ScreenBounds(child);
+            float correction=ViewportGeometry.Fit(actual.size,desired.size);
+            if(correction<.9999f){Target.localScale*=correction;actual=PlayerViewport.ScreenBounds(child);}
+            PlayerViewport.MovePixels(Target,new Vector2(desired.xMin-actual.xMin,desired.yMax-actual.yMax));
+            _appliedPosition=Target.localPosition;_appliedScale=Target.localScale;_applied=true;
+        }
         internal void Place(RectTransform child,RectTransform space,Rect desired,float scale)
         {
             Observe();var desiredScale=_nativeScale*scale;

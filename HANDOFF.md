@@ -730,3 +730,12 @@ Release构建0警告0错误；Tooltip57项直接执行生产浏览器/输入隔�
 - RelativeUiPlacement记录本模组位移与缩放，能识别原版相机/分辨率重排写入的新基准，重复刷新不叠加偏移；关闭背包界面、恢复6格、停用或复制源恢复时还原原生主面板和小地图。已核对原版hud资源，RoutineAndTimeTrackerHUD在Map上，父Player_01_MiniMap为356×428.9159原生UI单位，含地图与警戒星级，两者一起横移且保留顶部；缓存仅在cache/assets/hud，不入Git。
 - 验证：QoL Release及3个相关测试项目构建0警告0错误；新上下布局/导航/原生接线276、直接编译生产快照/容器/视口/相对放置的引擎边界检查283、手柄导航110、原布局37、刷新39、tooltip190，共935项离线检查通过。引擎替身只模拟本轮平移/缩放，不等于Unity渲染或真实手柄同屏实测；README与Update VDF累计更新。
 - 安装：检查无游戏进程后，从release/steam/TE2_Qol安装DLL、声明和README三份运行文件，逐字节核对一致，DLL与正式Release一致。未改配置/日志/存档，未启动/关闭游戏，未上传或合并；待用户测试分屏12/18行数切换、所有随身/交互/工作台页面、右上手持位双摇杆导航、tooltip不越界及关闭后小地图恢复。
+
+## 2026-12-06：同屏分支修复超扫描渲染尺寸导致的越界
+- 基线71bcc72，继续codex/local-splitscreen-layout；main仍95c4407，QoL仍1.37.0，不合并/上传/推送。用户反馈左屏地图跨中线、右屏地图消失、主面板顶端出屏。个人release/upload_steam.py未读取/暂存；临时消耗品诊断保留。
+- 确认直接原因：原版OverscanCamera.Build按Screen尺寸的1.2倍创建targetTexture，CompositePlayerCameras再合成/裁切到显示器；旧PlayerViewport读取Camera.pixelRect，1920×1080时误用2304×1296渲染坐标，半屏宽度和右屏起点变成1152而非960，高度也错误放大。不能通过硬编码除1.2修补。改为CameraManager.GetCameraViewportRects提供的最终归一化显示布局，按GetUsedBindingID匹配玩家后乘实际Screen宽高；初始化回退仅用camera.rect，完全不把render-target pixelRect当显示边界。已读取并核对原版OverscanCamera/CompositePlayerCameras代码与原生DLL元数据。
+- 同时统一分屏布局的公共坐标为最终屏幕像素：主面板和小地图各自使用有效rootCanvas相机投影，RelativeUiPlacement.PixelBoundsOf/PlacePixels独立测量与逆投影；背包矩形再换回自身Canvas。解决不同Canvas世界坐标不能直接比较/平移的问题。大小与最终投影矩形共同验证，地图原始顶部若越界则移入视口，并为右侧手持位留空间；未初始化矩形延后布局。tooltip跨Canvas的锚点和缩放也走屏幕投影。
+- 补充1920×1080显示/2304×1296渲染目标、非连续绑定与活动顺序变化、三人非对称视口、真实分辨率变化，以及菜单/HUD独立或共享UI相机、不同世界原点/投影比例的引擎边界场景。旧替身只有覆盖层的同一坐标系，未覆盖原版超扫描，是此前检查漏掉这次错误的原因。现有新检查会验证最终投影后的各屏主面板、小地图和背包范围，而非只检查布局公式返回值。
+- 验证：QoL Release与相关项目0警告0错误；布局/原生元数据286、生产快照/视口/相对放置的边界宿主520、手柄导航110、原布局37、刷新39、tooltip190，共1182项离线检查通过。仍未启动Unity，不宣称实机通过。README/测试说明和Update VDF累计更新。
+- 新增临时[split layout]日志，仅在已有Reflow实际重建时记录绑定、最终显示视口、主面板及地图的投影矩形，供这轮实机核对，不逐帧输出。确认实测后可按用户要求一起清理。
+- 安装：用户回复已退出；再次确认无游戏进程后，从release/steam/TE2_Qol安装DLL、声明、README三份运行文件，逐字节核对并确认DLL与Release一致。未改个人配置/日志/存档，未启动/结束游戏，不合并、不上传。

@@ -28,6 +28,12 @@ static partial class Program
         Check(three.Main.yMax>two.Main.yMax&&three.Backpack.Frame.yMin<two.Backpack.Frame.yMin,"adding a row moves the centered main up and backpack bottom down");
         Check(two.Main==twoAgain.Main&&two.Backpack.Frame==twoAgain.Backpack.Frame&&two.Backpack.Hand==twoAgain.Backpack.Hand,"12 to 18 to 12 restores geometry without accumulating offsets");
         Check(two.Map==three.Map,"row changes leave minimap position and size unchanged when the group fits");
+        foreach(var misplacedMap in new[]{new Rect(0,-600,145,154),new Rect(0,1000,145,154),new Rect(0,-100,145,1800)}){
+            var fitted=SplitBackpackLayout.Calculate(area,new Vector2(414,405),misplacedMap,18,11.62f,14,12,24,61,4);
+            Check(Inside(area,fitted.Main)&&Inside(area,fitted.Map)&&Inside(area,fitted.Backpack.Hand),"an out-of-range native minimap or oversized right column cannot put any fitted object outside the viewport");
+            Check(!fitted.Map.Overlaps(fitted.Backpack.Hand),"right-column fallback reserves room for the side hand below the minimap");
+        }
+        Check(SplitBackpackLayout.Calculate(area,new Vector2(0,0),originalMap,18,12,14,12,24,61,4).Backpack.Cell==0,"uninitialized native rectangles defer layout instead of dividing by zero");
         Check(ViewportGeometry.Intersect(new Rect(96,54,1728,972),new Rect(0,0,960,1080)).xMax==960,"left tooltip boundary stops exactly at the split divider");
         Check(ViewportGeometry.Intersect(new Rect(96,54,1728,972),new Rect(960,0,960,1080)).xMin==960,"right tooltip boundary includes the viewport's screen offset");
         Check(Math.Abs(ViewportGeometry.Fit(new Vector2(800,1000),new Vector2(400,700))-.5f)<.0001f,"oversized tooltip fits both width and height");
@@ -46,11 +52,16 @@ static partial class Program
         using var assembly=AssemblyDefinition.ReadAssembly(Path.Combine(TestPaths.RepoRoot,"src/TE2_Qol/bin/Release/TE2_Qol.dll"));
         MethodDefinition Method(string type,string method)=>assembly.MainModule.Types.Single(t=>t.Name==type).Methods.Single(m=>m.Name==method);
         bool Calls(string type,string method,string owner,string name)=>Method(type,method).Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.DeclaringType.Name==owner&&m.Name==name);
-        Check(Calls("PlayerViewport","Bounds","CameraManager","GetCamera")&&Calls("PlayerViewport","Bounds","Camera","get_pixelRect")&&Calls("PlayerViewport","Bounds","RectTransformUtility","ScreenPointToLocalPointInRectangle"),"bounds resolve the player's bound camera and project its pixel rectangle into the destination UI space");
+        Check(Calls("PlayerViewport","Pixels","CameraManager","GetCameraViewportRects")&&Calls("PlayerViewport","Pixels","CameraManager","GetUsedBindingID")&&!Calls("PlayerViewport","Pixels","Camera","get_pixelRect")&&Calls("PlayerViewport","FromPixels","RectTransformUtility","ScreenPointToLocalPointInRectangle"),"display bounds resolve the native normalized viewport by player binding and never use overscan render-texture pixels");
         Check(Calls("NativeInventoryPanels","LayoutBackpack","SplitBackpackLayout","Calculate")&&Calls("InventoryPaging","Reflow","NativeInventoryPanels","LayoutBackpack"),"all inventory panels use the stacked layout through their shared shell");
+        Check(Calls("NativeInventoryPanels","LayoutBackpack","RelativeUiPlacement","PixelBoundsOf")&&Calls("NativeInventoryPanels","LayoutBackpack","RelativeUiPlacement","PlacePixels")&&Calls("NativeInventoryPanels","LayoutBackpack","PlayerViewport","FromPixels"),"menu, HUD minimap and backpack are measured and placed through their own canvas projections in common screen pixels");
+        Check(Calls("PlayerViewport","CameraFor","Canvas","get_rootCanvas")&&Calls("RelativeUiPlacement","PlacePixels","PlayerViewport","MovePixels")&&Calls("PlayerViewport","MovePixels","RectTransformUtility","ScreenPointToWorldPointInRectangle"),"effective root canvas camera and inverse screen projection control physical displacement");
         Check(Calls("ItemTooltipDetails","Position","PlayerViewport","SafeBounds")&&Calls("ItemTooltipDetails","Position","PlayerViewport","FitTooltip")&&Calls("CraftIngredientNames","PositionAtRecipe","PlayerViewport","SafeBounds"),"item, nested and crafting tooltips share the same per-player bounds and fitting path");
         Check(Calls("PagingPatches","InventoryHidden","InventoryPaging","Hidden")&&Calls("NativeInventoryPanels","RestorePosition","RelativeUiPlacement","Restore"),"closing inventory restores native minimap and main-panel placement");
         Check(Calls("QolLayoutRefresh","Tick","PlayerViewport","Changed")&&Calls("StorageNavigation","Browse","HudBrowseMath","WithSideHand")&&Calls("StorageNavigation","Browse","InventoryPaging","SideHandReturn")&&Calls("StorageNavigation","LateUpdate","InventoryPaging","Horizontal"),"camera-layout changes invalidate geometry and both sticks use actual layout orientation and spatial hand return");
+        using var native=AssemblyDefinition.ReadAssembly(Path.Combine(TestPaths.GameRoot,"TheEscapists2_Data/Managed/Assembly-CSharp.dll"));
+        var overscan=native.MainModule.Types.Single(t=>t.Name=="OverscanCamera").Methods.Single(m=>m.Name=="Build");
+        Check(overscan.Body.Instructions.Any(i=>i.Operand is float value&&Math.Abs(value-1.2f)<.001f)&&overscan.Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.Name=="set_targetTexture"),"installed game really renders player cameras to a 1.2x overscan texture");
         Console.WriteLine(count+" split layout checks passed (viewport/stacking/side hand/navigation/native wiring; no Unity runtime).");
     }
 }

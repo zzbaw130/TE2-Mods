@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.UI;
 namespace TE2_Qol
 {
     internal static class PlayerViewport
@@ -14,15 +15,55 @@ namespace TE2_Qol
             if(!changed)for(int i=0;i<current.Length;i++)if(current[i]!=_last[i]){changed=true;break;}
             if(changed)_last=(Rect[])current.Clone();return changed;
         }
-        internal static Rect Bounds(RectTransform space,Player player)
+        internal static Rect Pixels(Player player)
         {
-            var cameras=CameraManager.GetInstance();var camera=player!=null&&cameras!=null?cameras.GetCamera(player.m_PlayerCameraManagerBindingID):null;
-            var pixels=camera!=null?camera.pixelRect:new Rect(0,0,Screen.width,Screen.height);
-            Vector2 min,max;var uiCamera=PointerTools.CameraFor(space);
+            var cameras=CameraManager.GetInstance();
+            if(player!=null&&cameras!=null){
+                // OverscanCamera renders to a 1.2x texture. Camera.pixelRect is in
+                // that texture's pixels, not the final display used by the UI.
+                var viewports=cameras.GetCameraViewportRects();
+                if(viewports!=null)for(int i=0;i<viewports.Length;i++)
+                    if(cameras.GetUsedBindingID(i)==player.m_PlayerCameraManagerBindingID)return DisplayPixels(viewports[i]);
+                var camera=cameras.GetCamera(player.m_PlayerCameraManagerBindingID);
+                if(camera!=null)return DisplayPixels(camera.rect);
+            }
+            return new Rect(0,0,Screen.width,Screen.height);
+        }
+        private static Rect DisplayPixels(Rect normalized)
+        {return new Rect(normalized.x*Screen.width,normalized.y*Screen.height,normalized.width*Screen.width,normalized.height*Screen.height);}
+        internal static Camera CameraFor(RectTransform rect)
+        {
+            var canvas=rect.GetComponentInParent<Canvas>();if(canvas==null)return null;
+            canvas=canvas.rootCanvas;
+            if(canvas.renderMode==RenderMode.ScreenSpaceOverlay)return null;
+            if(canvas.worldCamera!=null)return canvas.worldCamera;
+            var raycaster=canvas.GetComponent<GraphicRaycaster>();
+            return raycaster!=null?raycaster.eventCamera:canvas.renderMode==RenderMode.WorldSpace?Camera.main:null;
+        }
+        internal static Rect Bounds(RectTransform space,Player player){return FromPixels(space,Pixels(player));}
+        internal static Rect FromPixels(RectTransform space,Rect pixels)
+        {
+            Vector2 min,max;var uiCamera=CameraFor(space);
             if(RectTransformUtility.ScreenPointToLocalPointInRectangle(space,new Vector2(pixels.xMin,pixels.yMin),uiCamera,out min)
                 &&RectTransformUtility.ScreenPointToLocalPointInRectangle(space,new Vector2(pixels.xMax,pixels.yMax),uiCamera,out max))
                 return Rect.MinMaxRect(min.x,min.y,max.x,max.y);
             return space.rect;
+        }
+        internal static Rect ToPixels(RectTransform space,Rect rect)
+        {
+            var camera=CameraFor(space);
+            var min=RectTransformUtility.WorldToScreenPoint(camera,space.TransformPoint(new Vector3(rect.xMin,rect.yMin,0)));
+            var max=RectTransformUtility.WorldToScreenPoint(camera,space.TransformPoint(new Vector3(rect.xMax,rect.yMax,0)));
+            return Rect.MinMaxRect(min.x,min.y,max.x,max.y);
+        }
+        internal static Rect ScreenBounds(RectTransform rect){return ToPixels(rect,rect.rect);}
+        internal static Rect InSpace(RectTransform space,RectTransform rect){return FromPixels(space,ScreenBounds(rect));}
+        internal static void MovePixels(RectTransform target,Vector2 delta)
+        {
+            if(delta.sqrMagnitude<.0001f)return;
+            var camera=CameraFor(target);var pivot=RectTransformUtility.WorldToScreenPoint(camera,target.position);
+            Vector3 world;
+            if(RectTransformUtility.ScreenPointToWorldPointInRectangle(target,pivot+delta,camera,out world))target.position=world;
         }
         internal static Rect SafeBounds(RectTransform safe,Gamer gamer)
         {
@@ -32,7 +73,7 @@ namespace TE2_Qol
         internal static void FitTooltip(RectTransform tip,RectTransform safe,Gamer gamer,Vector3 nativeScale)
         {
             // Always start from the native scale, so a wider viewport can grow back.
-            Rect bounds=NativeInventoryPanels.BoundsIn(safe,tip),area=SafeBounds(safe,gamer);
+            Rect bounds=ScreenBounds(tip),area=ToPixels(safe,SafeBounds(safe,gamer));
             float nativeRatio=Mathf.Abs(nativeScale.x)/Mathf.Max(.0001f,Mathf.Abs(tip.localScale.x));
             float scale=ViewportGeometry.Fit(bounds.size*nativeRatio,area.size);
             var desired=nativeScale*scale;

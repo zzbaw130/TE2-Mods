@@ -149,6 +149,7 @@ namespace TE2_Qol
         private static void Reflow(Panel p,bool force)
         {
             var root=p.Menu.transform as RectTransform;var l=p.Shell.LayoutBackpack(root,p.Items.Length);Rect area=l.Frame;
+            if(l.Cell<=0f)return;
             string name=p.Player!=null && p.Player.m_CharacterCustomisation!=null?p.Player.m_CharacterCustomisation.m_DisplayName:QolText.N("Text.Map.Key.Players");
             if(!force && NativeInventoryPanels.Same(area,p.Area)&&NativeInventoryPanels.Same(l.Hand,p.LastHand)&&p.LastStacked==p.Shell.Stacked && p.LastCapacity==p.Items.Length&&p.PlayerName==name&&p.Language==QolText.Language)return;
             NativeInventoryPanels.Place(p.Frame,root,l.Frame);NativeInventoryPanels.Place(p.Background,root,l.Frame);
@@ -164,6 +165,7 @@ namespace TE2_Qol
             WireNavigation(p);StorageNavigation.Mark(p.Menu);
             DeskLayout.BackpackChanged(p.Menu);
             Plugin.Log.LogInfo("[inventory] fixed grid rows="+l.Rows+" capacity="+p.Items.Length+" cell="+l.Cell+" frame="+area);
+            if(p.Shell.Stacked)Plugin.Log.LogInfo("[split layout] "+p.Shell.ScreenDiagnostic());
         }
         internal static bool TryGrid(PlayerInventoryMenu menu,RectTransform space,out Rect last,out float cell,out Vector2 gap)
         {

@@ -201,7 +201,7 @@ namespace TE2_Qol
         {
             if(_root==null||_safe==null||_recipeSlot==null||_recipe==null)return;
             PlayerViewport.FitTooltip(_root,_safe,TrackingGamer,_placementScale);
-            Rect current=NativeInventoryPanels.BoundsIn(_safe,_root),item=NativeInventoryPanels.BoundsIn(_safe,_recipeSlot);
+            Rect current=NativeInventoryPanels.BoundsIn(_safe,_root),item=PlayerViewport.InSpace(_safe,_recipeSlot);
             Rect desired=CraftTooltipLayout.Place(PlayerViewport.SafeBounds(_safe,TrackingGamer),item,current.size);
             Vector2 offset=desired.position-current.position;
             if(offset.sqrMagnitude>0f)_root.position+=_safe.TransformVector(new Vector3(offset.x,offset.y,0f));

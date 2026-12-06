@@ -445,13 +445,13 @@ namespace TE2_Qol
             _root.SetAsLastSibling();
             PlayerViewport.FitTooltip(_root,safe,_gamer,_root.localScale);
             Rect safeBounds=PlayerViewport.SafeBounds(safe,_gamer);
-            Rect tip=NativeInventoryPanels.BoundsIn(safe,_root),item=NativeInventoryPanels.BoundsIn(safe,_anchorRect);
+            Rect tip=NativeInventoryPanels.BoundsIn(safe,_root),item=PlayerViewport.InSpace(safe,_anchorRect);
             _obstacles.Clear();
             if(_direction==ItemTooltipDirection.Automatic&&_parent!=null)
             {
                 _obstacles.AddRange(_parent._obstacles);
                 _obstacles.Add(NativeInventoryPanels.BoundsIn(safe,_parent._root));
-                _obstacles.Add(NativeInventoryPanels.BoundsIn(safe,_ownerRect));
+                _obstacles.Add(PlayerViewport.InSpace(safe,_ownerRect));
             }
             else if(_direction==ItemTooltipDirection.Automatic&&_craftOwner!=null)
                 _obstacles.Add(NativeInventoryPanels.BoundsIn(safe,_craftOwner.TooltipRect));
@@ -466,7 +466,7 @@ namespace TE2_Qol
                 :ItemTooltipPlacement.Fixed(safeBounds,item,tip.size,_direction);
             var offset=area.position-tip.position;
             if(offset.sqrMagnitude>0f)_root.position+=safe.TransformVector(new Vector3(offset.x,offset.y,0));
-            _transferAnchor=NativeInventoryPanels.BoundsIn(_root,_anchorRect);
+            _transferAnchor=PlayerViewport.InSpace(_root,_anchorRect);
             _transferPadding=Mathf.Min(_gap,_transferAnchor.height*ItemTooltipPlacement.Overlap*ItemTooltipPlacement.Overlap);
             Rect bridge=_parent!=null||_craftOwner!=null?ItemTooltipPlacement.ActualHitBounds(_transferAnchor,_root.rect,_transferPadding)
                 :ItemTooltipPlacement.PredictionRegion(_transferAnchor,_root.rect,_direction,_transferPadding);
