@@ -12,13 +12,14 @@ namespace TE2_Qol
         private static readonly Dictionary<Player,HashSet<DeskVisual>> Seen=new Dictionary<Player,HashSet<DeskVisual>>();
         private static readonly Dictionary<DeskInteraction,DeskVisual> Desks=new Dictionary<DeskInteraction,DeskVisual>();
         private static readonly List<RendererState> Applied=new List<RendererState>();
-        private static int _color;
+        private static int _color,_mainTex;
         private static bool _running;
 
         internal static void Initialize()
         {
             if(_running)return;
             _color=Shader.PropertyToID("_Color");
+            _mainTex=Shader.PropertyToID("_MainTex");
             Camera.onPreRender+=BeforeCamera;
             Camera.onPostRender+=AfterCamera;
             Plugin.DeskMarkStrength.SettingChanged+=SettingChanged;
@@ -52,7 +53,18 @@ namespace TE2_Qol
             if(!Seen.TryGetValue(player,out seen))Seen.Add(player,seen=new HashSet<DeskVisual>());
             DeskVisual visual;
             if(!Desks.TryGetValue(desk,out visual))Desks.Add(desk,visual=new DeskVisual(desk));
-            seen.Add(visual);
+            if(seen.Add(visual))
+            {
+                // Read the small source sheets during the interaction, before
+                // rendering any camera. Subsequent frames only reuse textures.
+                var data=PlayerDataManager.GetInstance();
+                var info=data!=null?data.GetPlayerSpecificStuff(player.m_PlayerNumber):null;
+                if(info!=null)
+                {
+                    var palette=DeskMarkTextures.For(player,info.colour,Plugin.DeskMarkStrength.Value);
+                    foreach(var state in visual.Renderers)palette.Get(state.Source);
+                }
+            }
         }
 
         internal static void Forget(DeskInteraction desk)
@@ -62,8 +74,8 @@ namespace TE2_Qol
             foreach(var seen in Seen.Values)seen.Remove(visual);
         }
 
-        internal static void Forget(Player player){Restore();Seen.Remove(player);}
-        internal static void Clear(){Restore();Seen.Clear();Desks.Clear();}
+        internal static void Forget(Player player){Restore();Seen.Remove(player);DeskMarkTextures.Forget(player);}
+        internal static void Clear(){Restore();Seen.Clear();Desks.Clear();DeskMarkTextures.Clear();}
 
         private static void BeforeCamera(Camera camera)
         {
@@ -78,6 +90,7 @@ namespace TE2_Qol
                 ||!Seen.TryGetValue(player,out seen))return;
             var data=PlayerDataManager.GetInstance();if(data==null)return;
             var info=data.GetPlayerSpecificStuff(player.m_PlayerNumber);if(info==null)return;
+            var palette=DeskMarkTextures.For(player,info.colour,strength);
             foreach(var desk in seen)
                 foreach(var state in desk.Renderers)
                     if(state.Renderer!=null)
@@ -86,11 +99,9 @@ namespace TE2_Qol
                         // Both blocks and renderer lists are allocated once, on first search.
                         state.Renderer.GetPropertyBlock(state.Original);
                         state.Renderer.GetPropertyBlock(state.Tinted);
-                        Color original=state.Original.GetVector(_color);
-                        if(original==Color.clear)original=state.MaterialColor;
-                        var tint=Color.Lerp(Color.white,info.colour,strength/100f);
-                        tint.a=1f;
-                        state.Tinted.SetColor(_color,original*tint);
+                        var texture=palette.Get(state.Source);
+                        if(texture==null)continue;
+                        state.Tinted.SetTexture(_mainTex,texture);
                         Applied.Add(state);
                         state.Renderer.SetPropertyBlock(state.Tinted);
                     }
@@ -116,10 +127,10 @@ namespace TE2_Qol
                 foreach(var renderer in desk.GetComponentsInChildren<MeshRenderer>(true))
                 {
                     var material=renderer.sharedMaterial;
-                    if(material==null||!material.HasProperty(_color))continue;
+                    if(material==null||!material.HasProperty(_color)||!material.HasProperty(_mainTex))continue;
                     if(renderer.name.IndexOf("shadow",StringComparison.OrdinalIgnoreCase)>=0
                         ||(material.shader!=null&&material.shader.name.IndexOf("shadow",StringComparison.OrdinalIgnoreCase)>=0))continue;
-                    Renderers.Add(new RendererState(renderer,material.GetColor(_color)));
+                    Renderers.Add(new RendererState(renderer,material.mainTexture as Texture2D));
                 }
             }
         }
@@ -127,9 +138,9 @@ namespace TE2_Qol
         private sealed class RendererState
         {
             internal readonly MeshRenderer Renderer;
-            internal readonly Color MaterialColor;
+            internal readonly Texture2D Source;
             internal readonly MaterialPropertyBlock Original=new MaterialPropertyBlock(),Tinted=new MaterialPropertyBlock();
-            internal RendererState(MeshRenderer renderer,Color color){Renderer=renderer;MaterialColor=color;}
+            internal RendererState(MeshRenderer renderer,Texture2D source){Renderer=renderer;Source=source;}
         }
     }
 

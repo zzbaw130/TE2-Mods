@@ -10,7 +10,12 @@ static class Program
     static readonly Color Red=new(1,0,0),Blue=new(0,0,1),Light=new(.2f,.4f,.6f);
     static void Check(bool ok,string message){if(!ok)throw new Exception(message);count++;}
     static void ColorIs(MeshRenderer renderer,Color expected,string message)
-    {var c=renderer.Properties.GetVector(ColorId);Check(Math.Abs(c.r-expected.r)<.0001&&Math.Abs(c.g-expected.g)<.0001&&Math.Abs(c.b-expected.b)<.0001&&Math.Abs(c.a-expected.a)<.0001,message);}
+    {
+        var c=renderer.Properties.GetVector(ColorId);if(c==Color.clear)c=renderer.sharedMaterial.color;
+        var texture=renderer.Properties.GetTexture(Shader.PropertyToID("_MainTex")) as Texture2D??renderer.sharedMaterial.mainTexture as Texture2D;
+        if(texture!=null){if(texture.Destroyed)throw new Exception("Destroyed mark texture still applied");c*=(Color)texture.Pixels[0];}
+        Check(Math.Abs(c.r-expected.r)<.0041&&Math.Abs(c.g-expected.g)<.0041&&Math.Abs(c.b-expected.b)<.0041&&Math.Abs(c.a-expected.a)<.0001,message);
+    }
     static (DeskMenu menu,MeshRenderer renderer) Desk(Player player)
     {
         var renderer=new MeshRenderer();renderer.Properties.SetColor(ColorId,Color.white);renderer.Properties.SetColor(LightId,Light);
@@ -73,7 +78,30 @@ static class Program
         Check(ar.Properties.GetVector(ColorId)==Color.white,"Destroyed renderer was used");
         c1.Begin();DeskSearchMarks.Shutdown();ColorIs(ar,Color.white,"Shutdown failed to restore");Check(Camera.PreHandlers==0,"Shutdown retained camera callbacks");DeskSearchMarks.Shutdown();
         DeskSearchMarks.Initialize();c1.Begin();ColorIs(ar,Color.white,"Restart retained records");c1.End();DeskSearchMarks.Shutdown();
-        Metadata();Console.WriteLine($"PASS {count} desk mark checks (production logic; Unity boundary simulated, no gameplay).");
+        Textures(p1,p2);Metadata();Console.WriteLine($"PASS {count} desk mark checks (production logic; Unity boundary simulated, no gameplay).");
+    }
+    static void Textures(Player p1,Player p2)
+    {
+        var brown=new Color32(180,100,30,128);var blue=DeskMarkTextures.Recolor(brown,Blue,100);
+        Check(blue.r==0&&blue.g==0&&blue.b==180&&blue.a==128,"Blue must retain texture brightness and exact alpha");
+        var red=DeskMarkTextures.Recolor(brown,Red,100);Check(red.r==180&&red.g==0&&red.b==0,"Red and blue retain the same source value");
+        var zero=DeskMarkTextures.Recolor(brown,Blue,0);Check(zero.r==brown.r&&zero.g==brown.g&&zero.b==brown.b&&zero.a==brown.a,"Zero recolor retains original pixels");
+        var half=DeskMarkTextures.Recolor(brown,Blue,50);Check(half.r==90&&half.g==50&&half.b==105&&half.a==128,"Strength interpolates source and recolored texture");
+        var dark=DeskMarkTextures.Recolor(new Color32(90,50,15),Blue,100);Check(dark.b<blue.b,"Texture shading flattened");
+        var transparent=DeskMarkTextures.Recolor(new Color32(180,100,30,0),Blue,100);Check(transparent.a==0,"Transparent silhouette changed");
+        var source=new Texture2D(1,1,TextureFormat.RGBA32,false){Pixels=new[]{brown}};
+        var previous=new RenderTexture();RenderTexture.active=previous;GL.sRGBWrite=false;int reads=RenderTexture.Reads;
+        var palette=DeskMarkTextures.For(p1,Blue,100);var first=palette.Get(source);
+        Check(RenderTexture.active==previous&&!GL.sRGBWrite,"Readback changed render target or sRGB write state");
+        Check(ReferenceEquals(first,palette.Get(source))&&RenderTexture.Reads==reads+1,"Repeated render regenerated texture");
+        var other=DeskMarkTextures.For(p2,Red,100).Get(source);Check(!ReferenceEquals(first,other)&&RenderTexture.Reads==reads+1,"Player colors shared a variant or reread source");
+        DeskMarkTextures.For(p1,Blue,50);Check(first.Destroyed&&!other.Destroyed,"Style change failed to release only its own variant");
+        DeskMarkTextures.Forget(p2);Check(other.Destroyed,"Player exit leaked variant");
+        var failure=new Texture2D(1,1,TextureFormat.RGBA32,false);Graphics.FailRead=true;int releases=RenderTexture.Releases;
+        try{Check(palette.Get(failure)==null,"Readback failure should retain native texture");Check(palette.Get(failure)==null&&Plugin.Log.Warnings.Count==1,"Failed source should not retry or log every render");}
+        finally{Graphics.FailRead=false;}
+        Check(RenderTexture.active==previous&&!GL.sRGBWrite&&RenderTexture.Releases==releases+1,"Failed readback leaked render state");
+        var last=palette.Get(source);DeskMarkTextures.Clear();Check(last.Destroyed,"Daily/shutdown clear leaked generated texture");
     }
     static void Metadata()
     {

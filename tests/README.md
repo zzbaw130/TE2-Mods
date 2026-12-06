@@ -12,7 +12,8 @@
 | TE2_Qol/Tooltip | TooltipChecks.csproj | 直接编译生产tooltip浏览控制器、HUD输入隔离、菜单快捷键优先级、存放焦点恢复、HUD快捷使用、刷新焦点与诊断边界、原生轮询场景门控、提示行测量及物品数据解析，以引擎边界替身检查选中即预览/按Y推进、右摇杆选择、左摇杆正常移动、配方纯数据格、十二类HUD场景输入隔离、菜单按下/按住/松开优先、异步入库/最后一个物品精确聚焦/隐藏区切页/失败与主动切焦点保护、独立使用键按下/共享鼠标短按与长按/面板禁用、解析后提示高度及图标中心坐标、逐层返回/追踪、松开保护、切设备/离页/换场景及停用清理；不启动Unity |
 | TE2_Qol/Pause | PauseChecks.csproj | 仅保留当前PauseState的权威、修订、过期/非法载荷校验 |
 | TE2_Qol/Combat | CombatChecks.csproj | 直接编译友伤补丁与会话设置，检查合作玩家双向保护、键鼠/手柄锁定候选、已有锁定解除、范围命中/联机事件过滤、NPC/自伤/对战保留、开关与房主修订、旧存档兼容和停用/恢复。使用引擎与Harmony反射/指令边界替身，并对实际游戏IL执行生产transpiler、核对发行DLL补丁登记与配置接线，不启动Unity |
-| TE2_Qol/DeskMarks | DeskMarksChecks.csproj | 直接运行生产搜索记录、相机渲染及清理路径，检查本机/远端和同屏隔离、实际玩家配色、0–100强度及非零调节保留记录、取消搜索/非工作台排除、重复打开去重、原生逐日刷新/同日同步、开关及场景/角色/桌体清理、原有光照/透明度/材质属性恢复。Unity边界替身，不执行GPU渲染；Cecil核对实际7个原生目标及纯本地设置 |
+| TE2_Qol/SwagBags | SwagBagChecks.csproj | 直接编译包裹状态补丁，检查位置同步解除隐藏、旧可见包裹校正、真正隐藏包裹保留、所属玩家失败日志及不改物品/锁。Cecil核对实际目标；引擎边界替身，不执行游戏 |
+| TE2_Qol/DeskMarks | DeskMarksChecks.csproj | 直接运行生产搜索记录、相机渲染及清理路径，检查本机/远端和同屏隔离、实际玩家配色、0–100强度及非零调节保留记录、取消搜索/非工作台排除、重复打开去重、原生逐日刷新/同日同步、开关及场景/角色/桌体清理、原有光照/透明度/材质属性恢复，保留纹理明暗着色、玩家变体缓存/销毁、只读贴图读回的渲染目标及sRGB状态恢复/失败回退。Unity边界替身，不执行GPU渲染；Cecil核对实际7个原生目标及纯本地设置 |
 | TE2_Qol/Sleep | SleepChecks.csproj | 直接编译睡眠控制器、豁免窗口、单人确认与补丁：多人自动/单人日间确认、取消仅休息且不反复询问、原版Hide先于回调/排队弹窗/池复用/过期回调/初始化失败清理、上床与确认取消按键松开隔离、任意人起床停止、晨间整段禁止/准确停点/点名后已确认会话自动重启、原版夜间保留、日程结束分钟与大步长夹紧、混合/待确认房间、客机延迟标志过滤、原版可靠校时、换主/回拨/场景、工作/搜桌/任务保护及v1-v3存档兼容。引擎与Harmony边界替身，原生DLL核对17个补丁/16个目标及4段生产transpiler，不启动Unity |
 | TE2_Qol/Resize/SplitScreen | SplitScreenChecks.csproj | 直接编译生产快照、容器、刷新、复制钩子、玩家视口及相对放置，以引擎边界替身检查扩容后加入、2至4玩家容量往返、隐藏界面更新、明确恢复6格、刷新顺序、提示缩放恢复、重复放置及原生布局变更后的还原；模拟1920×1080显示与2304×1296超扫描渲染纹理、活动绑定重排、非对称三人分屏及分辨率切换，按原版显示布局而非render-target pixelRect核对边界。额外模拟菜单/HUD使用独立或共享UI相机、不同世界原点与屏幕投影比例，核对最终屏幕像素内的主面板、小地图、背包及跨Canvas提示锚点。不启动Unity，替身仅覆盖平移、缩放和仿射屏幕投影；原生导航登记和钩子入口由Resize的--inventory-controller核对 |
 | TE2_Qol/Native | verify-*.ps1 | NPC页签、提示布局、只读追踪原生接口；verify-friendly-fire.ps1和verify-sleep-acceleration.ps1使用隔离x86 .NET Framework进程和实际游戏/Harmony DLL，分别检查7/17个补丁的发现及2/4段生产transpiler处理真实原生IL。共用Native检查宿主，不执行Unity detour或游戏方法 |
@@ -100,3 +101,5 @@ BootstrapChecks.cs复用该入口与同一测试项目，复制实际AutoLoad合
 已搜索工作台标记：`dotnet run --project tests/TE2_Qol/DeskMarks -c Release`；实际游戏/Harmony补丁发现：`powershell -NoProfile -ExecutionPolicy Bypass -File tests/TE2_Qol/Native/verify-desk-marks.ps1`。后者使用隔离x86宿主，仅发现7个补丁，不执行Unity detour或游戏渲染。
 
 QoL标记强度迁移也包含在ModMenu的`--migration-core`：通过正式QoL DLL调用绑定前C#迁移计划，覆盖历史布局清理、旧开关转0/75、已有新值优先、重复迁移与非法值保留原文件。JSON不再重复维护迁移计划。
+
+包裹检查：`dotnet run --project tests/TE2_Qol/SwagBags -c Release`；实际游戏/Harmony发现：`powershell -NoProfile -ExecutionPolicy Bypass -File tests/TE2_Qol/Native/verify-swag-bags.ps1`。仅校验生产钩子及真实原生元数据/补丁发现，不执行Unity detour或真实打开包裹。

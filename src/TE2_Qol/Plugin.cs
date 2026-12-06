@@ -89,6 +89,7 @@ bool save=Cfg.SaveOnConfigSet;Cfg.SaveOnConfigSet=false;
             ApplyPatches(typeof(ReplicatedInventoryPatches));
             ApplyPatches(typeof(CapacityPatches));ApplyPatches(typeof(UiPatches));ApplyPatches(typeof(PagingPatches));
             ApplyPatches(typeof(SplitScreenInventoryPatches));
+            ApplyPatches(typeof(SwagBagPatches));
             ApplyPatches(typeof(InventoryDiscardPatches));
             ApplyPatches(typeof(HudVisibilityPatches));
             ApplyPatches(typeof(BootFlowPatches));

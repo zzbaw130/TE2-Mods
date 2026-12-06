@@ -11,7 +11,7 @@
       "type": "int",
       "default": 0,
       "original": 0,
-      "description": "已搜索工作台的颜色标记强度，0为关闭，范围0–100，每次调整5。成功打开工作台后使用自己的玩家颜色标记，每位玩家只看见自己的记录，本地同屏也互不干扰。次日工作台刷新后统一清空。调整非零强度保留当前记录，设为0、重载关卡或停用模组会清空记录。",
+      "description": "已搜索工作台的颜色标记强度，0为关闭，范围0–100，每次调整5。成功打开工作台后，保留纹理明暗并用游戏分配的玩家颜色标记，每位玩家只看见自己的记录，本地同屏也互不干扰。次日工作台刷新后统一清空。调整非零强度保留当前记录，设为0、重载关卡或停用模组会清空记录。",
       "scope": "local",
       "visible": true,
       "order": 94,
@@ -621,8 +621,8 @@
         "en": "Mark strength"
       },
       "Settings.DeskMarkStrength.Description": {
-        "zh-CN": "已搜索工作台的颜色标记强度，0为关闭，范围0–100，每次调整5。成功打开工作台后使用自己的玩家颜色标记，每位玩家只看见自己的记录，本地同屏也互不干扰。次日工作台刷新后统一清空。调整非零强度保留当前记录，设为0、重载关卡或停用模组会清空记录。",
-        "en": "Color strength for searched desk marks: 0 disables marks, range 0–100 in steps of 5. Open a desk to mark it with your assigned player color. Each player sees only their own marks, including in split-screen. Marks reset with the native daily refresh. Changing a nonzero strength keeps current records; setting 0, reloading or disabling QoL clears them."
+        "zh-CN": "已搜索工作台的颜色标记强度，0为关闭，范围0–100，每次调整5。成功打开工作台后，保留纹理明暗并用游戏分配的玩家颜色标记，每位玩家只看见自己的记录，本地同屏也互不干扰。次日工作台刷新后统一清空。调整非零强度保留当前记录，设为0、重载关卡或停用模组会清空记录。",
+        "en": "Color strength for searched desk marks: 0 disables marks, range 0–100 in steps of 5. Open a desk to mark it with your assigned player color while preserving texture shading. Each player sees only their own marks, including in split-screen. Marks reset with the native daily refresh. Changing a nonzero strength keeps current records; setting 0, reloading or disabling QoL clears them."
       },
       "Settings.SmartStorage.Label": {
         "zh-CN": "智能存放",
