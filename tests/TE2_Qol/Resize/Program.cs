@@ -64,10 +64,10 @@ static partial class Program
         using(var assembly=AssemblyDefinition.ReadAssembly(Path.Combine(TestPaths.RepoRoot,"src","TE2_Qol","bin","Release","TE2_Qol.dll")))
         {
             var shell=assembly.MainModule.Types.Single(t=>t.Name=="NativeInventoryPanels");
-            var position=shell.Methods.Single(m=>m.Name=="PositionPair");
+            var position=shell.Methods.Single(m=>m.Name=="LayoutBackpack");
             var calls=position.Body.Instructions.Where(i=>i.Operand is MethodReference).Select(i=>(MethodReference)i.Operand).ToList();
-            Check(calls.Any(m=>m.Name=="TryPair")&&calls.Any(m=>m.DeclaringType.Name=="RelativeUiPlacement"&&m.Name=="Place"),"native left panel uses pair formula and reversible placement to move");
-            Check(!calls.Any(m=>new[]{"set_sizeDelta","set_localScale","set_anchorMin","set_anchorMax"}.Contains(m.Name)),"pair positioning does not resize native left panel");
+            Check(calls.Any(m=>m.Name=="CalculateSplit")&&calls.Any(m=>m.DeclaringType.Name=="RelativeUiPlacement"&&m.Name=="PlacePixels"),"all viewports use adaptive geometry and reversible native panel placement");
+            Check(!shell.Methods.Any(m=>m.Name=="PositionPair"||m.Name=="BackpackArea"),"retired single-player-only positioning cannot compete with the shared adaptive chooser");
             var reset=assembly.MainModule.Types.Single(t=>t.Name=="InventoryPaging").Methods.Single(m=>m.Name=="ResetAll");
             Check(reset.Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.Name=="RestorePosition"),"leaving expanded inventory restores native menu position");
             Check(reset.Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.DeclaringType.Name=="DeskSlotAppearance"&&m.Name=="Restore"),"native inventory restores original HUD slot appearance");

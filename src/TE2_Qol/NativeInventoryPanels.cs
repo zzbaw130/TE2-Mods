@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.UI;
 namespace TE2_Qol
 {
-    // 左侧仅平移整个菜单；保留原生尺寸和内部布局，恢复原生背包时还原位置。
+    // Shared native shell; keep native geometry separate from adaptive placement.
     internal sealed class NativeInventoryPanels
     {
         private static readonly Dictionary<RectTransform,NativeInventoryPanels> Shells=new Dictionary<RectTransform,NativeInventoryPanels>();
@@ -16,16 +16,13 @@ namespace TE2_Qol
         internal float HorizontalInset, CaptionHeight, CaptionTopInset, NativeGap, NativeCell;
         internal float SkinBorderPixels, SkinHeaderPixels;
         private static readonly Vector3[] BoundsCorners=new Vector3[4];
-        private static readonly System.Reflection.FieldInfo StarArray=HarmonyLib.AccessTools.Field(typeof(AlertnessStarHUD),"m_StarArray");
-        private readonly List<RectTransform> _stars=new List<RectTransform>();
-        private readonly List<GameObject> _starOwners=new List<GameObject>();
         private Player _hudPlayer;
         private Transform _hudScope,_menuScope;
-        private bool _needsHudBinding;
         private float _nextHudBinding;
         private RelativeUiPlacement _menuPlacement,_mapPlacement;
         private RectTransform _mapRect;
         private float _verticalGap;
+        private readonly AdaptiveInventoryLayout _layout=new AdaptiveInventoryLayout();
         internal bool Stacked{get;private set;}
         internal static NativeInventoryPanels Find(Transform scope)
         {
@@ -63,6 +60,10 @@ namespace TE2_Qol
         {
             DeadShells.Clear();foreach(var pair in Shells)if(pair.Key==null)DeadShells.Add(pair.Key);
             foreach(var key in DeadShells)Shells.Remove(key);
+            if(Plugin.BackpackCapacity()<=CapacityPolicy.Columns){
+                foreach(var shell in Shells.Values)if(shell._mapRect!=null&&shell._mapPlacement!=null)shell._mapPlacement.Restore();
+                return;
+            }
             var hud=HUDMenuFlow.Instance;var menus=InGameMenuFlow.Instance;
             if(hud==null||menus==null||hud.m_PlayersHUDData==null)return;
             // Run for hidden inventory menus too, before the first open.
@@ -71,8 +72,7 @@ namespace TE2_Qol
                 var player=inventory!=null?inventory.CurrentGamePlayer:null;if(player==null)continue;
                 var menu=menus.GetInventoryMenu(player.m_PlayerCameraManagerBindingID);if(menu==null)continue;
                 var shell=Find(menu.transform);if(shell==null)continue;shell.BindHud(player);
-                if(Plugin.BackpackCapacity()>CapacityPolicy.Columns&&PlayerViewport.Split(player))shell.PositionMinimap(shell.CalculateSplit(Plugin.BackpackCapacity()));
-                else if(shell._mapPlacement!=null)shell._mapPlacement.Restore();
+                shell.PositionMinimap(shell.CalculateSplit(Plugin.BackpackCapacity()));
             }
         }
         internal static void PrepareClone(Transform source)
@@ -93,47 +93,17 @@ namespace TE2_Qol
                 &&data!=null&&data.m_ParentObject!=null)hudScope=data.m_ParentObject.transform;
             var canvas=SafeZone.GetComponentInParent<Canvas>();
             Transform menuScope=canvas!=null?canvas.transform:SafeZone;
-            if(!force&&_hudPlayer==player&&_hudScope==hudScope&&_menuScope==menuScope&&_stars.Count>0)return;
-            _hudPlayer=player;_hudScope=hudScope;_menuScope=menuScope;
             var map=player!=null&&HUDMenuFlow.Instance!=null&&HUDMenuFlow.Instance.GetCorrectHUDData(player.m_PlayerCameraManagerBindingID,out data)
                 &&data!=null&&data.m_MiniMapParent!=null?data.m_MiniMapParent.transform.parent as RectTransform:null;
+            if(!force&&_hudPlayer==player&&_hudScope==hudScope&&_menuScope==menuScope&&map==_mapRect&&map!=null)return;
+            _hudPlayer=player;_hudScope=hudScope;_menuScope=menuScope;
             if(map!=_mapRect||(_mapPlacement!=null&&_mapPlacement.Target==null)){
                 if(_mapPlacement!=null)_mapPlacement.Restore();_mapRect=map;
                 // Native ShowMinimap toggles this parent, which contains both
                 // the map/clock and its alertness row. Move them together.
                 _mapPlacement=map!=null?new RelativeUiPlacement(map):null;
             }
-            _stars.Clear();_starOwners.Clear();ReadStars(hudScope);if(menuScope!=hudScope)ReadStars(menuScope);
-            _needsHudBinding=false;_nextHudBinding=Time.unscaledTime+1f;
-        }
-        private void ReadStars(Transform scope)
-        {
-            if(scope==null)return;
-            foreach(var hud in scope.GetComponentsInChildren<AlertnessStarHUD>(true))
-            {
-                var stars=StarArray.GetValue(hud) as T17Image[];if(stars==null)continue;
-                foreach(var star in stars)
-                {
-                    if(star==null)continue;
-                    var rect=star.rectTransform;if(!_stars.Contains(rect)){_stars.Add(rect);_starOwners.Add(hud.gameObject);}
-                }
-            }
-        }
-        private bool PositionPair()
-        {
-            var viewport=SafeZone.parent as RectTransform;
-            if(viewport==null){RestorePosition();return false;}
-            Rect left=BoundsIn(viewport,Background.rectTransform);
-            float start,end;
-            float minimumSpace=NativeGap*left.width/Background.rectTransform.rect.width;
-            if(!BackpackLayout.TryPair(PlayerViewport.Bounds(viewport,_hudPlayer),left.width,minimumSpace,out start,out end))
-            {RestorePosition();return false;}
-            float delta=start-left.xMin;
-            if(Mathf.Abs(delta)>.01f)
-            {
-                _menuPlacement.Place(Background.rectTransform,viewport,new Rect(start,left.yMin,left.width,left.height),1f);
-            }
-            return true;
+            _nextHudBinding=Time.unscaledTime+1f;
         }
         internal void RestorePosition()
         {
@@ -143,12 +113,10 @@ namespace TE2_Qol
         }
         internal BackpackLayout LayoutBackpack(RectTransform root,int capacity)
         {
-            if((_stars.Count==0||_needsHudBinding||_mapRect==null)&&Time.unscaledTime>=_nextHudBinding)BindHud(_hudPlayer,true);
-            bool stacked=PlayerViewport.Split(_hudPlayer);
-            if(!stacked){if(Stacked)RestorePosition();Stacked=false;return BackpackLayout.Calculate(BackpackArea(root),HorizontalInset,CaptionTopInset,CaptionHeight,capacity,NativeCell,NativeGap);}
-            Stacked=true;
+            if(_mapRect==null&&Time.unscaledTime>=_nextHudBinding)BindHud(_hudPlayer,true);
             var layout=CalculateSplit(capacity);
             if(layout.Backpack.Cell<=0f)return new BackpackLayout();
+            Stacked=!layout.Horizontal;
             _menuPlacement.PlacePixels(MainPanel,layout.Main,layout.Scale);
             PositionMinimap(layout);
             var bag=layout.Backpack;float factor=PlayerViewport.FromPixels(root,new Rect(0,0,1,1)).width;
@@ -168,42 +136,12 @@ namespace TE2_Qol
             float nativeScale=main.width/MainPanel.rect.width;
             Rect map=_mapPlacement!=null&&_mapRect!=null?_mapPlacement.PixelBoundsOf(_mapRect)
                 :new Rect(viewport.xMax-NativeCell*3f*nativeScale,viewport.yMax-NativeCell*3f*nativeScale,NativeCell*3f*nativeScale,NativeCell*3f*nativeScale);
-            return SplitBackpackLayout.Calculate(viewport,main,map,capacity,_verticalGap*main.height/MainPanel.rect.height,
+            return _layout.Calculate(viewport,main,map,capacity,_verticalGap*main.height/MainPanel.rect.height,
                 HorizontalInset*nativeScale,CaptionTopInset*nativeScale,CaptionHeight*nativeScale,NativeCell*nativeScale,NativeGap*nativeScale);
         }
         internal string ScreenDiagnostic()
-        {return "binding="+(_hudPlayer!=null?_hudPlayer.m_PlayerCameraManagerBindingID.ToString():"none")+" viewport="+PlayerViewport.Pixels(_hudPlayer)
+        {return "binding="+(_hudPlayer!=null?_hudPlayer.m_PlayerCameraManagerBindingID.ToString():"none")+" layout="+(Stacked?"below":"beside")+" viewport="+PlayerViewport.Pixels(_hudPlayer)
             +" main="+PlayerViewport.ScreenBounds(MainPanel)+" map="+(_mapRect!=null?PlayerViewport.ScreenBounds(_mapRect).ToString():"none");}
-        internal Rect BackpackArea(RectTransform root)
-        {
-            // 只在 HUD 尚未准备好或被替换时重绑；正常每帧只读取已缓存控件的几何信息。
-            if((_stars.Count==0||_needsHudBinding)&&Time.unscaledTime>=_nextHudBinding)BindHud(_hudPlayer,true);
-            bool paired=PositionPair();
-            Rect left = BoundsIn(root, Background.transform as RectTransform), safe = ConvertRect(SafeZone,root,PlayerViewport.SafeBounds(SafeZone,_hudPlayer!=null?_hudPlayer.m_Gamer:null));
-            float inset = HorizontalInset * left.width / (Background.transform as RectTransform).rect.width;
-            float space = inset - NativeGap;
-            float top = safe.yMax;
-            bool found = false;
-            for(int i=0;i<_stars.Count;i++)
-            {
-                var star=_stars[i];if(star==null){_needsHudBinding=true;continue;}
-                var owner=_starOwners[i];if(owner==null){_needsHudBinding=true;continue;}
-                if(!owner.activeInHierarchy)continue;
-                Rect bounds=BoundsIn(root,star);
-                if(bounds.height<=0||!safe.Contains(bounds.center))continue;
-                top=Mathf.Min(top,bounds.yMin);found=true;
-            }
-            if (!found) top = left.center.y;
-            Rect area=Rect.MinMaxRect(left.xMax + space, safe.yMin + space, safe.xMax - space, top - space);
-            if(paired)
-            {
-                Rect viewport=PlayerViewport.Bounds(root,_hudPlayer);
-                float start,end;
-                if(BackpackLayout.TryPair(viewport,left.width,0f,out start,out end))
-                    area=Rect.MinMaxRect(end,area.yMin,end+left.width,area.yMax);
-            }
-            return BackpackLayout.AlignTwoRows(area,left.yMin,Plugin.BackpackCapacity(),HorizontalInset,CaptionTopInset,CaptionHeight,NativeCell,NativeGap);
-        }
         internal GameObject CloneBackground(Transform parent)
         {
             var go = UiFactory.Node("TE2_BackpackBackground", parent);

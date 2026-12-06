@@ -33,6 +33,7 @@ namespace TE2_Qol
         {
             return Plugin.BackpackCapacity()==CapacityPolicy.Columns;
         }
+        internal static bool Custom(PlayerInventoryMenu menu){return menu!=null&&Panels.ContainsKey(menu);}
         internal static void RestoreNative(PlayerInventoryMenu menu)
         {
             StorageNavigation.Mark(menu);
@@ -165,7 +166,7 @@ namespace TE2_Qol
             WireNavigation(p);StorageNavigation.Mark(p.Menu);
             DeskLayout.BackpackChanged(p.Menu);
             Plugin.Log.LogInfo("[inventory] fixed grid rows="+l.Rows+" capacity="+p.Items.Length+" cell="+l.Cell+" frame="+area);
-            if(p.Shell.Stacked)Plugin.Log.LogInfo("[split layout] "+p.Shell.ScreenDiagnostic());
+            Plugin.Log.LogInfo("[inventory layout] "+p.Shell.ScreenDiagnostic());
         }
         internal static bool TryGrid(PlayerInventoryMenu menu,RectTransform space,out Rect last,out float cell,out Vector2 gap)
         {
@@ -182,7 +183,7 @@ namespace TE2_Qol
         {
             if(!menu.gameObject.activeInHierarchy)return;
             Panel p;if(Panels.TryGetValue(menu,out p))Reflow(p,false);
-            else if(Plugin.BackpackCapacity()>6)
+            else if(Plugin.BackpackCapacity()>CapacityPolicy.Columns)
             {
                 float next;RetryAfter.TryGetValue(menu,out next);
                 if(Time.unscaledTime>=next){RetryAfter[menu]=Time.unscaledTime+1f;menu.RefreshAllSlotsWithCurrentContainer();}
@@ -193,7 +194,7 @@ namespace TE2_Qol
         internal static bool SideHand(PlayerInventoryMenu menu)
         {Panel panel;return menu!=null&&Panels.TryGetValue(menu,out panel)&&panel.Shell.Stacked;}
         internal static bool Horizontal(PlayerInventoryMenu menu)
-        {return Plugin.BackpackCapacity()>CapacityPolicy.Columns&&!SideHand(menu);}
+        {return Custom(menu)&&!SideHand(menu);}
         internal static int SideHandReturn(PlayerInventoryMenu menu,Func<int,bool> valid)
         {
             Panel p;if(menu==null||!Panels.TryGetValue(menu,out p)||p.Hand==null)return -1;

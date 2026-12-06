@@ -8,6 +8,7 @@ namespace TE2_Qol
         internal float Scale;
         internal float MapScale;
         internal bool Redistributed;
+        internal bool Horizontal;
         internal static SplitBackpackLayout Calculate(Rect viewport,Rect main,Rect map,int capacity,float verticalGap,
             float inset,float captionInset,float captionHeight,float cell,float gap)
         {

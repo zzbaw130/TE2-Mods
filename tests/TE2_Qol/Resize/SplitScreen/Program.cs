@@ -79,6 +79,7 @@ static class Program
         ViewportChecks.Run(Check);
         JoinDispatchChecks.Run(Check);
         TooltipFirstLayoutChecks.Run(Check);
+        AdaptiveLayoutChecks.Run(Check);
         Console.WriteLine(checks+" split-screen inventory checks passed (production snapshots/containers/refresh/hooks/viewport/placement; engine boundary stubs, no Unity runtime).");
     }
 }

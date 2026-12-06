@@ -95,10 +95,11 @@ static class ViewportChecks
             map.position=hudCamera.Unproject(new(viewport.xMax-130,viewport.yMax-150),0);
             var menus=new RelativeUiPlacement(menu);var maps=new RelativeUiPlacement(map);
             var menuNative=menus.PixelBoundsOf(main);var mapNative=maps.PixelBoundsOf(map);
+            var chooser=new AdaptiveInventoryLayout();
             check(Math.Abs(maps.BoundsOf(map,(RectTransform)menuCanvas.transform).xMin-mapNative.xMin)>(sharedCamera?10:1000),"fixture reproduces the old invalid world-coordinate comparison under shared or separate menu/HUD camera projections");
             foreach(int capacity in new[]{12,18,24,12,18,12}){
                 float pixelsPerMenuUnit=menuNative.width/main.rect.width;
-                var layout=SplitBackpackLayout.Calculate(viewport,menuNative,mapNative,capacity,23.238f*pixelsPerMenuUnit,
+                var layout=chooser.Calculate(viewport,menuNative,mapNative,capacity,23.238f*pixelsPerMenuUnit,
                     28*pixelsPerMenuUnit,12*pixelsPerMenuUnit,36*pixelsPerMenuUnit,122*pixelsPerMenuUnit,8*pixelsPerMenuUnit);
                 menus.PlacePixels(main,layout.Main,layout.Scale);maps.PlacePositionPixels(map,layout.Map);
                 var actualMain=PlayerViewport.ScreenBounds(main);var actualMap=PlayerViewport.ScreenBounds(map);
@@ -108,9 +109,9 @@ static class ViewportChecks
                 check(Near(actualMap.width,mapNative.width)&&Near(actualMap.height,mapNative.height),"projected minimap dimensions exactly match original native dimensions under both HUD cameras");
                 float retainedMainX=Math.Clamp(menuNative.xMin+(menuNative.width-layout.Main.width)*.5f,viewport.xMin,Math.Max(viewport.xMin,viewport.xMax-layout.Main.width-layout.Backpack.Cell-layout.Backpack.Gap));
                 float retainedMapX=Math.Clamp(mapNative.xMin,viewport.xMin,Math.Max(viewport.xMin,viewport.xMax-mapNative.width));
-                check(layout.Redistributed||Near(actualMap.xMin,retainedMapX)&&Near(actualMain.xMin,retainedMainX),"noncolliding projected panels retain native horizontal positions, with only existing out-of-viewport edges clamped");
+                check(layout.Redistributed||Near(actualMap.xMin,retainedMapX)&&(layout.Horizontal||Near(actualMain.xMin,retainedMainX)),"noncolliding projected maps retain native positions; vertical layout also retains the native main center");
                 menus.Restore();var closed=PlayerViewport.ScreenBounds(map);
-                var closedLayout=SplitBackpackLayout.Calculate(viewport,menus.PixelBoundsOf(main),maps.PixelBoundsOf(map),capacity,23.238f*pixelsPerMenuUnit,
+                var closedLayout=chooser.Calculate(viewport,menus.PixelBoundsOf(main),maps.PixelBoundsOf(map),capacity,23.238f*pixelsPerMenuUnit,
                     28*pixelsPerMenuUnit,12*pixelsPerMenuUnit,36*pixelsPerMenuUnit,122*pixelsPerMenuUnit,8*pixelsPerMenuUnit);
                 maps.PlacePositionPixels(map,closedLayout.Map);
                 check(Near(closed.xMin,PlayerViewport.ScreenBounds(map).xMin)&&Near(closed.yMax,PlayerViewport.ScreenBounds(map).yMax)&&Near(closedLayout.Map.xMin,layout.Map.xMin),"closing the menu and running HUD placement leaves map pose unchanged");
@@ -122,7 +123,7 @@ static class ViewportChecks
                 var hand=Node(inventory,new(1,1));var handArea=PlayerViewport.FromPixels(inventory,layout.Backpack.Hand);
                 hand.pivot=new(0,0);hand.localPosition=new(handArea.xMin,handArea.yMin,0);hand.sizeDelta=handArea.size;
                 var actualHand=PlayerViewport.ScreenBounds(hand);
-                check(Inside(viewport,actualHand)&&Near(actualHand.yMax,layout.Backpack.Viewport.yMax)&&Near(actualHand.height,layout.Backpack.Cell),"projected side hand aligns exactly with row-one cells in either player's canvas");
+                check(Inside(viewport,actualHand)&&Near(actualHand.yMax,layout.Backpack.Hand.yMax)&&Near(actualHand.height,layout.Backpack.Cell),"projected hand follows the selected layout's side or upper position exactly");
                 check(Near(menus.PixelBoundsOf(main).width,menuNative.width)&&Near(maps.PixelBoundsOf(map).xMin,mapNative.xMin),"pixel placement does not accumulate offsets in the native basis");
                 var translatedAnchor=PlayerViewport.InSpace(inventory,map);var back=PlayerViewport.ToPixels(inventory,translatedAnchor);
                 check(Near(back.xMin,actualMap.xMin)&&Near(back.yMax,actualMap.yMax),"cross-canvas tooltip anchors round-trip through screen pixels correctly");
