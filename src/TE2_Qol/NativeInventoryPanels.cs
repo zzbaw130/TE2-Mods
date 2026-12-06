@@ -168,7 +168,7 @@ namespace TE2_Qol
             float nativeScale=main.width/MainPanel.rect.width;
             Rect map=_mapPlacement!=null&&_mapRect!=null?_mapPlacement.PixelBoundsOf(_mapRect)
                 :new Rect(viewport.xMax-NativeCell*3f*nativeScale,viewport.yMax-NativeCell*3f*nativeScale,NativeCell*3f*nativeScale,NativeCell*3f*nativeScale);
-            return SplitBackpackLayout.Calculate(viewport,main.size,map,capacity,_verticalGap*main.height/MainPanel.rect.height,
+            return SplitBackpackLayout.Calculate(viewport,main,map,capacity,_verticalGap*main.height/MainPanel.rect.height,
                 HorizontalInset*nativeScale,CaptionTopInset*nativeScale,CaptionHeight*nativeScale,NativeCell*nativeScale,NativeGap*nativeScale);
         }
         internal string ScreenDiagnostic()

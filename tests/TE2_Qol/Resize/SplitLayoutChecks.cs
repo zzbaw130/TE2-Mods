@@ -18,14 +18,16 @@ static partial class Program
             new Rect(0,0,960,540),new Rect(960,540,960,540),new Rect(37,19,1720,1440),new Rect(640,360,640,360)};
         foreach(var viewport in viewports)foreach(int count in new[]{12,18,24,12}){
             var map=new Rect(viewport.xMax-160,viewport.yMax-180,145,154);
-            var layout=SplitBackpackLayout.Calculate(viewport,new Vector2(346,334),map,count,20,12,10,20,48,4);
+            var nativeMain=new Rect(viewport.xMin+16,viewport.yMin+100,346,334);
+            var layout=SplitBackpackLayout.Calculate(viewport,nativeMain,map,count,20,12,10,20,48,4);
             var bag=layout.Backpack;
             Check(Inside(viewport,layout.Main)&&Inside(viewport,layout.Map)&&Inside(viewport,bag.Frame)&&Inside(viewport,bag.Hand),"all windows and the side hand remain inside their own offset viewport");
             Check(Math.Abs(layout.Main.xMin-bag.Frame.xMin)<.01f&&Math.Abs(layout.Main.width-bag.Frame.width)<.01f,"stacked main and backpack retain matching widths and left edges");
             Check(Math.Abs((viewport.yMax-layout.Main.yMax)-(bag.Frame.yMin-viewport.yMin))<.02f,"main and dynamic backpack form one vertically centered group");
             Check(Math.Abs(layout.Main.yMin-bag.Frame.yMax-20*layout.Scale)<.02f,"native vertical spacing scales with the group instead of its row count");
             float middle=layout.Map.xMin-layout.Main.xMax;
-            Check(Math.Abs(layout.Main.xMin-viewport.xMin-2f*middle)<.02f&&Math.Abs(viewport.xMax-layout.Map.xMax-2f*middle)<.02f,"unequal-width main and minimap preserve 2:1:2 horizontal margins");
+            Check(layout.Redistributed?Math.Abs(layout.Main.xMin-viewport.xMin-2f*middle)<.02f&&Math.Abs(viewport.xMax-layout.Map.xMax-2f*middle)<.02f:
+                Math.Abs(layout.Main.center.x-nativeMain.center.x)<.02f&&Math.Abs(layout.Map.xMin-map.xMin)<.02f,"nonoverlapping original horizontal positions remain unchanged; only collision uses 2:1:2");
             Check(Math.Abs(layout.Map.yMax-map.yMax)<.02f,"minimap keeps its native top for each player's viewport");
             Check(layout.MapScale==1&&layout.Map.size==map.size,"minimap retains exact native dimensions even when the stack needs to shrink");
             Check(bag.Hand.xMin>=bag.Frame.xMax&&bag.Hand.yMax<=bag.Frame.yMax+.01f&&!bag.Hand.Overlaps(layout.Map),"hand occupies the backpack's upper-right side below the minimap");
@@ -35,21 +37,36 @@ static partial class Program
             Check(bag.Rows==(count+5)/6&&bag.Cell>0&&bag.Gap>=0,"row changes keep positive cells and spacing");
         }
         var area=new Rect(0,0,960,1080);var originalMap=new Rect(760,800,160,250);
-        SplitBackpackLayout For(int n)=>SplitBackpackLayout.Calculate(area,new Vector2(414,405),originalMap,n,11.62f,14,12,24,61,4);
+        SplitBackpackLayout For(int n)=>SplitBackpackLayout.Calculate(area,new Rect(64,100,414,405),originalMap,n,11.62f,14,12,24,61,4);
         var two=For(12);var three=For(18);var twoAgain=For(12);
-        var half=SplitBackpackLayout.Calculate(area,new Vector2(579.6f,567.34f),new Rect(1618,725,249.2f,300.24f),18,16,20,12,25,85,5);
+        var half=SplitBackpackLayout.Calculate(area,new Rect(60,100,579.6f,567.34f),new Rect(665,725,249.2f,300.24f),18,16,20,12,25,85,5);
         Check(half.Scale==1,"a native-size minimap never forces an otherwise fitting half-screen stack to shrink just to reserve unused hand space");
         Check(three.Main.yMax>two.Main.yMax&&three.Backpack.Frame.yMin<two.Backpack.Frame.yMin,"adding a row moves the centered main up and backpack bottom down");
         Check(two.Main==twoAgain.Main&&two.Backpack.Frame==twoAgain.Backpack.Frame&&two.Backpack.Hand==twoAgain.Backpack.Hand,"12 to 18 to 12 restores geometry without accumulating offsets");
         Check(two.Map==three.Map,"row changes leave minimap position and size unchanged when the group fits");
+        foreach(var viewport in new[]{new Rect(0,0,960,1080),new Rect(960,540,960,540),new Rect(960,0,960,540),new Rect(0,540,960,540)})foreach(int capacity in new[]{12,18,24}){
+            var nativeMap=new Rect(viewport.xMax-220,viewport.yMax-230,200,210);
+            var nativeMain=new Rect(viewport.xMin+60,viewport.yMin+60,400,360);
+            var lifted=SplitBackpackLayout.Calculate(viewport,nativeMain,nativeMap,capacity,16,14,12,24,61,4);
+            Check(!lifted.Redistributed&&lifted.Map==nativeMap,"a separated native map stays in its exact original position on either quarter screen or the large half");
+            Check(Math.Abs(lifted.Main.center.x-nativeMain.center.x)<.01f,"lifting or height-fitting keeps the native main-panel horizontal center");
+            var obstructingMain=new Rect(viewport.xMax-330,viewport.yMin+60,400,360);
+            var obstructingMap=new Rect(nativeMap.xMin,viewport.yMax-380,nativeMap.width,370);
+            var separated=SplitBackpackLayout.Calculate(viewport,obstructingMain,obstructingMap,capacity,16,14,12,24,61,4);
+            float middle=separated.Map.xMin-separated.Main.xMax;
+            Check(separated.Redistributed&&!separated.Main.Overlaps(separated.Map)&&!separated.Backpack.Frame.Overlaps(separated.Map)&&!separated.Backpack.Hand.Overlaps(separated.Map),"actual collision with the raised main/backpack/hand selects the distribution fallback");
+            Check(Math.Abs(separated.Main.xMin-viewport.xMin-2*middle)<.01f&&Math.Abs(viewport.xMax-separated.Map.xMax-2*middle)<.01f&&separated.Map.size==obstructingMap.size,"collision fallback uses 2:1:2 while keeping the exact native map size");
+            var repeat=SplitBackpackLayout.Calculate(viewport,obstructingMain,obstructingMap,capacity,16,14,12,24,61,4);
+            Check(repeat.Map==separated.Map&&repeat.Main==separated.Main,"using the native baseline makes collision decisions stable across HUD/open/close refreshes");
+        }
         foreach(var misplacedMap in new[]{new Rect(0,-600,145,154),new Rect(0,1000,145,154),new Rect(0,-100,145,800)}){
-            var fitted=SplitBackpackLayout.Calculate(area,new Vector2(414,405),misplacedMap,18,11.62f,14,12,24,61,4);
+            var fitted=SplitBackpackLayout.Calculate(area,new Rect(64,100,414,405),misplacedMap,18,11.62f,14,12,24,61,4);
             Check(Inside(area,fitted.Main)&&Inside(area,fitted.Map)&&Inside(area,fitted.Backpack.Hand),"an out-of-range native minimap or oversized right column cannot put any fitted object outside the viewport");
             Check(!fitted.Map.Overlaps(fitted.Backpack.Hand),"right-column fallback reserves room for the side hand below the minimap");
             Check(Math.Abs(fitted.Backpack.Hand.yMax-fitted.Backpack.Viewport.yMax)<.01f,"even a displaced or tall minimap cannot displace the hand from row one");
             Check(fitted.Map.size==misplacedMap.size&&fitted.MapScale==1,"even a tall minimap moves without shrinking; left-stack spacing protects the hand");
         }
-        Check(SplitBackpackLayout.Calculate(area,new Vector2(0,0),originalMap,18,12,14,12,24,61,4).Backpack.Cell==0,"uninitialized native rectangles defer layout instead of dividing by zero");
+        Check(SplitBackpackLayout.Calculate(area,new Rect(),originalMap,18,12,14,12,24,61,4).Backpack.Cell==0,"uninitialized native rectangles defer layout instead of dividing by zero");
         Check(ViewportGeometry.Intersect(new Rect(96,54,1728,972),new Rect(0,0,960,1080)).xMax==960,"left tooltip boundary stops exactly at the split divider");
         Check(ViewportGeometry.Intersect(new Rect(96,54,1728,972),new Rect(960,0,960,1080)).xMin==960,"right tooltip boundary includes the viewport's screen offset");
         Check(Math.Abs(ViewportGeometry.Fit(new Vector2(800,1000),new Vector2(400,700))-.5f)<.0001f,"oversized tooltip fits both width and height");

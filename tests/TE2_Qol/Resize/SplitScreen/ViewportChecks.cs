@@ -68,7 +68,7 @@ static class ViewportChecks
                 var actual=PlayerViewport.Pixels(players[i]);
                 check(actual==expected[i],"player binding resolves to the correct top/bottom screen, not merely an in-range quarter");
                 foreach(int capacity in new[]{12,18,24}){
-                    var layout=SplitBackpackLayout.Calculate(actual,new(579.6f,567.34f),new(actual.xMax-240,actual.yMax-320,220,280),capacity,16,20,12,25,85,5);
+                    var layout=SplitBackpackLayout.Calculate(actual,new(actual.xMin+40,actual.yMin+100,579.6f,567.34f),new(actual.xMax-240,actual.yMax-320,220,280),capacity,16,20,12,25,85,5);
                     bool Inside(Rect r)=>r.xMin>=expected[i].xMin-.01f&&r.xMax<=expected[i].xMax+.01f&&r.yMin>=expected[i].yMin-.01f&&r.yMax<=expected[i].yMax+.01f;
                     check(Inside(layout.Main)&&Inside(layout.Map)&&Inside(layout.Backpack.Frame)&&Inside(layout.Backpack.Hand),"main/backpack/map/hand all fit the player's actual row after changing local player count");
                 }
@@ -98,7 +98,7 @@ static class ViewportChecks
             check(Math.Abs(maps.BoundsOf(map,(RectTransform)menuCanvas.transform).xMin-mapNative.xMin)>(sharedCamera?10:1000),"fixture reproduces the old invalid world-coordinate comparison under shared or separate menu/HUD camera projections");
             foreach(int capacity in new[]{12,18,24,12,18,12}){
                 float pixelsPerMenuUnit=menuNative.width/main.rect.width;
-                var layout=SplitBackpackLayout.Calculate(viewport,menuNative.size,mapNative,capacity,23.238f*pixelsPerMenuUnit,
+                var layout=SplitBackpackLayout.Calculate(viewport,menuNative,mapNative,capacity,23.238f*pixelsPerMenuUnit,
                     28*pixelsPerMenuUnit,12*pixelsPerMenuUnit,36*pixelsPerMenuUnit,122*pixelsPerMenuUnit,8*pixelsPerMenuUnit);
                 menus.PlacePixels(main,layout.Main,layout.Scale);maps.PlacePositionPixels(map,layout.Map);
                 var actualMain=PlayerViewport.ScreenBounds(main);var actualMap=PlayerViewport.ScreenBounds(map);
@@ -106,8 +106,11 @@ static class ViewportChecks
                 check(Near(actualMain.xMin,layout.Main.xMin)&&Near(actualMain.yMax,layout.Main.yMax)&&Near(actualMain.width,layout.Main.width),"actual projected main bounds match the centered pixel layout, including its top edge");
                 check(Near(actualMap.xMin,layout.Map.xMin)&&Near(actualMap.yMax,layout.Map.yMax)&&Near(actualMap.width,layout.Map.width),"minimap uses its own inverse camera projection rather than menu-world displacement");
                 check(Near(actualMap.width,mapNative.width)&&Near(actualMap.height,mapNative.height),"projected minimap dimensions exactly match original native dimensions under both HUD cameras");
+                float retainedMainX=Math.Clamp(menuNative.xMin+(menuNative.width-layout.Main.width)*.5f,viewport.xMin,Math.Max(viewport.xMin,viewport.xMax-layout.Main.width-layout.Backpack.Cell-layout.Backpack.Gap));
+                float retainedMapX=Math.Clamp(mapNative.xMin,viewport.xMin,Math.Max(viewport.xMin,viewport.xMax-mapNative.width));
+                check(layout.Redistributed||Near(actualMap.xMin,retainedMapX)&&Near(actualMain.xMin,retainedMainX),"noncolliding projected panels retain native horizontal positions, with only existing out-of-viewport edges clamped");
                 menus.Restore();var closed=PlayerViewport.ScreenBounds(map);
-                var closedLayout=SplitBackpackLayout.Calculate(viewport,menus.PixelBoundsOf(main).size,maps.PixelBoundsOf(map),capacity,23.238f*pixelsPerMenuUnit,
+                var closedLayout=SplitBackpackLayout.Calculate(viewport,menus.PixelBoundsOf(main),maps.PixelBoundsOf(map),capacity,23.238f*pixelsPerMenuUnit,
                     28*pixelsPerMenuUnit,12*pixelsPerMenuUnit,36*pixelsPerMenuUnit,122*pixelsPerMenuUnit,8*pixelsPerMenuUnit);
                 maps.PlacePositionPixels(map,closedLayout.Map);
                 check(Near(closed.xMin,PlayerViewport.ScreenBounds(map).xMin)&&Near(closed.yMax,PlayerViewport.ScreenBounds(map).yMax)&&Near(closedLayout.Map.xMin,layout.Map.xMin),"closing the menu and running HUD placement leaves map pose unchanged");
