@@ -6,6 +6,14 @@ static partial class Program
 {
     static void SplitLayout()
     {
+        foreach(float width in new[]{180f,360f,720f})foreach(var nativeCell in new[]{new Vector2(40,40),new Vector2(122,122),new Vector2(90,60)}){
+            const float spacing=8;
+            var size=ItemTooltipLayout.ProductSize(nativeCell,width,spacing);
+            Check(Math.Abs(size.x*3+spacing*2-width)<.001f,"three tooltip cards fill the available body width whether the native template is smaller or larger");
+            Check(Math.Abs(size.y/size.x-nativeCell.y/nativeCell.x)<.001f,"card fitting preserves native aspect ratio without changing the tooltip or font scale");
+            Check(Math.Abs(ItemTooltipLayout.ProductSize(size,width,spacing).x-size.x)<.001f,"repeated measurement retains the same column width without accumulated scaling");
+        }
+        Check(ItemTooltipLayout.ProductSize(new Vector2(40,40),720,8).x>40,"a small inherited recipe template cannot cap tooltip card and wrapped-name width");
         var viewports=new[]{new Rect(0,0,588,664),new Rect(588,0,588,664),new Rect(0,0,960,1080),new Rect(960,0,960,1080),
             new Rect(0,0,960,540),new Rect(960,540,960,540),new Rect(37,19,1720,1440),new Rect(640,360,640,360)};
         foreach(var viewport in viewports)foreach(int count in new[]{12,18,24,12}){

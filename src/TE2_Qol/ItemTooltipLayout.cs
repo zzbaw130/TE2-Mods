@@ -18,7 +18,9 @@ namespace TE2_Qol
         internal static Vector2 ProductSize(Vector2 native,float width,float gap)
         {
             float available=Math.Max(0f,(width-gap*(Columns-1))/Columns);
-            float scale=native.x>0f?Math.Min(1f,available/native.x):0f;
+            // The native slot supplies aspect ratio/appearance, not a size cap.
+            // Each column (including its wrapped name) fills a third of the body.
+            float scale=native.x>0f?available/native.x:0f;
             return native*scale;
         }
         internal static ItemTooltipLayout Calculate(Rect frame,Rect type,Rect footer,float gap,float contentHeight,float maximum,float reclaimedHeight=0f)
