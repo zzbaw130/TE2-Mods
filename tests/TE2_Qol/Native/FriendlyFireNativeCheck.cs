@@ -23,7 +23,7 @@ class FriendlyFireNativeCheck
    var harmony=new Harmony("TE2_Qol.offline-friendly-fire-check");
    var processor=harmony.CreateClassProcessor(type,true);
    var patches=(System.Collections.ICollection)processor.GetType().GetField("patchMethods",BindingFlags.NonPublic|BindingFlags.Instance).GetValue(processor);
-   int expected=sleep?16:7;
+   int expected=sleep?17:7;
    if(patches.Count!=expected)throw new Exception("Unexpected discovered patch count: "+patches.Count);
    var native=Assembly.LoadFrom(Path.Combine(game,"TheEscapists2_Data","Managed","Assembly-CSharp.dll"));
    string[][] pairs=sleep?new[]{new[]{"Character","RoutineChanged","RoutinePenalty","4"},new[]{"Player","OwnerUpdate","JobOfficer","1"},new[]{"RoutineManager","GetFastForwardFactor","FactorFlag","0"},new[]{"RoutineManager","IsTimeSpedUp","SpeedFlag","0"}}

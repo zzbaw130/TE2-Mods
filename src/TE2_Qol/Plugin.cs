@@ -167,7 +167,7 @@ bool save=Cfg.SaveOnConfigSet;Cfg.SaveOnConfigSet=false;
             }
             HostProfileResume.Tick();
             if(!HostProfileResume.Active)MixedCapacity.Tick();
-            GamePause.Tick();SleepAccelerationRuntime.Tick();MultiTagInput.Tick();
+            GamePause.Tick();SleepAccelerationRuntime.Tick();SoloSleepConfirmation.Tick();MultiTagInput.Tick();
         }
         private void CancelStop(string reason)
         {

@@ -31,6 +31,13 @@ namespace TE2_Qol
         internal static void BedChanged(RoutineManager __instance)
         {SleepAccelerationRuntime.Tick(__instance);}
 
+        [HarmonyPrefix,HarmonyPatch(typeof(Player),"ProcessStopInteraction")]
+        internal static bool StopInteraction(Player __instance,ref float ___m_StopInteractionTimePressed,ref bool __result)
+        {
+            if(!SoloSleepConfirmation.BlocksStopInteraction(__instance))return true;
+            ___m_StopInteractionTimePressed=0f;__result=false;return false;
+        }
+
         [HarmonyPrefix,HarmonyPatch(typeof(RoutineManager),"RPC_SyncTime")]
         internal static void Sync(RoutineManager __instance,float elapsedIngameSeconds)
         {SleepAccelerationRuntime.BeforeSync(__instance,elapsedIngameSeconds);}

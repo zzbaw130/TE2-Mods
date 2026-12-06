@@ -38,6 +38,7 @@ namespace TE2_Qol
         }
         internal static void Shutdown()
         {
+            SoloSleepConfirmation.Reset();
             bool wasActive=_active;
             if(_remoteManaged&&_clock!=null&&!T17NetManager.IsMasterClient)_clock.m_bFastForward=false;
             Release();if(wasActive)ResetAttendance();
@@ -59,6 +60,17 @@ namespace TE2_Qol
             }
             return count>0;
         }
+        private static Player SoloPlayerInBed()
+        {
+            if(QolPeers.Online&&PhotonNetwork.otherPlayers.Length!=0)return null;
+            var players=Player.GetAllPlayers();Player solo=null;
+            for(int i=0;i<players.Count;i++)
+            {
+                var player=players[i];if(player==null||player.m_Gamer==null)continue;
+                if(solo!=null)return null;solo=player;
+            }
+            return solo!=null&&solo.m_Gamer.IsLocal()&&solo.m_CharacterStats!=null&&solo.GetIsSleepingInOwnBed()?solo:null;
+        }
         private static bool Allowed()
         {
             var start=GlobalStart.GetInstance();var config=ConfigManager.GetInstance();var level=LevelScript.GetCurrentLevelInfo();
@@ -75,13 +87,14 @@ namespace TE2_Qol
             // Awake precedes the native routine asset being assigned in StartInit.
             // Do not dereference or cache that uninitialized asset.
             if(!clock.RoutineManagerReady())
-            {bool wasActive=_active;Release();if(wasActive)ResetAttendance();_morningBlocked=false;return;}
+            {SoloSleepConfirmation.Reset();bool wasActive=_active;Release();if(wasActive)ResetAttendance();_morningBlocked=false;return;}
             double now=clock.GetElapsedSeconds();
             int host=QolPeers.Online&&PhotonNetwork.masterClient!=null?PhotonNetwork.masterClient.ID:0;
             if(!object.ReferenceEquals(_clock,clock)||!object.ReferenceEquals(_room,PhotonNetwork.room)||host!=_host||now+1d<_lastTime)
             {
                 // A promoted guest must not inherit a stale sleep flag forever.
                 bool inherited=(_active||_remoteManaged)&&object.ReferenceEquals(_clock,clock);
+                SoloSleepConfirmation.Reset();
                 Release();if(inherited)clock.m_bFastForward=false;
                 Ledger.Clear();_clock=clock;_room=PhotonNetwork.room;_host=host;_remoteManaged=false;_morningBlocked=false;
                 _data=(RoutinesData)RoutineData.GetValue(clock);
@@ -102,6 +115,11 @@ namespace TE2_Qol
             // code; a daytime session may continue across LightsOut until morning.
             if(!_active&&routine!=null&&routine.m_BaseRoutineType==Routines.LightsOut&&!clock.m_bFastForward)desired=false;
             if(T17NetManager.IsMasterClient&&desired&&!_owned&&clock.m_bFastForward)desired=false;
+            var solo=SoloPlayerInBed();
+            if(!Supported()){SoloSleepConfirmation.Reset();solo=null;}
+            bool daytime=routine!=null&&routine.m_BaseRoutineType!=Routines.LightsOut;
+            bool consent=SoloSleepConfirmation.Allow(solo,desired&&daytime);
+            if(desired&&daytime&&!consent)desired=false;
             if(!desired)
             {
                 bool wasActive=_active;Release();

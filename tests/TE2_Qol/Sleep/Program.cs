@@ -5,7 +5,7 @@ using HarmonyLib;
 using Mono.Cecil;
 using TE2_Qol;
 
-static class Program
+static partial class Program
 {
     static int checks;
     static void Check(bool ok,string message){if(!ok)throw new Exception(message);checks++;}
@@ -13,6 +13,7 @@ static class Program
     static RoutineManager Reset(float seconds=8*3600+15*60,int players=3)
     {
         SleepAccelerationRuntime.Initialize();T17NetManager.IsMasterClient=true;QolPeers.Online=false;QolPeers.AllSupported=true;
+        T17DialogBoxManager.Reset();UnityEngine.Time.frameCount++;PhotonNetwork.otherPlayers=Array.Empty<PhotonPlayer>();
         PhotonNetwork.room=null;PhotonNetwork.masterClient=new();MultiplayerSession.Ready=true;MultiplayerSession.Settings=Settings(true);
         GlobalStart.Instance=new();ConfigManager.Instance=new();LevelScript.Level=new();CutsceneManagerBase.Playing=false;
         CoordinatedStop.Active=false;HostProfileResume.Active=false;AICharacter_JobOfficer.OnTime=false;UpdateManager.deltaTime=.1f;
@@ -142,7 +143,7 @@ static class Program
             foreach(var arg in method.GetParameters().Where(p=>!p.Name.StartsWith("__")&&p.Name!="instructions"))Check(native.Parameters.Any(p=>p.Name==arg.Name),"native Harmony argument exists: "+method.Name+"/"+arg.Name);
             Check(Mod("SleepAccelerationPatches").Methods.Single(m=>m.Name==method.Name).CustomAttributes.Any(a=>a.AttributeType.Name=="HarmonyPatch"),"built DLL includes hook "+method.Name);
         }
-        Check(hooks==16&&targets.Count==15,"all sleep hooks and unique native targets are declared");
+        Check(hooks==17&&targets.Count==16,"all sleep hooks and unique native targets are declared");
         var character=Game("Character").Methods.Single(m=>m.Name=="RoutineChanged");var before=Instructions(character);var after=SleepAccelerationPatches.RoutinePenalty(before).ToList();
         Check(after.Count==before.Count+4&&after.Count(i=>i.operand is MethodInfo m&&m.Name=="SkipRoutinePenalty")==1,"production penalty transpiler accepts actual game IL");
         var player=Game("Player").Methods.Single(m=>m.Name=="OwnerUpdate");before=Instructions(player);after=SleepAccelerationPatches.JobOfficer(before).ToList();
@@ -159,13 +160,23 @@ static class Program
         var network=clock.Methods.Single(m=>m.Name=="OnPhotonSerializeView").Body.Instructions;
         Check(network.Any(i=>i.Operand is FieldReference f&&f.Name=="m_bFastForward"),"original serialization already carries fast-forward flag");
         foreach(string type in new[]{"SleepAccelerationRuntime","SleepAccelerationPatches"})
-            Check(!Mod(type).Methods.Where(m=>m.HasBody).SelectMany(m=>m.Body.Instructions).Any(i=>i.Operand is MethodReference m&&(m.DeclaringType.Name=="QolPeers"&&m.Name=="Send"||m.Name=="RaiseEvent"||m.Name.Contains("Dialog"))),"sleep logic adds no network message type or confirmation dialog: "+type);
+            Check(!Mod(type).Methods.Where(m=>m.HasBody).SelectMany(m=>m.Body.Instructions).Any(i=>i.Operand is MethodReference m&&(m.DeclaringType.Name=="QolPeers"&&m.Name=="Send"||m.Name=="RaiseEvent")),"sleep logic adds no network message type: "+type);
         var start=Mod("Plugin").Methods.Single(m=>m.Name.EndsWith("IModLifecycle.Start"));Check(start.Body.Instructions.Any(i=>i.Operand is TypeReference t&&t.Name=="SleepAccelerationPatches"),"lifecycle registers sleep patches");
         foreach(var name in new[]{"Initialize","Shutdown","IsHostControlled","SettingValue","ReadLocal","ForceNativeCapacity"})
             Check(Mod("MultiplayerSession").Methods.Single(m=>m.Name==name).Body.Instructions.Any(i=>i.Operand is FieldReference f&&f.Name=="SleepAcceleration"),"shared sleep setting wired through "+name);
         using var json=JsonDocument.Parse(File.ReadAllText(Path.Combine(TestPaths.RepoRoot,"src","TE2_Qol","TE2_Qol.modmenu.json")));
         var setting=json.RootElement.GetProperty("settings").EnumerateArray().Single(s=>s.GetProperty("key").GetString()=="睡觉加速");
         Check(setting.GetProperty("scope").GetString()=="host"&&!setting.GetProperty("default").GetBoolean()&&setting.GetProperty("recommended").GetBoolean(),"menu declares host-controlled sleep default off and recommended on");
+        var strings=json.RootElement.GetProperty("localization").GetProperty("strings");
+        foreach(string key in new[]{"Sleep.ConfirmTitle","Sleep.ConfirmMessage"})foreach(string language in new[]{"zh-CN","en"})
+            Check(!string.IsNullOrEmpty(strings.GetProperty(key).GetProperty(language).GetString()),"solo native prompt has localized text: "+key+"/"+language);
+        var confirm=Game("T17DialogBox").Methods.Single(m=>m.Name=="Confirm").Body.Instructions;
+        int hide=confirm.ToList().FindIndex(i=>i.Operand is MethodReference m&&m.Name=="Hide");
+        int callback=confirm.ToList().FindIndex(i=>i.Operand is FieldReference f&&f.Name=="OnConfirm");
+        Check(hide>=0&&callback>hide,"actual native Confirm hides/releases the pool entry before invoking our callback");
+        var release=Game("T17DialogBoxManager").Methods.Single(m=>m.Name=="ReleaseMe").Body.Instructions;
+        Check(release.Any(i=>i.Operand is MethodReference m&&m.Name=="RemoveAt"),"actual native ReleaseMe removes pending dialog queue entries");
+        Check(Game("Player").Fields.Any(f=>f.Name=="m_StopInteractionTimePressed"&&f.FieldType.FullName=="System.Single"),"modal stop-input guard binds the real native hold timer");
     }
-    static void Main(){Runtime();Boundaries();Guards();SettingsChecks();Native();Console.WriteLine(checks+" sleep/runtime/session/native checks passed (engine/Harmony boundary stubs; no Unity gameplay).");}
+    static void Main(){Runtime();Boundaries();Guards();SettingsChecks();SoloConfirmation();Native();Console.WriteLine(checks+" sleep/runtime/session/native checks passed (engine/Harmony boundary stubs; no Unity gameplay).");}
 }

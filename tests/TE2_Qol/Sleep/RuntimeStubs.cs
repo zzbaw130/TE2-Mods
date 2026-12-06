@@ -59,6 +59,7 @@ public class Gamer
     public enum CharacterSelectionStage {Loading,EnabledInGame}
     public CharacterSelectionStage m_eCharacterSelectionStage=CharacterSelectionStage.EnabledInGame;
     public bool Local=true;
+    public Rewired.Player m_RewiredPlayer=new();
     public bool IsLocal()=>Local;
 }
 public class Player:Character
@@ -66,12 +67,14 @@ public class Player:Character
     public static List<Player> Players=new();
     public Gamer m_Gamer=new();public bool Sleeping=true,Disabled,KnockedOut,m_bIsWantedForSolitary;
     public object m_CharacterStats=new();
+    public int Blocks,Swallows;
+    public void SetBlockInteraction(){Blocks++;}public void SwallowStopInteraction(){Swallows++;}
     public static List<Player> GetAllPlayers()=>Players;
     public bool GetIsDisabled()=>Disabled;public bool GetIsKnockedOut()=>KnockedOut;public bool GetIsSleepingInOwnBed()=>Sleeping;
 }
 public class Room {}
 public class PhotonPlayer {public int ID=1;}
-public static class PhotonNetwork {public static Room room;public static PhotonPlayer masterClient=new();}
+public static class PhotonNetwork {public static Room room;public static PhotonPlayer masterClient=new();public static PhotonPlayer[] otherPlayers=Array.Empty<PhotonPlayer>();}
 public static class T17NetManager {public static bool IsMasterClient=true;}
 public static class UpdateManager {public static float deltaTime=.1f;}
 public class GlobalStart
@@ -97,9 +100,49 @@ public class AICharacter_JobOfficer {public static bool OnTime;public static boo
 public class ObjectiveManager {}
 namespace TE2_Qol
 {
+    internal static class QolText {internal static string T(string key)=>key;}
+    internal static class Plugin {internal static TestLog Log=new();}
+    internal class TestLog {internal int Warnings;internal void LogWarning(string text){Warnings++;}}
     internal static class MultiplayerSession {internal static bool Ready=true;internal static SessionSettings Settings=new(6,12,6,10,1,1,false,false,true);}
     internal static class QolPeers {internal static bool Online,AllSupported=true;}
     internal static class CoordinatedStop {internal static bool Active;}
     internal static class HostProfileResume {internal static bool Active;}
 }
 namespace TE2_ModMenu {public enum PeerSupport {Pending,Supported,Unsupported}}
+namespace UnityEngine {public static class Time {public static int frameCount;}}
+namespace Rewired
+{
+    public class Player
+    {
+        public HashSet<string> Held=new(),Up=new();
+        public bool GetButton(string action)=>Held.Contains(action);public bool GetButtonUp(string action)=>Up.Contains(action);
+    }
+}
+public class T17DialogBox
+{
+    public delegate void DialogEvent(T17DialogBox box);
+    public enum Symbols {Warning}
+    public DialogEvent OnConfirm,OnDecline,OnCancel,OnUpdate;
+    public bool IsActive;
+    public void Initialize(bool confirm,bool decline,bool cancel,string title,string message,string yes,string no,string back,Symbols symbol,bool localTitle,bool localMessage)
+    {OnConfirm=OnDecline=OnCancel=OnUpdate=null;if(T17DialogBoxManager.ThrowInitialize)throw new Exception("UI initialization failed");}
+    public void Show(){T17DialogBoxManager.Queue.Add(this);if(T17DialogBoxManager.AutoShow)T17DialogBoxManager.Flush();}
+    public void Hide(){IsActive=false;T17DialogBoxManager.ReleaseMe(this);}
+    // Matches native ordering: Hide releases the pool entry before reading the callback.
+    public void Confirm(){Hide();OnConfirm?.Invoke(this);}public void Decline(){Hide();OnDecline?.Invoke(this);}public void Cancel(){Hide();OnCancel?.Invoke(this);}
+}
+public class T17DialogBoxManager
+{
+    public static T17DialogBoxManager Instance=new();
+    public static T17DialogBox Box=new();
+    public static List<T17DialogBox> Queue=new();
+    public static bool Other,AutoShow=true,ThrowInitialize,Unavailable,Bound;
+    public static int Requests,Releases;public static Player Target;public static bool Single;
+    public static void Reset(){Instance=new();Box=new();Queue.Clear();Other=ThrowInitialize=Unavailable=Bound=false;AutoShow=true;Requests=Releases=0;Target=null;Single=false;}
+    public static bool HasAnyOpenDialogs()=>Other||Box.IsActive;
+    public static bool HasDialogsForGamer(Gamer gamer)=>gamer!=null&&(Other||Bound);
+    public static T17DialogBox GetDialog(bool single,Player target,bool abovePause)
+    {Requests++;if(Unavailable||Box.IsActive||Queue.Contains(Box))return null;Single=single;Target=target;Bound=true;return Box;}
+    public static void ReleaseMe(T17DialogBox box){Queue.Remove(box);Bound=false;Releases++;}
+    public static void Flush(){foreach(var box in Queue)box.IsActive=true;Queue.Clear();}
+}

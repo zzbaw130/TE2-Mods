@@ -4,6 +4,7 @@
     <Compile Include="$(RepoRoot)src/TE2_Qol/SleepAccelerationRuntime.cs" />
     <Compile Include="$(RepoRoot)src/TE2_Qol/SleepAccelerationPatches.cs" />
     <Compile Include="$(RepoRoot)src/TE2_Qol/SleepRoutineLedger.cs" />
+    <Compile Include="$(RepoRoot)src/TE2_Qol/SoloSleepConfirmation.cs" />
     <Compile Include="$(RepoRoot)src/TE2_Qol/SessionSettings.cs" />
     <Compile Include="$(RepoRoot)src/TE2_Qol/HostProfilePolicy.cs" />
     <Compile Include="../Combat/HarmonyStubs.cs" Link="HarmonyStubs.cs" />
