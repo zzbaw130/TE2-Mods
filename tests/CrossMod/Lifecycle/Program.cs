@@ -104,12 +104,12 @@ class Program
  static void CheckHostResume()
  {
   Check(HostProfilePolicy.CanToggle(true,true)&&HostProfilePolicy.CanToggle(false,false)&&!HostProfilePolicy.CanToggle(true,false),"only the host may toggle QoL in a room");
-  var saved=new SessionSettings(18,24,18,30,.3f,1.75f,true);
+  var saved=new SessionSettings(18,24,18,30,.3f,1.75f,true,true);
   var native=HostProfilePolicy.Effective(saved,true,false,true);
-  Check(native.Backpack==6&&native.Drawer==12&&native.Hidden==6&&native.Potato==10&&native.Search==1&&native.Movement==1&&!native.SharedDesks,"host-disabled and resuming profiles use fully native shared values");
+  Check(native.Backpack==6&&native.Drawer==12&&native.Hidden==6&&native.Potato==10&&native.Search==1&&native.Movement==1&&!native.SharedDesks&&!native.DisableFriendlyFire,"host-disabled and resuming profiles use fully native shared values");
   Check(ReferenceEquals(HostProfilePolicy.Effective(saved,true,false,false),saved),"confirmed capable peers restore the host's saved profile");
   var mixed=HostProfilePolicy.Effective(saved,false,true,false);
-  Check(mixed.Backpack==6&&mixed.Drawer==12&&mixed.Hidden==6&&mixed.Search==saved.Search&&saved.Backpack==18&&saved.Drawer==24,"mixed-room projection never overwrites saved capacity preferences");
+  Check(mixed.Backpack==6&&mixed.Drawer==12&&mixed.Hidden==6&&mixed.Search==saved.Search&&mixed.DisableFriendlyFire&&saved.Backpack==18&&saved.Drawer==24,"mixed-room projection never overwrites saved capacity or combat preferences");
   Check(!HostProfilePolicy.CanRestore(false,new[]{PeerSupport.Supported})&&!HostProfilePolicy.CanRestore(true,new[]{PeerSupport.Pending})&&HostProfilePolicy.CanRestore(true,new[]{PeerSupport.Supported,PeerSupport.Unsupported}),"restoration waits for the new advertisement and resolved capabilities");
   Check(!HostProfilePolicy.Fits(new SessionSettings(6,6,0,10,1,1),6,8,0)&&HostProfilePolicy.Fits(saved,6,12,6),"a smaller saved target is rejected before hiding existing items");
   float offset=NetworkClockLifetime.InitialOffset(200,900);

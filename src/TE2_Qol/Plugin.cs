@@ -21,6 +21,7 @@ namespace TE2_Qol
         internal static ConfigEntry<float> CraftOpacity;
         internal static ConfigEntry<bool> Verbose,SkipIntro,CraftHighlight,SmartStorage;
         internal static ConfigEntry<bool> SharePlayerDesks;
+        internal static ConfigEntry<bool> DisableFriendlyFire;
         private TE2_ModMenu.MenuConfig _menu;
         private static Harmony _harmony;
         private bool _running,_cleanupNeeded;
@@ -37,6 +38,7 @@ namespace TE2_Qol
             var menu=_menu=TE2_ModMenu.MenuApi.Load(this,"TE2_Qol.modmenu.json",Cfg);
             SmartStorage=menu.Get<bool>("工作台","智能存放");
             SharePlayerDesks=menu.Get<bool>("联机","玩家工作台共享");
+            DisableFriendlyFire=menu.Get<bool>("联机","关闭友伤");
             BackpackSlots=menu.Get<int>("容量","背包格数");
             DeskDrawerSlots=menu.Get<int>("容量","工作台格数");
             DeskHiddenSlots=menu.Get<int>("容量","工作台隐藏格数");
@@ -91,6 +93,7 @@ bool save=Cfg.SaveOnConfigSet;Cfg.SaveOnConfigSet=false;
             ApplyPatches(typeof(TrackingJournalPatches));
             ApplyPatches(typeof(ItemTooltipPatches));
             ApplyPatches(typeof(InteractionTimingPatches));
+            ApplyPatches(typeof(FriendlyFirePatches));
             ApplyPatches(typeof(NpcInspectionPatches));ApplyPatches(typeof(NativeMapKeyPatches));
             ApplyPatches(typeof(VendorRecoveryPatches));
             ApplyPatches(typeof(QolLayoutPatches));QolLayoutRefresh.Start();

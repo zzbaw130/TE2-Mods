@@ -19,7 +19,7 @@ namespace TE2_Qol
             if(holdNative)return Native;
             if(allSupported)return saved;
             return new SessionSettings(6,unsupported?12:Math.Min(12,saved.Drawer),unsupported?6:Math.Min(6,saved.Hidden),
-                saved.Potato,saved.Search,saved.Movement,saved.SharedDesks);
+                saved.Potato,saved.Search,saved.Movement,saved.SharedDesks,saved.DisableFriendlyFire);
         }
         internal static bool Fits(SessionSettings target,int backpack,int drawer,int hidden)
         {return backpack<=target.Backpack&&drawer<=target.Drawer&&hidden<=target.Hidden;}

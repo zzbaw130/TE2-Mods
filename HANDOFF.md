@@ -808,3 +808,10 @@ Release构建0警告0错误；Tooltip57项直接执行生产浏览器/输入隔�
 - 用户反馈本轮测试没有问题，明确授权将本地同屏优化分支合回主分支并删除分支，版本保持、不上传。核对main是codex/local-splitscreen-layout的祖先后，将main从95c4407快进到已测试的f7babd2；提交历史完整保留，无冲突，合并后的全部已跟踪内容与已测试分支一致。
 - 已切到main，使用git branch -d删除本地codex/local-splitscreen-layout；没有其他工作树或该分支的远端分支需要处理，未推送、未上传。QoL仍1.37.0、ModMenu仍1.14.0，已安装运行文件继续使用此前测试版，无源码/构建变化，无需重复构建或安装。
 - 仅追加本条合并与用户测试结果记录；既有临时诊断保留，个人release/upload_steam.py的本机修改继续留在工作区，未读取/暂存。后续开发以main为基线，Steam更新仍需用户另行授权，现有Update VDF保留全部待上传改动。
+
+## 2026-12-06：QoL 1.38.0 新增关闭友伤
+- 用户要求模组设置增加“关闭友伤”，队友不能互相锁定且攻击范围内不会误伤。基线main的3e7b7dc，升级QoL为1.38.0；ModMenu保持1.14.0。个人release/upload_steam.py未读取内容、未暂存；不上传/推送，不启动或结束游戏。
+- 新增“联机/关闭友伤”布尔配置，默认false、推荐true、房主控制。接入已有SettingChanged、菜单有效值/只读、房主设置修订、启停/恢复及混合容量投影；访客等待房主参数时不套用个人友伤偏好。会话载荷升级为3并携带此项，能力协议升级qol-gameplay-v4，旧v1/v2存档仍可读取且缺项默认关闭；旧QoL/原版端按已有兼容规则处理，完整锁定/攻击过滤要求双方兼容版本。
+- FriendlyFirePatches在Player.OwnerFixedUpdate两次候选/历史Add及两次鼠标CharacterOwner读取处过滤合作玩家，在原生Attach/高亮之前排除队友；开关启用时用原生DisableTargetElement解除已有队友锁定，SetCharacterTarget也拒绝友方目标。Character.AttackAnimationDoDamageEvent在角色命中候选阶段跳过队友，保留普通/蓄力原生范围、NPC命中及挥空逻辑，避免友方命中带来的耐久消耗；Player/Character.DamageCharacter及网络直达DamageCharacterEvent均设前置保护，避免格挡耗能、击退、伤害、命中音效与震动。玩家身份按Player类型判断，不按服装/角色/本地所有权；覆盖本地同屏与远程合作玩家，NPC、自伤、Versus保留原版。补丁随既有运行Harmony启停，不增加逐帧全场景搜索。
+- 验证：正式net35 Release构建0警告0错误；Combat81、Lifecycle47、配置迁移/SDK53，共181项相关检查通过。生命周期宿主原先缺少当前ModLifecycle所需的输入刷新边界，补齐测试替身后通过，未改ModMenu生产代码。Combat直接运行生产友伤/会话逻辑，并对实际原生IL核对补丁入口、两段过滤及标签/异常边界；另新增Native/verify-friendly-fire.ps1，在隔离x86 .NET Framework进程加载实际游戏/Harmony与本轮QoL，真实类处理器发现7个补丁，两段生产transpiler处理原版指令为574→578及357→358。曾尝试在外部CLR直接安装Unity方法detour，因Unity ECall不受外部CLR支持而失败；最终原生检查只声明补丁发现和transpiler处理通过，不声称实际Unity挂钩/联机或战斗实测通过。游戏内仍由现有ApplyPatches记录实际方法数。
+- README、中英设置说明、测试入口和两份VDF同步；changenote更新为1.38.0并保留自上次成功上传后的全部同屏/布局改动。发行包只有DLL、声明、README和根preview，无个人文件。用户在本轮明确回复“已退出游戏，可以安装”；再次核对无游戏进程后，已将QoL的DLL、声明、README三份文件安装到游戏并逐字节核对，DLL/声明/说明均与正式构建或源文件一致。未改个人配置/存档/日志、订阅选择或无关模组，未上传Steam、未推送。后续请实测键鼠/手柄互锁、队友与NPC同处攻击范围、普通/蓄力、已有锁定切换开关和同屏/双机联机。

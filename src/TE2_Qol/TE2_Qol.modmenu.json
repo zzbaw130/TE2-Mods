@@ -5,6 +5,21 @@
   "configFile": "te2qol.cfg",
   "settings": [
     {
+      "section": "联机",
+      "key": "关闭友伤",
+      "label": "关闭友伤",
+      "type": "bool",
+      "default": false,
+      "recommended": true,
+      "original": false,
+      "description": "开启后合作玩家之间无法互相锁定，攻击范围内也不会命中彼此。支持本地同屏，由房主统一设置；不影响NPC和对战模式。联机双方需使用支持此功能的QoL版本。应用后实时生效。",
+      "scope": "host",
+      "visible": true,
+      "order": 95,
+      "labelKey": "Settings.DisableFriendlyFire.Label",
+      "descriptionKey": "Settings.DisableFriendlyFire.Description"
+    },
+    {
       "section": "工作台",
       "key": "智能存放",
       "label": "智能存放",
@@ -580,6 +595,14 @@
       "Settings.SharedDesks.Label": {
         "zh-CN": "玩家工作台共享",
         "en": "Share player desks"
+      },
+      "Settings.DisableFriendlyFire.Label": {
+        "zh-CN": "关闭友伤",
+        "en": "Disable friendly fire"
+      },
+      "Settings.DisableFriendlyFire.Description": {
+        "zh-CN": "开启后合作玩家之间无法互相锁定，攻击范围内也不会命中彼此。支持本地同屏，由房主统一设置；不影响NPC和对战模式。联机双方需使用支持此功能的QoL版本。应用后实时生效。",
+        "en": "Co-op players cannot lock onto or hit each other, including local split-screen players. Controlled by the host; NPCs and Versus mode are unaffected. All peers need a compatible QoL version. Takes effect when applied."
       },
       "Settings.SharedDesks.Description": {
         "zh-CN": "开启后玩家可以查看彼此的隐藏隔间，并立即打开彼此的工作台。由房主统一设置，不影响NPC工作台。",

@@ -20,6 +20,10 @@ namespace TE2_ModMenu
 {
  public enum PeerSupport{Pending,Supported,Unsupported}
  public static class NetworkApi{public static bool Online;}
+ internal static class BindingStore{internal static int Revision;}
+ internal static class InputApi{internal static void Reset(){}}
+ internal static class KeyboardRuntime{internal static object Log=null;}
+ internal static class BindingRuntime{internal static void RefreshPrompts(){}}
  public class Log{public void LogError(object value){}}
  public static class Plugin{public static Log Log=new();}
  internal class SettingMetadata{internal bool Visible;}
@@ -29,6 +33,7 @@ namespace TE2_ModMenu
  {internal static Dictionary<string,Registration> Owners=new();internal static void Touch(){}internal static Registration Find(string id){return Owners.TryGetValue(id,out var result)?result:null;}}
  public static class MenuApi{public const string PluginId="TE2_ModMenu";}
 }
+namespace Rewired{public static class ReInput{public static bool isReady=false;}}
 namespace UnityEngine
 {
  public static class Time{public static float time,unscaledTime;}
