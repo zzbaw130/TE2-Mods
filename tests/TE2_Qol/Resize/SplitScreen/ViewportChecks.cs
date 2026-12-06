@@ -72,7 +72,7 @@ static class ViewportChecks
                 float pixelsPerMenuUnit=menuNative.width/main.rect.width;
                 var layout=SplitBackpackLayout.Calculate(viewport,menuNative.size,mapNative,capacity,23.238f*pixelsPerMenuUnit,
                     28*pixelsPerMenuUnit,12*pixelsPerMenuUnit,36*pixelsPerMenuUnit,122*pixelsPerMenuUnit,8*pixelsPerMenuUnit);
-                menus.PlacePixels(main,layout.Main,layout.Scale);maps.PlacePixels(map,layout.Map,layout.Scale);
+                menus.PlacePixels(main,layout.Main,layout.Scale);maps.PlacePixels(map,layout.Map,layout.MapScale);
                 var actualMain=PlayerViewport.ScreenBounds(main);var actualMap=PlayerViewport.ScreenBounds(map);
                 check(Inside(viewport,actualMain)&&Inside(viewport,actualMap),"rendered main and minimap remain inside their own half/quarter screen despite different UI cameras and scales");
                 check(Near(actualMain.xMin,layout.Main.xMin)&&Near(actualMain.yMax,layout.Main.yMax)&&Near(actualMain.width,layout.Main.width),"actual projected main bounds match the centered pixel layout, including its top edge");
@@ -80,6 +80,10 @@ static class ViewportChecks
                 var local=PlayerViewport.FromPixels(frame.parent as RectTransform,layout.Backpack.Frame);frame.pivot=new(0,0);frame.localPosition=new(local.xMin,local.yMin,0);frame.sizeDelta=local.size;
                 var actualBag=PlayerViewport.ScreenBounds(frame);
                 check(Inside(viewport,actualBag)&&Near(actualBag.xMin,layout.Backpack.Frame.xMin)&&Near(actualBag.yMax,layout.Backpack.Frame.yMax),"backpack pixel rectangles convert back into its transformed inventory hierarchy exactly");
+                var hand=Node(inventory,new(1,1));var handArea=PlayerViewport.FromPixels(inventory,layout.Backpack.Hand);
+                hand.pivot=new(0,0);hand.localPosition=new(handArea.xMin,handArea.yMin,0);hand.sizeDelta=handArea.size;
+                var actualHand=PlayerViewport.ScreenBounds(hand);
+                check(Inside(viewport,actualHand)&&Near(actualHand.yMax,layout.Backpack.Viewport.yMax)&&Near(actualHand.height,layout.Backpack.Cell),"projected side hand aligns exactly with row-one cells in either player's canvas");
                 check(Near(menus.PixelBoundsOf(main).width,menuNative.width)&&Near(maps.PixelBoundsOf(map).xMin,mapNative.xMin),"pixel placement does not accumulate offsets in the native basis");
                 var translatedAnchor=PlayerViewport.InSpace(inventory,map);var back=PlayerViewport.ToPixels(inventory,translatedAnchor);
                 check(Near(back.xMin,actualMap.xMin)&&Near(back.yMax,actualMap.yMax),"cross-canvas tooltip anchors round-trip through screen pixels correctly");

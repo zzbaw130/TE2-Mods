@@ -11,5 +11,6 @@
     <Compile Include="$(RepoRoot)src/TE2_Qol/PlayerViewport.cs" />
     <Compile Include="$(RepoRoot)src/TE2_Qol/BackpackLayout.cs" />
     <Compile Include="$(RepoRoot)src/TE2_Qol/SplitBackpackLayout.cs" />
+    <Compile Include="$(RepoRoot)src/TE2_Qol/TooltipLayoutGate.cs" />
   </ItemGroup>
 </Project>

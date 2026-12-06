@@ -26,6 +26,8 @@
 
 SplitScreen的JoinDispatchChecks在生产克隆准备逻辑中模拟正在分发的相机事件：先以立即销毁复现ResetTooltip已退订仍被当前通知调用、中断后续选人回调，再验证隐藏/脱离/帧末销毁以及同帧刷新排除。原生DLL元数据检查确认InventoryItem的Start/OnDestroy订阅约定；引擎边界替身不启动Unity。
 
+同一宿主的TooltipFirstLayoutChecks检查生产TooltipLayoutGate的首次显示、重复绑定、递归阻止、物品更换、回收再打开及玩家隔离；用不同父层缩放复现测量前后尺寸不一致，核对最终浮层基准。Resize --split-layout核对生产首次布局/测量/回收接线、手持位与首行对齐、最近格导航及小地图受限时的等比适配；SplitScreen同时核对手持位实际投影到各屏后的上沿与格子尺寸。以上不等于Unity排版或真实手柄实测。
+
 ## 使用
 
 生产DLL引用读src下的bin/Release，游戏引用只读GameDir，不依赖游戏中安装的旧版菜单DLL。原生DLL检查之前先正常构建对应生产项目；需要独立服务器引用的测试也应先构建服务端。

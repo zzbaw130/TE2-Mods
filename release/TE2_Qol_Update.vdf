@@ -3,5 +3,5 @@
   "appid" "641990"
   "publishedfileid" "3850262117"
   "contentfolder" "D:/Escapists2Mod/release/steam/TE2_Qol"
-  "changenote" "1.37.0：修复本地同屏加入选人中断、容量同步及界面越界；优化各屏主面板、背包、小地图、物品提示与手柄导航。"
+  "changenote" "1.37.0：修复本地同屏加入选人中断、容量同步、界面越界及物品提示首次显示异常；优化各屏面板、小地图与手柄导航，手持位对齐背包首行。"
 }

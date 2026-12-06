@@ -20,6 +20,9 @@ static partial class Program
             Check(Math.Abs(layout.Main.xMin-viewport.xMin-2f*middle)<.02f&&Math.Abs(viewport.xMax-layout.Map.xMax-2f*middle)<.02f,"unequal-width main and minimap preserve 2:1:2 horizontal margins");
             Check(Math.Abs(layout.Map.yMax-map.yMax)<.02f,"minimap keeps its native top for each player's viewport");
             Check(bag.Hand.xMin>=bag.Frame.xMax&&bag.Hand.yMax<=bag.Frame.yMax+.01f&&!bag.Hand.Overlaps(layout.Map),"hand occupies the backpack's upper-right side below the minimap");
+            Check(Math.Abs(bag.Hand.yMax-bag.Viewport.yMax)<.01f&&Math.Abs(bag.Hand.height-bag.Cell)<.01f,"side hand matches the first item row rather than the title/frame top");
+            var cells=Enumerable.Range(0,count).Select(i=>new Vector2(bag.Viewport.xMin+bag.Cell*.5f+(i%6)*(bag.Cell+bag.Gap),bag.Viewport.yMax-bag.Cell*.5f-(i/6)*(bag.Cell+bag.Gap))).ToArray();
+            Check(PanelNavigationMath.Closest(cells,Enumerable.Range(0,count).ToList(),bag.Hand.center)==5,"aligned hand returns to the first row's rightmost cell through spatial navigation");
             Check(bag.Rows==(count+5)/6&&bag.Cell>0&&bag.Gap>=0,"row changes keep positive cells and spacing");
         }
         var area=new Rect(0,0,960,1080);var originalMap=new Rect(760,800,160,250);
@@ -32,6 +35,8 @@ static partial class Program
             var fitted=SplitBackpackLayout.Calculate(area,new Vector2(414,405),misplacedMap,18,11.62f,14,12,24,61,4);
             Check(Inside(area,fitted.Main)&&Inside(area,fitted.Map)&&Inside(area,fitted.Backpack.Hand),"an out-of-range native minimap or oversized right column cannot put any fitted object outside the viewport");
             Check(!fitted.Map.Overlaps(fitted.Backpack.Hand),"right-column fallback reserves room for the side hand below the minimap");
+            Check(Math.Abs(fitted.Backpack.Hand.yMax-fitted.Backpack.Viewport.yMax)<.01f,"even a displaced or tall minimap cannot displace the hand from row one");
+            Check(Math.Abs(fitted.Map.width-misplacedMap.width*fitted.MapScale)<.01f&&Math.Abs(fitted.Map.height-misplacedMap.height*fitted.MapScale)<.01f,"map-specific fallback keeps its aspect ratio and actual placement scale consistent");
         }
         Check(SplitBackpackLayout.Calculate(area,new Vector2(0,0),originalMap,18,12,14,12,24,61,4).Backpack.Cell==0,"uninitialized native rectangles defer layout instead of dividing by zero");
         Check(ViewportGeometry.Intersect(new Rect(96,54,1728,972),new Rect(0,0,960,1080)).xMax==960,"left tooltip boundary stops exactly at the split divider");
@@ -52,6 +57,12 @@ static partial class Program
         using var assembly=AssemblyDefinition.ReadAssembly(Path.Combine(TestPaths.RepoRoot,"src/TE2_Qol/bin/Release/TE2_Qol.dll"));
         MethodDefinition Method(string type,string method)=>assembly.MainModule.Types.Single(t=>t.Name==type).Methods.Single(m=>m.Name==method);
         bool Calls(string type,string method,string owner,string name)=>Method(type,method).Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.DeclaringType.Name==owner&&m.Name==name);
+        int CallIndex(string method,string owner,string name)=>Method("ItemTooltipDetails",method).Body.Instructions.ToList().FindIndex(i=>i.Operand is MethodReference m&&m.DeclaringType.Name==owner&&m.Name==name);
+        Check(CallIndex("Initialize","ItemTooltipDetails","ResolveNativeLayout")>=0&&CallIndex("Initialize","ItemTooltipDetails","ResolveNativeLayout")<CallIndex("Initialize","RectState",".ctor"),"first tooltip resolves native layout before recording baseline rectangles");
+        Check(Calls("ItemTooltipDetails","ResolveNativeLayout","Canvas","ForceUpdateCanvases")&&Calls("ItemTooltipDetails","ResolveNativeLayout","LayoutRebuilder","ForceRebuildLayoutImmediate"),"tooltip measurement flushes pending canvas/layout geometry");
+        Check(CallIndex("BindCore","ItemTooltipDetails","PrepareLayoutSpace")>=0&&CallIndex("BindCore","ItemTooltipDetails","PrepareLayoutSpace")<CallIndex("BindCore","NativeRecipeSlotStyle","Read"),"first and reused tooltip cards are measured after preparing the final overlay space");
+        Check(CallIndex("PrepareLayoutSpace","Transform","SetParent")>=0&&CallIndex("PrepareLayoutSpace","Transform","SetParent")<CallIndex("PrepareLayoutSpace","BaseTooltip","SetLocalScaleSplit"),"split tooltip scale is applied in the final parent, rather than preserved from the menu hierarchy");
+        Check(Calls("ItemTooltipDetails","LateUpdate","TooltipLayoutGate","Reconcile")&&Calls("ItemTooltipDetails","SettleInitialLayout","ItemTooltipDetails","RefreshGeometry")&&Calls("ItemTooltipDetails","Release","TooltipLayoutGate","Reset"),"first-display correction runs without navigation and pooled release resets its lifecycle");
         Check(Calls("PlayerViewport","Pixels","CameraManager","GetCameraViewportRects")&&Calls("PlayerViewport","Pixels","CameraManager","GetUsedBindingID")&&!Calls("PlayerViewport","Pixels","Camera","get_pixelRect")&&Calls("PlayerViewport","FromPixels","RectTransformUtility","ScreenPointToLocalPointInRectangle"),"display bounds resolve the native normalized viewport by player binding and never use overscan render-texture pixels");
         Check(Calls("NativeInventoryPanels","LayoutBackpack","SplitBackpackLayout","Calculate")&&Calls("InventoryPaging","Reflow","NativeInventoryPanels","LayoutBackpack"),"all inventory panels use the stacked layout through their shared shell");
         Check(Calls("NativeInventoryPanels","LayoutBackpack","RelativeUiPlacement","PixelBoundsOf")&&Calls("NativeInventoryPanels","LayoutBackpack","RelativeUiPlacement","PlacePixels")&&Calls("NativeInventoryPanels","LayoutBackpack","PlayerViewport","FromPixels"),"menu, HUD minimap and backpack are measured and placed through their own canvas projections in common screen pixels");

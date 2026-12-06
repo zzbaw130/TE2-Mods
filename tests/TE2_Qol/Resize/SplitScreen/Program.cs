@@ -78,6 +78,7 @@ static class Program
         Config(6,one,two,three,four);Check(c.m_MaxSize==6,"six-slot configuration overrides a container whose first recorded size was twelve");Check(prefab.m_MaxSize==99,"asset prefabs are excluded from live scene updates");
         ViewportChecks.Run(Check);
         JoinDispatchChecks.Run(Check);
+        TooltipFirstLayoutChecks.Run(Check);
         Console.WriteLine(checks+" split-screen inventory checks passed (production snapshots/containers/refresh/hooks/viewport/placement; engine boundary stubs, no Unity runtime).");
     }
 }

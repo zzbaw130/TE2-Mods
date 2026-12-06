@@ -129,7 +129,7 @@ namespace TE2_Qol
                 HorizontalInset*nativeScale,CaptionTopInset*nativeScale,CaptionHeight*nativeScale,NativeCell*nativeScale,NativeGap*nativeScale);
             if(layout.Backpack.Cell<=0f)return new BackpackLayout();
             _menuPlacement.PlacePixels(MainPanel,layout.Main,layout.Scale);
-            if(_mapPlacement!=null&&_mapRect!=null)_mapPlacement.PlacePixels(_mapRect,layout.Map,layout.Scale);
+            if(_mapPlacement!=null&&_mapRect!=null)_mapPlacement.PlacePixels(_mapRect,layout.Map,layout.MapScale);
             var bag=layout.Backpack;float factor=PlayerViewport.FromPixels(root,new Rect(0,0,1,1)).width;
             bag.Frame=PlayerViewport.FromPixels(root,bag.Frame);bag.Title=PlayerViewport.FromPixels(root,bag.Title);
             bag.Viewport=PlayerViewport.FromPixels(root,bag.Viewport);bag.Hand=PlayerViewport.FromPixels(root,bag.Hand);

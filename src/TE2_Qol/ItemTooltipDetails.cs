@@ -22,6 +22,7 @@ namespace TE2_Qol
         private float _reclaimedTypeHeight;
         private bool _typeWasActive;
         private readonly ItemTooltipTransition _transition=new ItemTooltipTransition();
+        private readonly TooltipLayoutGate _initialLayout=new TooltipLayoutGate();
         private T17Image _background;
         private CraftTooltipSurface _surface;
         private T17Text _reference;
@@ -100,6 +101,7 @@ namespace TE2_Qol
         {
             if(_ready)return true;
             _tooltip=tooltip;_root=transform as RectTransform;_reference=tooltip.m_ItemType!=null?tooltip.m_ItemType:tooltip.m_ItemName;
+            ResolveNativeLayout();
             if(_reference==null||_root.rect.height<=0f||tooltip.m_PrimaryInputContainer==null)return false;
             _nativeRoot=new RectState(_root);_layoutVersion=QolLayoutRefresh.TooltipVersion;
             _frame=_root.rect;_typeArea=NativeInventoryPanels.BoundsIn(_root,_reference.rectTransform);
@@ -193,6 +195,7 @@ namespace TE2_Qol
             CloseChild();RestoreLayout();
             if(_layoutVersion!=QolLayoutRefresh.TooltipVersion)RefreshNativeGeometry();
             _owner=owner;_item=item;_gamer=gamer;_parent=parent;_anchorRect=anchor;
+            _initialLayout.Open(owner,item);
             _tooltip.SetLocalScaleSplit();
             _craftOwner=parent!=null?parent._craftOwner:craft;
             _ownerRect=owner.transform as RectTransform;_ownerCamera=EventCameraFor(_ownerRect);
@@ -200,6 +203,7 @@ namespace TE2_Qol
             _direction=_craftOwner!=null?ItemTooltipDirection.LowerRight:parent!=null?parent._direction:owner.GetComponentInParent<PlayerInventoryMenu>()!=null?ItemTooltipDirection.UpperLeft
                 :owner.GetComponentInParent<DeskMenu>()!=null?ItemTooltipDirection.LowerRight:ItemTooltipDirection.Automatic;
             _scope=parent!=null?parent._scope:Safe();
+            PrepareLayoutSpace();
             tooltip.SetDelegateToHoldersRewiredId(OwnerRewiredId);
             if(parent==null)
             {
@@ -300,6 +304,7 @@ namespace TE2_Qol
         private void RefreshNativeGeometry()
         {
             _nativeRoot.CopyLayoutTo(_root);_tooltip.SetLocalScaleSplit();
+            ResolveNativeLayout();
             _frame=_root.rect;
             Rect type=NativeInventoryPanels.BoundsIn(_root,_reference.rectTransform);
             Rect title=NativeInventoryPanels.BoundsIn(_root,_tooltip.m_ItemName.rectTransform);
@@ -311,6 +316,25 @@ namespace TE2_Qol
             foreach(var child in _children)if(child.State.Target!=null)
             {child.Area=NativeInventoryPanels.BoundsIn(_root,child.State.Target);child.State=new RectState(child.State.Target);}
             _layoutVersion=QolLayoutRefresh.TooltipVersion;
+        }
+        private void ResolveNativeLayout()
+        {
+            Canvas.ForceUpdateCanvases();
+            LayoutRebuilder.ForceRebuildLayoutImmediate(_root);
+        }
+        private void PrepareLayoutSpace()
+        {
+            // Native DisplayToolTip starts under the scaled menu. Measure cards
+            // only after moving to their final overlay, including on pooled reuse.
+            if(_root.parent!=_scope)_root.SetParent(_scope,true);
+            _tooltip.SetLocalScaleSplit();
+        }
+        private void SettleInitialLayout()
+        {
+            // RefreshGeometry restores native rectangles before flushing layout;
+            // never measure the already expanded custom content as a baseline.
+            _layoutVersion=-1;
+            RefreshGeometry();
         }
         private sealed class OpenLevel{internal int Item,Index=-1;internal bool Ingredient;internal float Scroll,Products;}
         internal void RefreshGeometry()
@@ -503,6 +527,7 @@ namespace TE2_Qol
         }
         internal void Release()
         {
+            _initialLayout.Reset();
             CloseChild();Roots.Remove(this);RestoreLayout();
             if(_craftOwner!=null)_craftOwner.IngredientClosed(this);
             if(_parent!=null&&_parent._child==this){_parent._child=null;_parent._childLink=null;}
@@ -593,6 +618,7 @@ namespace TE2_Qol
             if(_item==null)return;
             if(QolLayoutRefresh.Pending)return;
             if(_owner==null||!_owner.isActiveAndEnabled){Close();return;}
+            if(_parent==null&&_initialLayout.Reconcile(SettleInitialLayout))return;
             if(_footerLayout.DeviceChanged(_gamer)){BindCore(_tooltip,_owner,_item,_gamer,_parent,_anchorRect,_craftOwner);return;}
             if(_parent!=null)return;
             if(_layoutVersion!=QolLayoutRefresh.TooltipVersion)RefreshGeometry();
