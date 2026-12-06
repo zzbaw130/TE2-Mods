@@ -41,6 +41,7 @@ namespace TE2_Qol
         private Vector3 _placementScale;
         private InventoryItem _sourceSlot;
         internal Gamer TrackingGamer {get{return _menu!=null?_menu.CurrentGamer:null;}}
+        internal Transform NativeTooltipParent{get{return _nativeParent;}}
         internal static CraftIngredientNames ControllerRoot(InventoryItem slot)
         {foreach(var view in Active)if(view!=null&&view._sourceSlot==slot&&view.gameObject.activeInHierarchy)return view;return null;}
         internal void ControllerCards(List<ItemTooltipCard> result)
@@ -135,7 +136,7 @@ namespace TE2_Qol
             Clear();
             if(_layoutVersion!=QolLayoutRefresh.TooltipVersion)RefreshNativeGeometry();
             _recipe=recipe;if(recipe==null)return;
-            _tooltip.SetLocalScaleSplit();
+            TooltipNativeSpace.Place(_tooltip,_nativeParent,_safe,TrackingGamer!=null?TrackingGamer.m_PlayerObject:null);
             if(!Active.Contains(this))Active.Add(this);
             float height=0f;bool known=!recipe.m_bHidden||recipe.m_bDiscovered;
             for(int i=0;i<_labels.Length;i++)
@@ -283,7 +284,7 @@ namespace TE2_Qol
         }
         private void RefreshNativeGeometry()
         {
-            _nativeRect.CopyLayoutTo(_root);_tooltip.SetLocalScaleSplit();_frame=_root.rect;
+            _nativeRect.CopyLayoutTo(_root);_frame=_root.rect;
             for(int i=0;i<_slots.Length;i++)_icons[i]=NativeInventoryPanels.BoundsIn(_root,_slots[i].transform as RectTransform);
             _footerBounds=NativeInventoryPanels.BoundsIn(_root,_footer);
             foreach(var child in _children)if(child.State.Target!=null)

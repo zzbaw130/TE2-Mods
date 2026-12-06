@@ -40,14 +40,42 @@ static class ViewportChecks
         check(PlayerViewport.Pixels(one)==new Rect(0,0,960,1080)&&PlayerViewport.Pixels(two)==new Rect(960,0,960,1080),"1920x1080 display halves stay 960 pixels wide despite 2304x1296 player render textures");
         check(PlayerViewport.Bounds(canvas,two)==new Rect(0,-540,960,1080),"overscan cannot enlarge the right player's UI bounds or move its origin to 1152 pixels");
         cameras.DisplayViewports=new[]{new Rect(0,0,.5f,1),new Rect(.5f,0,.5f,.5f),new Rect(.5f,.5f,.5f,.5f)};cameras.ActiveBindings=new[]{29,11,42};
-        check(PlayerViewport.Pixels(two)==new Rect(0,0,960,1080)&&PlayerViewport.Pixels(one)==new Rect(960,0,960,540),"native display order and nonconsecutive active bindings determine asymmetric three-player areas");
+        check(PlayerViewport.Pixels(two)==new Rect(0,0,960,1080)&&PlayerViewport.Pixels(one)==new Rect(960,540,960,540),"native top-origin compositor rectangles map the second active binding to the upper right screen");
         var third=new GameObject().AddComponent<Player>();third.m_PlayerCameraManagerBindingID=42;
-        check(PlayerViewport.Pixels(third)==new Rect(960,540,960,540),"display assignment works before a newly assigned player's render camera is ready");
+        check(PlayerViewport.Pixels(third)==new Rect(960,0,960,540),"display assignment maps the third binding to the lower right even before its render camera is ready");
         Screen.width=1280;Screen.height=720;
-        check(PlayerViewport.Pixels(one)==new Rect(640,0,640,360),"display resolution changes rescale the normalized viewport independently of existing render-target dimensions");
+        check(PlayerViewport.Pixels(one)==new Rect(640,360,640,360),"display resolution changes rescale the upper viewport independently of render-target dimensions");
         Screen.width=1920;Screen.height=1080;
+        SplitTransitions(check);
         cameras.DisplayViewports=null;cameras.ActiveBindings=null;
         CrossCanvas(check);
+    }
+    private static void SplitTransitions(Action<bool,string> check)
+    {
+        var cameras=CameraManager.Current;
+        var players=new[]{11,29,42,77}.Select(id=>{var p=new GameObject().AddComponent<Player>();p.m_PlayerCameraManagerBindingID=id;return p;}).ToArray();
+        foreach(int count in new[]{2,3,4,3,2}){
+            cameras.Count=count;cameras.ActiveBindings=new[]{11,29,42,77}.Take(count).ToArray();
+            // Exact ordering from CameraManager.SetCameraViewportRects (top origin).
+            cameras.DisplayViewports=count==2?new[]{new Rect(0,0,.5f,1),new Rect(.5f,0,.5f,1)}:
+                count==3?new[]{new Rect(0,0,.5f,1),new Rect(.5f,0,.5f,.5f),new Rect(.5f,.5f,.5f,.5f)}:
+                new[]{new Rect(0,0,.5f,.5f),new Rect(.5f,0,.5f,.5f),new Rect(0,.5f,.5f,.5f),new Rect(.5f,.5f,.5f,.5f)};
+            var expected=count==2?new[]{new Rect(0,0,960,1080),new Rect(960,0,960,1080)}:
+                count==3?new[]{new Rect(0,0,960,1080),new Rect(960,540,960,540),new Rect(960,0,960,540)}:
+                new[]{new Rect(0,540,960,540),new Rect(960,540,960,540),new Rect(0,0,960,540),new Rect(960,0,960,540)};
+            check(PlayerViewport.Changed()&&!PlayerViewport.Changed(),"each 2/3/4 player transition invalidates geometry exactly once");
+            for(int i=0;i<count;i++){
+                var actual=PlayerViewport.Pixels(players[i]);
+                check(actual==expected[i],"player binding resolves to the correct top/bottom screen, not merely an in-range quarter");
+                foreach(int capacity in new[]{12,18,24}){
+                    var layout=SplitBackpackLayout.Calculate(actual,new(579.6f,567.34f),new(actual.xMax-240,actual.yMax-320,220,280),capacity,16,20,12,25,85,5);
+                    bool Inside(Rect r)=>r.xMin>=expected[i].xMin-.01f&&r.xMax<=expected[i].xMax+.01f&&r.yMin>=expected[i].yMin-.01f&&r.yMax<=expected[i].yMax+.01f;
+                    check(Inside(layout.Main)&&Inside(layout.Map)&&Inside(layout.Backpack.Frame)&&Inside(layout.Backpack.Hand),"main/backpack/map/hand all fit the player's actual row after changing local player count");
+                }
+            }
+        }
+        cameras.ActiveBindings=new[]{29,11};
+        check(PlayerViewport.Changed()&&!PlayerViewport.Changed()&&PlayerViewport.Pixels(players[0]).xMin==960,"binding reorder invalidates layout even when rectangle values do not change");
     }
     private static void CrossCanvas(Action<bool,string> check,bool sharedCamera=false)
     {

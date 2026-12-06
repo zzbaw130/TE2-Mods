@@ -5,6 +5,7 @@ namespace TE2_Qol
     internal static class PlayerViewport
     {
         private static Rect[] _last=new Rect[0];
+        private static int[] _lastBindings=new int[0];
         internal static bool Split(Player player)
         {var cameras=CameraManager.GetInstance();return player!=null&&cameras!=null&&cameras.GetUsedCameraCount(false)>1;}
         internal static bool Changed()
@@ -12,8 +13,12 @@ namespace TE2_Qol
             var cameras=CameraManager.GetInstance();var current=cameras!=null?cameras.GetCameraViewportRects():null;
             if(current==null)return false;
             bool changed=current.Length!=_last.Length;
-            if(!changed)for(int i=0;i<current.Length;i++)if(current[i]!=_last[i]){changed=true;break;}
-            if(changed)_last=(Rect[])current.Clone();return changed;
+            if(!changed)for(int i=0;i<current.Length;i++)if(current[i]!=_last[i]||(int)cameras.GetUsedBindingID(i)!=_lastBindings[i]){changed=true;break;}
+            if(changed){
+                _last=(Rect[])current.Clone();_lastBindings=new int[current.Length];
+                for(int i=0;i<current.Length;i++)_lastBindings[i]=(int)cameras.GetUsedBindingID(i);
+            }
+            return changed;
         }
         internal static Rect Pixels(Player player)
         {
@@ -23,7 +28,7 @@ namespace TE2_Qol
                 // that texture's pixels, not the final display used by the UI.
                 var viewports=cameras.GetCameraViewportRects();
                 if(viewports!=null)for(int i=0;i<viewports.Length;i++)
-                    if(cameras.GetUsedBindingID(i)==player.m_PlayerCameraManagerBindingID)return DisplayPixels(viewports[i]);
+                    if(cameras.GetUsedBindingID(i)==player.m_PlayerCameraManagerBindingID)return DisplayPixels(FromComposite(viewports[i]));
                 var camera=cameras.GetCamera(player.m_PlayerCameraManagerBindingID);
                 if(camera!=null)return DisplayPixels(camera.rect);
             }
@@ -31,6 +36,13 @@ namespace TE2_Qol
         }
         private static Rect DisplayPixels(Rect normalized)
         {return new Rect(normalized.x*Screen.width,normalized.y*Screen.height,normalized.width*Screen.width,normalized.height*Screen.height);}
+        private static Rect FromComposite(Rect rect)
+        {
+            // CameraManager's fixed rectangles use a top-left origin for the
+            // compositor; RectTransformUtility screen points use bottom-left.
+            // Half screens conceal this difference; 3/4 player rows do not.
+            return new Rect(rect.x,1f-rect.yMax,rect.width,rect.height);
+        }
         internal static Camera CameraFor(RectTransform rect)
         {
             var canvas=rect.GetComponentInParent<Canvas>();if(canvas==null)return null;

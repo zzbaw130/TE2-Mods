@@ -61,9 +61,13 @@ static partial class Program
         Check(CallIndex("Initialize","ItemTooltipDetails","ResolveNativeLayout")>=0&&CallIndex("Initialize","ItemTooltipDetails","ResolveNativeLayout")<CallIndex("Initialize","RectState",".ctor"),"first tooltip resolves native layout before recording baseline rectangles");
         Check(Calls("ItemTooltipDetails","ResolveNativeLayout","Canvas","ForceUpdateCanvases")&&Calls("ItemTooltipDetails","ResolveNativeLayout","LayoutRebuilder","ForceRebuildLayoutImmediate"),"tooltip measurement flushes pending canvas/layout geometry");
         Check(CallIndex("BindCore","ItemTooltipDetails","PrepareLayoutSpace")>=0&&CallIndex("BindCore","ItemTooltipDetails","PrepareLayoutSpace")<CallIndex("BindCore","NativeRecipeSlotStyle","Read"),"first and reused tooltip cards are measured after preparing the final overlay space");
-        Check(CallIndex("PrepareLayoutSpace","Transform","SetParent")>=0&&CallIndex("PrepareLayoutSpace","Transform","SetParent")<CallIndex("PrepareLayoutSpace","BaseTooltip","SetLocalScaleSplit"),"split tooltip scale is applied in the final parent, rather than preserved from the menu hierarchy");
+        Check(Calls("ItemTooltipDetails","PrepareLayoutSpace","TooltipNativeSpace","Place")&&Calls("CraftIngredientNames","SetRecipe","TooltipNativeSpace","Place"),"item/nested and crafting tooltips share original native-parent scale before overlay placement");
+        var nativeSpace=Method("TooltipNativeSpace","Place").Body.Instructions.ToList();
+        int split=nativeSpace.FindIndex(i=>i.Operand is MethodReference m&&m.Name=="SetLocalScaleSplit");
+        Check(split>0&&nativeSpace.Take(split).Any(i=>i.Operand is MethodReference m&&m.Name=="SetParent")&&nativeSpace.Skip(split+1).Any(i=>i.Operand is MethodReference m&&m.Name=="SetParent"),"production applies native split scale between restoring the original parent and preserving world scale into the overlay");
         Check(Calls("ItemTooltipDetails","LateUpdate","TooltipLayoutGate","Reconcile")&&Calls("ItemTooltipDetails","SettleInitialLayout","ItemTooltipDetails","RefreshGeometry")&&Calls("ItemTooltipDetails","Release","TooltipLayoutGate","Reset"),"first-display correction runs without navigation and pooled release resets its lifecycle");
         Check(Calls("PlayerViewport","Pixels","CameraManager","GetCameraViewportRects")&&Calls("PlayerViewport","Pixels","CameraManager","GetUsedBindingID")&&!Calls("PlayerViewport","Pixels","Camera","get_pixelRect")&&Calls("PlayerViewport","FromPixels","RectTransformUtility","ScreenPointToLocalPointInRectangle"),"display bounds resolve the native normalized viewport by player binding and never use overscan render-texture pixels");
+        Check(Calls("PlayerViewport","Pixels","PlayerViewport","FromComposite")&&Calls("PlayerViewport","Changed","CameraManager","GetUsedBindingID"),"compositor top-origin rows convert to UI bottom-origin and binding reorder invalidates geometry");
         Check(Calls("NativeInventoryPanels","LayoutBackpack","SplitBackpackLayout","Calculate")&&Calls("InventoryPaging","Reflow","NativeInventoryPanels","LayoutBackpack"),"all inventory panels use the stacked layout through their shared shell");
         Check(Calls("NativeInventoryPanels","LayoutBackpack","RelativeUiPlacement","PixelBoundsOf")&&Calls("NativeInventoryPanels","LayoutBackpack","RelativeUiPlacement","PlacePixels")&&Calls("NativeInventoryPanels","LayoutBackpack","PlayerViewport","FromPixels"),"menu, HUD minimap and backpack are measured and placed through their own canvas projections in common screen pixels");
         Check(Calls("PlayerViewport","CameraFor","Canvas","get_rootCanvas")&&Calls("RelativeUiPlacement","PlacePixels","PlayerViewport","MovePixels")&&Calls("PlayerViewport","MovePixels","RectTransformUtility","ScreenPointToWorldPointInRectangle"),"effective root canvas camera and inverse screen projection control physical displacement");
@@ -73,6 +77,18 @@ static partial class Program
         using var native=AssemblyDefinition.ReadAssembly(Path.Combine(TestPaths.GameRoot,"TheEscapists2_Data/Managed/Assembly-CSharp.dll"));
         var overscan=native.MainModule.Types.Single(t=>t.Name=="OverscanCamera").Methods.Single(m=>m.Name=="Build");
         Check(overscan.Body.Instructions.Any(i=>i.Operand is float value&&Math.Abs(value-1.2f)<.001f)&&overscan.Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.Name=="set_targetTexture"),"installed game really renders player cameras to a 1.2x overscan texture");
+        List<Rect> Rects(string name){
+            var code=native.MainModule.Types.Single(t=>t.Name=="CameraManager").Methods.Single(m=>m.Name==name).Body.Instructions;var result=new List<Rect>();
+            for(int i=4;i<code.Count;i++)if(code[i].Operand is MethodReference m&&m.DeclaringType.FullName=="UnityEngine.Rect"&&m.Name==".ctor"&&Enumerable.Range(i-4,4).All(j=>code[j].Operand is float))
+                result.Add(new Rect((float)code[i-4].Operand,(float)code[i-3].Operand,(float)code[i-2].Operand,(float)code[i-1].Operand));
+            return result;
+        }
+        var composite=Rects("SetCameraViewportRects");var cameraRows=Rects("GameCamerasUpdate");
+        Check(composite.Count>=10&&cameraRows.Count>=9&&composite.Contains(new Rect(.5f,0,.5f,.5f))&&cameraRows.Contains(new Rect(.5f,.5f,.5f,.5f)),"installed native compositor and camera layout expose different row origins, not render-texture pixel dimensions");
+        Check(composite[4]==new Rect(.5f,0,.5f,.5f)&&cameraRows[3]==new Rect(.5f,.5f,.5f,.5f),"native three-player second binding is compositor y=0 but UI/camera y=.5, matching the transition fixture");
+        var hints=Method("ItemActionHints",".ctor").Body.Instructions.ToList();
+        int initializeOverrides=hints.FindIndex(i=>i.Operand is FieldReference f&&f.Name=="m_PlatformOverrides"&&i.OpCode==Mono.Cecil.Cil.OpCodes.Stfld);
+        Check(initializeOverrides>=0&&hints.Take(initializeOverrides).Any(i=>i.Operand is MethodReference m&&m.Name=="SetActive"),"runtime tooltip labels initialize native platform override storage while inactive, before OnEnable");
         Console.WriteLine(count+" split layout checks passed (viewport/stacking/side hand/navigation/native wiring; no Unity runtime).");
     }
 }

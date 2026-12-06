@@ -196,7 +196,6 @@ namespace TE2_Qol
             if(_layoutVersion!=QolLayoutRefresh.TooltipVersion)RefreshNativeGeometry();
             _owner=owner;_item=item;_gamer=gamer;_parent=parent;_anchorRect=anchor;
             _initialLayout.Open(owner,item);
-            _tooltip.SetLocalScaleSplit();
             _craftOwner=parent!=null?parent._craftOwner:craft;
             _ownerRect=owner.transform as RectTransform;_ownerCamera=EventCameraFor(_ownerRect);
             _anchorCamera=EventCameraFor(_anchorRect);
@@ -303,7 +302,7 @@ namespace TE2_Qol
         }
         private void RefreshNativeGeometry()
         {
-            _nativeRoot.CopyLayoutTo(_root);_tooltip.SetLocalScaleSplit();
+            _nativeRoot.CopyLayoutTo(_root);
             ResolveNativeLayout();
             _frame=_root.rect;
             Rect type=NativeInventoryPanels.BoundsIn(_root,_reference.rectTransform);
@@ -324,10 +323,8 @@ namespace TE2_Qol
         }
         private void PrepareLayoutSpace()
         {
-            // Native DisplayToolTip starts under the scaled menu. Measure cards
-            // only after moving to their final overlay, including on pooled reuse.
-            if(_root.parent!=_scope)_root.SetParent(_scope,true);
-            _tooltip.SetLocalScaleSplit();
+            var nativeParent=_craftOwner!=null?_craftOwner.NativeTooltipParent:_owner.transform.parent;
+            TooltipNativeSpace.Place(_tooltip,nativeParent,_scope,_gamer!=null?_gamer.m_PlayerObject:null);
         }
         private void SettleInitialLayout()
         {

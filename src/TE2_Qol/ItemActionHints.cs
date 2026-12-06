@@ -17,7 +17,11 @@ namespace TE2_Qol
             _root=existing!=null?existing as RectTransform:UiFactory.Node("TE2_ItemActionHints",parent).transform as RectTransform;
             for(int i=0;i<_labels.Length;i++){
                 var child=_root.Find(i.ToString());var go=child!=null?child.gameObject:UiFactory.Node(i.ToString(),_root);
+                // Native serialized texts have this list; fresh runtime labels
+                // must initialize it before T17Text.OnEnable reads Count.
+                go.SetActive(false);
                 var text=UiFactory.Text(go,reference.font,string.Empty,reference.fontSize,reference.color,TextAnchor.UpperLeft);
+                if(text.m_PlatformOverrides==null)text.m_PlatformOverrides=new System.Collections.Generic.List<T17Text.PlatformOverride>();
                 text.fontStyle=reference.fontStyle;text.lineSpacing=reference.lineSpacing;
                 text.horizontalOverflow=HorizontalWrapMode.Wrap;text.verticalOverflow=VerticalWrapMode.Overflow;
                 text.SetGetRewiredIndexDelegate(delegate{return _gamer!=null&&_gamer.m_RewiredPlayer!=null?_gamer.m_RewiredPlayer.id:0;});

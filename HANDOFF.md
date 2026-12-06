@@ -756,3 +756,12 @@ Release构建0警告0错误；Tooltip57项直接执行生产浏览器/输入隔�
 - 仅分屏扩容上下布局中，手持位上沿改为背包Viewport首行上沿，格子尺寸一致；两种摇杆继续复用实际几何距离导航，手持位向左优先返回首行最右格。极端狭窄/地图过高时，保持手持位首行位置并单独等比适配地图到其上方，横向继续按最终主面板/地图宽度分配2:1:2。普通可容纳的地图保留原顶部；单人/6格布局不变。
 - 验证：Release及相关测试构建0警告0错误；布局/首次显示接线361、生产分屏/事件/视口/首次显示生命周期582、手柄导航114、原布局37、刷新39、tooltip190，共1323项离线检查通过。新增父层缩放差异反例、无需焦点事件的单次校正/回收/玩家隔离，以及各屏实际投影后的手持位首行对齐与最近格导航检查。均不等于Unity排版或真实手柄实测。说明与Update VDF累计更新。
 - 安装：再次确认无游戏进程后，从release/steam/TE2_Qol安装DLL、声明、README共3份运行文件，逐字节核对一致且DLL与Release构建一致。未改配置/日志/存档，未启动/结束游戏；不合并、不上传、不推送。请用户优先测试刚打开界面不移动焦点时的提示，以及不同背包行数下的手持位首行对齐。
+
+## 2026-12-06：恢复原版tooltip缩放并纠正三四人上下视口
+- 基线cd73ade，继续codex/local-splitscreen-layout，main仍95c4407；QoL仍1.37.0、ModMenu仍1.14.0，不合并/上传/推送。个人release/upload_steam.py未读取/暂存；原有HUD使用和split layout日志保留。
+- 用户实测首次排版稳定，但提示及文字明显变大，第三人加入后工作台跨到另一玩家屏幕。确认上轮PrepareLayoutSpace在移入SafeZone后调用SetLocalScaleSplit，仅恢复原生局部比例、丢掉菜单父层的IGM比例，导致提示整体放大。新增TooltipNativeSpace严格沿用InventoryItem.DisplayToolTip的顺序：回到原属菜单父层、设当前玩家绑定、调用原生SetLocalScaleSplit，再用SetParent(true)保持实际尺寸移入浮层。每次绑定重新从当前原生父层计算，不继承对象池上次适配尺寸。物品、多级/制作材料详情和CraftIngredientNames共用，后者使用原始制作tooltip父层，避免嵌套反复乘缩放。现有适配仅在扩展内容超屏时继续缩小，不放大原版比例；初次校正和首行手持位保留。
+- 确认第二处原因：CameraManager.SetCameraViewportRects返回合成器顶部原点矩形，GameCamerasUpdate给实际相机/UI的矩形是底部原点。三人时BETA在合成器y=0，但真实屏幕是右上(y=.5)，GAMMA相反；四人也按同样方式翻转。旧PlayerViewport未转换，日志确实把BETA认成右下、GAMMA认成右上，布局数学虽在其错误视口内，仍跨入其他玩家区域。现在仅对合成器矩形做y=1-yMax转换，Camera.rect初始化回退保持其原本底部原点；继续用显示像素、不用超扫描pixelRect。Changed同时比较活动绑定，覆盖矩形未变但玩家换位的刷新。
+- 顺带修正output_log.txt中ItemActionHints.Measure触发的T17Text.SetPlatformOverrides空引用：新建提示文字在非激活状态初始化m_PlatformOverrides后再由Measure启用，不修改原版已有字段或通用UiFactory。
+- 检查改进：旧边界替身SetParent(true)未保持世界缩放，无法发现前轮放大问题，现已纠正平移/缩放语义。直接编译生产TooltipNativeSpace，与原版父层调用结果比较提示及文字尺寸，覆盖1/2/3/4人、反向恢复和多次回收/适配。视口检查使用原版真实上下顺序和非连续绑定，覆盖2→3→4→3→2及重排，每个所属区域再检查主面板/背包/地图/手持位边界；原生DLL元数据额外核对两套坐标的差异，不再只检验任意半屏中的范围。
+- 验证：Release和修改的检查项目均0警告0错误；分屏/原版缩放/事件与投影734、布局/原生接线366、手柄导航114、原布局37、刷新39、tooltip190，共1480项离线检查通过。README和Update VDF累计更新；不等于Unity真实渲染/手柄实测。
+- 安装：确认无游戏进程后安装QoL DLL、声明、README三份运行文件，逐字节核对且DLL与Release构建一致，未改配置/日志/存档、未启动/结束游戏。待用户实测双人提示大小、加入第三/第四人后每屏工作台/随身/交互界面与tooltip所属区域。

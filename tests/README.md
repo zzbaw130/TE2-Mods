@@ -26,7 +26,7 @@
 
 SplitScreen的JoinDispatchChecks在生产克隆准备逻辑中模拟正在分发的相机事件：先以立即销毁复现ResetTooltip已退订仍被当前通知调用、中断后续选人回调，再验证隐藏/脱离/帧末销毁以及同帧刷新排除。原生DLL元数据检查确认InventoryItem的Start/OnDestroy订阅约定；引擎边界替身不启动Unity。
 
-同一宿主的TooltipFirstLayoutChecks检查生产TooltipLayoutGate的首次显示、重复绑定、递归阻止、物品更换、回收再打开及玩家隔离；用不同父层缩放复现测量前后尺寸不一致，核对最终浮层基准。Resize --split-layout核对生产首次布局/测量/回收接线、手持位与首行对齐、最近格导航及小地图受限时的等比适配；SplitScreen同时核对手持位实际投影到各屏后的上沿与格子尺寸。以上不等于Unity排版或真实手柄实测。
+同一宿主的TooltipFirstLayoutChecks检查生产TooltipLayoutGate的首次显示、重复绑定、递归阻止、物品更换、回收再打开及玩家隔离；直接编译TooltipNativeSpace，与原版“在菜单父层应用SetLocalScaleSplit”的结果比较，检查单/双/三/四人、反复复用时提示和文字尺寸完全一致。Transform替身的SetParent(true)保留实际位置和继承缩放，明确反证在浮层重设局部缩放会放大提示。Resize --split-layout核对生产首次布局/测量/回收接线、手持位与首行对齐、最近格导航及小地图受限时的等比适配；SplitScreen同时核对手持位实际投影到各屏后的上沿与格子尺寸。视口场景按原生SetCameraViewportRects与GameCamerasUpdate的真实上下顺序检查2→3→4→3→2、绑定重排和各屏主面板/背包/地图/手持位边界，并核对原生DLL中的坐标差异，避免仅验证公式范围而认错所属屏幕。以上不等于Unity排版或真实手柄实测。
 
 ## 使用
 

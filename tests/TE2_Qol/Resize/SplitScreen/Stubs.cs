@@ -32,7 +32,11 @@ namespace UnityEngine
         public Vector3 TransformPoint(Vector3 value){var p=localPosition+new Vector3(value.x*localScale.x,value.y*localScale.y,value.z*localScale.z);return parent!=null?parent.TransformPoint(p):p;}
         public Vector3 InverseTransformPoint(Vector3 value){var p=(parent!=null?parent.InverseTransformPoint(value):value)-localPosition;return new(p.x/localScale.x,p.y/localScale.y,p.z/localScale.z);}
         public Vector3 TransformVector(Vector3 value)=>TransformPoint(value)-TransformPoint(new());
-        public void SetParent(Transform value,bool world){_parent?.Children.Remove(this);_parent=value;value?.Children.Add(this);}
+        public void SetParent(Transform value,bool world){
+            var point=position;var scale=TransformVector(new(1,1,1));
+            _parent?.Children.Remove(this);_parent=value;value?.Children.Add(this);
+            if(world){position=point;var inherited=value!=null?value.TransformVector(new(1,1,1)):new Vector3(1,1,1);localScale=new(scale.x/inherited.x,scale.y/inherited.y,scale.z/inherited.z);}
+        }
         public int GetSiblingIndex()=>_parent?.Children.IndexOf(this)??0;
         public void SetSiblingIndex(int value){if(_parent==null)return;var siblings=_parent.Children;siblings.Remove(this);siblings.Insert(Math.Min(value,siblings.Count),this);}
     }
@@ -129,6 +133,13 @@ public class PlayerInventoryHUD:BaseMenu
 public class DeskMenu:BaseMenu{public void RefreshAllSlotsWithCurrentContainer(){TE2_Qol.Trace.Add("desk");}}
 public class Player:Character{public int m_PlayerCameraManagerBindingID;}
 public class Gamer{public Player m_PlayerObject;}
+public class BaseTooltip:UnityEngine.Component
+{
+    public int Binding;public UnityEngine.Transform ScaleParent;
+    public UnityEngine.Vector3 Full=new(1,1,1),Half=new(.8f,.8f,1),Quarter=new(.6f,.6f,1);
+    public void SetCameraBinding(int binding){Binding=binding;}
+    public void SetLocalScaleSplit(){ScaleParent=transform.parent;int count=CameraManager.Current.Count;transform.localScale=count==1?Full:count==2||count==3&&Binding==1?Half:Quarter;}
+}
 public class Character:UnityEngine.Component{}
 public class DeskInteraction:UnityEngine.Component{public Character Owner;public Character GetOwner()=>Owner;}
 public class ItemContainer:UnityEngine.Component
@@ -145,7 +156,7 @@ public class CameraManager
     public Action OnTargetsUpdated;
     public static CameraManager GetInstance()=>Current;public int GetUsedCameraCount(bool any)=>Count;public UnityEngine.Camera GetCamera(int binding)=>Cameras.GetValueOrDefault(binding);
     public int GetUsedBindingID(int index)=>ActiveBindings!=null?ActiveBindings[index]:Cameras.Keys.OrderBy(x=>x).ElementAt(index);
-    public UnityEngine.Rect[] GetCameraViewportRects()=>DisplayViewports??Cameras.OrderBy(x=>x.Key).Select(x=>{var r=x.Value.pixelRect;return new UnityEngine.Rect(r.x/UnityEngine.Screen.width,r.y/UnityEngine.Screen.height,r.width/UnityEngine.Screen.width,r.height/UnityEngine.Screen.height);}).ToArray();
+    public UnityEngine.Rect[] GetCameraViewportRects()=>DisplayViewports??Cameras.OrderBy(x=>x.Key).Select(x=>{var r=x.Value.pixelRect;return new UnityEngine.Rect(r.x/UnityEngine.Screen.width,1-r.yMax/UnityEngine.Screen.height,r.width/UnityEngine.Screen.width,r.height/UnityEngine.Screen.height);}).ToArray();
 }
 public class HUDMenuFlow{public class PlayerHUDData{public UnityEngine.Canvas m_ParentObject;}public List<PlayerHUDData> m_PlayersHUDData=new();}
 public class InGameMenuFlow{public class PlayerIGMData{public UnityEngine.Canvas m_ParentObject;}public List<PlayerIGMData> m_PlayersIGMData=new();}
