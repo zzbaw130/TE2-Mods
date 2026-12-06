@@ -6,6 +6,21 @@
   "settings": [
     {
       "section": "联机",
+      "key": "睡觉加速",
+      "label": "睡觉加速",
+      "type": "bool",
+      "default": false,
+      "recommended": true,
+      "original": false,
+      "description": "全员躺在各自床上时自动加速，无需确认；早晨第一次点名期间禁止加速，结束后仍全员在床则自动继续。有人起床立即停止。豁免加速涉及时段的缺席、工作失败及点名搜桌，期间暂停已接任务推进。正常熄灯睡眠保持原版。由房主设置，需全员使用兼容QoL；混合原版房间、限时运输关卡、对战及封锁期间不启用。",
+      "scope": "host",
+      "visible": true,
+      "order": 95,
+      "labelKey": "Settings.SleepAcceleration.Label",
+      "descriptionKey": "Settings.SleepAcceleration.Description"
+    },
+    {
+      "section": "联机",
       "key": "关闭友伤",
       "label": "关闭友伤",
       "type": "bool",
@@ -599,6 +614,18 @@
       "Settings.DisableFriendlyFire.Label": {
         "zh-CN": "关闭友伤",
         "en": "Disable friendly fire"
+      },
+      "Settings.SleepAcceleration.Label": {
+        "zh-CN": "睡觉加速",
+        "en": "Sleep fast-forward"
+      },
+      "Sleep.UnsupportedRoom": {
+        "zh-CN": "睡觉加速暂不可用：需全员使用兼容QoL，并完成能力确认。原版熄灯睡眠不受影响。",
+        "en": "Sleep fast-forward is unavailable until every peer confirms a compatible QoL version. Native night sleep is unaffected."
+      },
+      "Settings.SleepAcceleration.Description": {
+        "zh-CN": "全员躺在各自床上时自动加速，无需确认；早晨第一次点名期间禁止加速，结束后仍全员在床则自动继续。有人起床立即停止。豁免加速涉及时段的缺席、工作失败及点名搜桌，期间暂停已接任务推进。正常熄灯睡眠保持原版。由房主设置，需全员使用兼容QoL；混合原版房间、限时运输关卡、对战及封锁期间不启用。",
+        "en": "Automatically fast-forward while everyone sleeps in their own bed, without confirmation. Stops throughout morning roll call and resumes afterward if everyone stays in bed. Anyone getting up stops it. Skipped routines do not cause absence penalties, job failures or roll-call desk searches; active quest progression is paused. Native night sleep is unchanged. Host-controlled; requires compatible QoL on every peer. Unavailable in mixed vanilla rooms, timed/transport prisons, Versus and lockdown."
       },
       "Settings.DisableFriendlyFire.Description": {
         "zh-CN": "开启后合作玩家之间无法互相锁定，攻击范围内也不会命中彼此。支持本地同屏，由房主统一设置；不影响NPC和对战模式。联机双方需使用支持此功能的QoL版本。应用后实时生效。",

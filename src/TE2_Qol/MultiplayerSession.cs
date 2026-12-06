@@ -40,6 +40,7 @@ namespace TE2_Qol
             Plugin.MovementRate.SettingChanged+=LocalChanged;
             Plugin.SharePlayerDesks.SettingChanged+=LocalChanged;
             Plugin.DisableFriendlyFire.SettingChanged+=LocalChanged;
+            Plugin.SleepAcceleration.SettingChanged+=LocalChanged;
         }
         private static void LocalChanged(object sender,EventArgs args){_localDirty=true;}
         internal static bool IsHostControlled(ConfigEntryBase entry)
@@ -47,7 +48,7 @@ namespace TE2_Qol
             return object.ReferenceEquals(entry,Plugin.BackpackSlots)||object.ReferenceEquals(entry,Plugin.DeskDrawerSlots)
                 ||object.ReferenceEquals(entry,Plugin.DeskHiddenSlots)||object.ReferenceEquals(entry,Plugin.PotatoReductionSeconds)
                 ||object.ReferenceEquals(entry,Plugin.DeskSearchRate)||object.ReferenceEquals(entry,Plugin.MovementRate)||object.ReferenceEquals(entry,Plugin.SharePlayerDesks)
-                ||object.ReferenceEquals(entry,Plugin.DisableFriendlyFire);
+                ||object.ReferenceEquals(entry,Plugin.DisableFriendlyFire)||object.ReferenceEquals(entry,Plugin.SleepAcceleration);
         }
         internal static object SettingValue(ConfigEntryBase entry)
         {
@@ -60,6 +61,7 @@ namespace TE2_Qol
             if(object.ReferenceEquals(entry,Plugin.MovementRate))return s.Movement;
             if(object.ReferenceEquals(entry,Plugin.SharePlayerDesks))return s.SharedDesks;
             if(object.ReferenceEquals(entry,Plugin.DisableFriendlyFire))return s.DisableFriendlyFire;
+            if(object.ReferenceEquals(entry,Plugin.SleepAcceleration))return s.SleepAcceleration;
             return entry.BoxedValue;
         }
         private static SessionSettings ReadLocal()
@@ -68,7 +70,7 @@ namespace TE2_Qol
                 CapacityPolicy.Normalize(Plugin.DeskDrawerSlots.Value,0,24),CapacityPolicy.Normalize(Plugin.DeskHiddenSlots.Value,0,24),
                 InteractionTimingPolicy.PotatoSeconds(Plugin.PotatoReductionSeconds.Value),
                 InteractionTimingPolicy.NormalizeDeskRate(Plugin.DeskSearchRate.Value),
-                InteractionTimingPolicy.NormalizeMovementRate(Plugin.MovementRate.Value),Plugin.SharePlayerDesks.Value,Plugin.DisableFriendlyFire.Value);
+                InteractionTimingPolicy.NormalizeMovementRate(Plugin.MovementRate.Value),Plugin.SharePlayerDesks.Value,Plugin.DisableFriendlyFire.Value,Plugin.SleepAcceleration.Value);
         }
         private static SessionSettings ProjectHost(SessionSettings desired)
         {return !QolPeers.Online?desired:HostProfilePolicy.Effective(desired,QolPeers.AllSupported,QolPeers.HasUnsupported,_resumeHold);}
@@ -206,6 +208,7 @@ namespace TE2_Qol
             Plugin.DeskSearchRate.SettingChanged-=LocalChanged;Plugin.MovementRate.SettingChanged-=LocalChanged;
             Plugin.SharePlayerDesks.SettingChanged-=LocalChanged;
             Plugin.DisableFriendlyFire.SettingChanged-=LocalChanged;
+            Plugin.SleepAcceleration.SettingChanged-=LocalChanged;
             Sends.Clear();_receive=null;Replica.Reset();_context=false;_online=false;_guest=false;_localDirty=false;
             _active=new SessionSettings(6,12,6,10,1f,1f,false);_local=null;_payload=null;_room=null;_failure=null;
             _refreshUi=false;_refreshInventory=false;_stopping=true;_resumeHold=false;
@@ -217,7 +220,7 @@ namespace TE2_Qol
             Ensure();if(_guest)return;
             var before=Settings;
             if(before.Backpack==6&&before.Drawer==12&&before.Hidden==6)return;
-            _active=new SessionSettings(6,12,6,before.Potato,before.Search,before.Movement,before.SharedDesks,before.DisableFriendlyFire);
+            _active=new SessionSettings(6,12,6,before.Potato,before.Search,before.Movement,before.SharedDesks,before.DisableFriendlyFire,before.SleepAcceleration);
             SetHostFrame(false);
             GamePause.Notify(QolText.T("Network.NativeCapacityApplied"));
             Plugin.Log.LogInfo("[capacity] A peer does not support QoL. Host capacity reset to native 6/12/6.");

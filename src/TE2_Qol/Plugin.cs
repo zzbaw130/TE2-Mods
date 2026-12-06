@@ -22,6 +22,7 @@ namespace TE2_Qol
         internal static ConfigEntry<bool> Verbose,SkipIntro,CraftHighlight,SmartStorage;
         internal static ConfigEntry<bool> SharePlayerDesks;
         internal static ConfigEntry<bool> DisableFriendlyFire;
+        internal static ConfigEntry<bool> SleepAcceleration;
         private TE2_ModMenu.MenuConfig _menu;
         private static Harmony _harmony;
         private bool _running,_cleanupNeeded;
@@ -39,6 +40,7 @@ namespace TE2_Qol
             SmartStorage=menu.Get<bool>("工作台","智能存放");
             SharePlayerDesks=menu.Get<bool>("联机","玩家工作台共享");
             DisableFriendlyFire=menu.Get<bool>("联机","关闭友伤");
+            SleepAcceleration=menu.Get<bool>("联机","睡觉加速");
             BackpackSlots=menu.Get<int>("容量","背包格数");
             DeskDrawerSlots=menu.Get<int>("容量","工作台格数");
             DeskHiddenSlots=menu.Get<int>("容量","工作台隐藏格数");
@@ -78,6 +80,7 @@ bool save=Cfg.SaveOnConfigSet;Cfg.SaveOnConfigSet=false;
             ApplyPatches(typeof(MultiTagPatches));ApplyPatches(typeof(MapTagPatches));
             InputFeatures.Initialize(this,_menu);
             MultiplayerSession.Initialize(restoreOnline);
+            SleepAccelerationRuntime.Initialize();
             ApplyPatches(typeof(MultiplayerPatches));ApplyPatches(typeof(GamePausePatches));ApplyPatches(typeof(PausedMapPatches));
 
             ApplyPatches(typeof(ReplicatedInventoryPatches));
@@ -94,6 +97,7 @@ bool save=Cfg.SaveOnConfigSet;Cfg.SaveOnConfigSet=false;
             ApplyPatches(typeof(ItemTooltipPatches));
             ApplyPatches(typeof(InteractionTimingPatches));
             ApplyPatches(typeof(FriendlyFirePatches));
+            ApplyPatches(typeof(SleepAccelerationPatches));
             ApplyPatches(typeof(NpcInspectionPatches));ApplyPatches(typeof(NativeMapKeyPatches));
             ApplyPatches(typeof(VendorRecoveryPatches));
             ApplyPatches(typeof(QolLayoutPatches));QolLayoutRefresh.Start();
@@ -118,7 +122,7 @@ bool save=Cfg.SaveOnConfigSet;Cfg.SaveOnConfigSet=false;
                 {
                     // Reliable messages must precede the fresh settings acknowledgement:
                     // native item moves -> pause release -> native tag projection -> native settings.
-                    GamePause.Shutdown();MultiTagStore.Stop();MultiplayerSession.PrepareStop();
+                    SleepAccelerationRuntime.Shutdown();GamePause.Shutdown();MultiTagStore.Stop();MultiplayerSession.PrepareStop();
                     if(QolPeers.Online)
                     {
                         CoordinatedStop.Begin(dropped);
@@ -138,6 +142,7 @@ bool save=Cfg.SaveOnConfigSet;Cfg.SaveOnConfigSet=false;
             if(MapTagRegistration!=null){MapTagRegistration.Dispose();MapTagRegistration=null;}
             if(PointerRegistration!=null){PointerRegistration.Dispose();PointerRegistration=null;}
             GamePause.Shutdown();
+            SleepAccelerationRuntime.Shutdown();
             if(_harmony!=null){_harmony.UnpatchSelf();_harmony=null;}
             QolRuntimeCleanup.Restore();MultiplayerSession.Shutdown();QolPeers.Shutdown();
             CoordinatedStop.Reset();HostProfileResume.Reset();NetworkClockLifetime.Release();
@@ -162,7 +167,7 @@ bool save=Cfg.SaveOnConfigSet;Cfg.SaveOnConfigSet=false;
             }
             HostProfileResume.Tick();
             if(!HostProfileResume.Active)MixedCapacity.Tick();
-            GamePause.Tick();MultiTagInput.Tick();
+            GamePause.Tick();SleepAccelerationRuntime.Tick();MultiTagInput.Tick();
         }
         private void CancelStop(string reason)
         {

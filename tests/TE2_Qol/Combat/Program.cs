@@ -124,7 +124,7 @@ static class Program
         rejected=false;try{FriendlyFirePatches.HitCandidates(Array.Empty<CodeInstruction>()).ToList();}catch(InvalidOperationException){rejected=true;}Check(rejected,"unexpected hit shape fails explicitly");
         var start=Mod("Plugin").Methods.Single(m=>m.Name.EndsWith("IModLifecycle.Start"));
         Check(start.Body.Instructions.Any(i=>i.Operand is TypeReference t&&t.Name=="FriendlyFirePatches"),"runtime lifecycle registers the combat patch class");
-        var peers=Mod("QolPeers").Fields.Single(f=>f.Name=="Protocol");Check((string)peers.Constant=="qol-gameplay-v4","new payload has a distinct peer capability protocol");
+        var peers=Mod("QolPeers").Fields.Single(f=>f.Name=="Protocol");Check((string)peers.Constant=="qol-gameplay-v5","new payload has a distinct peer capability protocol");
         foreach(var name in new[]{"Initialize","Shutdown","IsHostControlled","SettingValue","ReadLocal"})
             Check(Mod("MultiplayerSession").Methods.Single(m=>m.Name==name||m.Name=="get_"+name).Body.Instructions.Any(i=>i.Operand is FieldReference f&&f.Name=="DisableFriendlyFire"),"session setting wired through "+name);
         using var json=JsonDocument.Parse(File.ReadAllText(Path.Combine(TestPaths.RepoRoot,"src","TE2_Qol","TE2_Qol.modmenu.json")));

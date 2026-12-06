@@ -12,7 +12,15 @@ namespace TE2_Qol
         public override void Refresh(){MultiplayerSession.Ensure();}
         public override object EffectiveValue(ConfigEntryBase entry){return MultiplayerSession.SettingValue(entry);}
         public override bool ReadOnly(ConfigEntryBase entry){return CoordinatedStop.Active||HostProfileResume.Active||(MultiplayerSession.IsGuest&&MultiplayerSession.IsHostControlled(entry));}
-        public override string Status {get{return MultiplayerSession.Status;}}
+        public override string Status
+        {
+            get
+            {
+                string status=MultiplayerSession.Status;
+                return MultiplayerSession.Settings.SleepAcceleration&&QolPeers.Online&&!QolPeers.AllSupported
+                    ?status+"\n"+QolText.T("Sleep.UnsupportedRoom"):status;
+            }
+        }
         public override double? Maximum(ConfigEntryBase entry)
         {
             if(object.ReferenceEquals(entry,Plugin.BackpackSlots))return CapacityPolicy.BackpackMaximum;

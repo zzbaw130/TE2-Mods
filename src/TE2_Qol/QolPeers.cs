@@ -7,7 +7,7 @@ namespace TE2_Qol
     // Gameplay adapter only; ModMenu owns discovery, version/protocol inventory and transport.
     internal static class QolPeers
     {
-        internal const string Id="com.trisoil.esc2tweaks",Protocol="qol-gameplay-v4";
+        internal const string Id="com.trisoil.esc2tweaks",Protocol="qol-gameplay-v5";
         private static IDisposable _channel;
         private static int _generation=-1;
         private static float _next;

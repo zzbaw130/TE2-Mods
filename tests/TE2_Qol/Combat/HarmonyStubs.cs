@@ -7,6 +7,7 @@ using System.Reflection.Emit;
 namespace HarmonyLib
 {
     [AttributeUsage(AttributeTargets.Method)] public class HarmonyPrefix:Attribute {}
+    [AttributeUsage(AttributeTargets.Method)] public class HarmonyPostfix:Attribute {}
     [AttributeUsage(AttributeTargets.Method)] public class HarmonyTranspiler:Attribute {}
     public class HarmonyMethod {public Type declaringType;public string methodName;}
     [AttributeUsage(AttributeTargets.Method)] public class HarmonyPatch:Attribute
@@ -20,6 +21,7 @@ namespace HarmonyLib
         public static MethodInfo Method(Type type,string name,Type[] parameters=null)
         {return parameters==null?type.GetMethods(Flags).Single(m=>m.Name==name):type.GetMethod(name,Flags,null,parameters,null);}
         public static MethodInfo PropertyGetter(Type type,string name)=>type.GetProperty(name,Flags).GetGetMethod(true);
+        public static FieldInfo Field(Type type,string name)=>type.GetField(name,Flags);
     }
     public enum ExceptionBlockType {BeginExceptionBlock}
     public class ExceptionBlock

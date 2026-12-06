@@ -18,13 +18,17 @@ class FriendlyFireNativeCheck
   try
   {
    var asm=Assembly.LoadFrom(Path.Combine(repo,"src","TE2_Qol","bin","Release","TE2_Qol.dll"));
-   var type=asm.GetType("TE2_Qol.FriendlyFirePatches",true);
+   bool sleep=args.Length>2&&args[2]=="sleep";
+   var type=asm.GetType(sleep?"TE2_Qol.SleepAccelerationPatches":"TE2_Qol.FriendlyFirePatches",true);
    var harmony=new Harmony("TE2_Qol.offline-friendly-fire-check");
    var processor=harmony.CreateClassProcessor(type,true);
    var patches=(System.Collections.ICollection)processor.GetType().GetField("patchMethods",BindingFlags.NonPublic|BindingFlags.Instance).GetValue(processor);
-   if(patches.Count!=7)throw new Exception("Expected 7 discovered patches, got "+patches.Count);
+   int expected=sleep?16:7;
+   if(patches.Count!=expected)throw new Exception("Unexpected discovered patch count: "+patches.Count);
    var native=Assembly.LoadFrom(Path.Combine(game,"TheEscapists2_Data","Managed","Assembly-CSharp.dll"));
-   foreach(var pair in new[]{new[]{"Player","OwnerFixedUpdate","TargetCandidates","4"},new[]{"Character","AttackAnimationDoDamageEvent","HitCandidates","1"}})
+   string[][] pairs=sleep?new[]{new[]{"Character","RoutineChanged","RoutinePenalty","4"},new[]{"Player","OwnerUpdate","JobOfficer","1"},new[]{"RoutineManager","GetFastForwardFactor","FactorFlag","0"},new[]{"RoutineManager","IsTimeSpedUp","SpeedFlag","0"}}
+    :new[]{new[]{"Player","OwnerFixedUpdate","TargetCandidates","4"},new[]{"Character","AttackAnimationDoDamageEvent","HitCandidates","1"}};
+   foreach(var pair in pairs)
    {
     var method=native.GetType(pair[0],true).GetMethod(pair[1],BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.Instance);
     var instructions=PatchProcessor.GetOriginalInstructions(method);
@@ -33,7 +37,7 @@ class FriendlyFireNativeCheck
     if(count!=instructions.Count+int.Parse(pair[3]))throw new Exception("Native transpiler instruction count mismatch");
     Console.WriteLine(pair[0]+"."+pair[1]+": "+instructions.Count+" -> "+count+" instructions");
    }
-   Console.WriteLine("PASS actual game/Harmony discovery: 7 patches, both production transpilers accepted native IL. No Unity detours or gameplay executed.");return 0;
+   Console.WriteLine("PASS actual game/Harmony discovery: "+expected+" patches, "+pairs.Length+" production transpilers accepted native IL. No Unity detours or gameplay executed.");return 0;
   }
   catch(Exception e){Console.Error.WriteLine(e);return 1;}
  }
