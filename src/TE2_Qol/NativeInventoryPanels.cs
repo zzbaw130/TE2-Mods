@@ -29,8 +29,14 @@ namespace TE2_Qol
         {
             RectTransform menu = null, main = null;
             for (Transform t = scope; t != null; t = t.parent)
-                if (t.name == "MenuPanel" && t.Find("MainPanel") != null)
-                { menu = t as RectTransform; main = t.Find("MainPanel") as RectTransform; break; }
+            {
+                if (t.name != "MenuPanel") continue;
+                var child = t.Find("MainPanel");
+                if (child == null) continue;
+                menu = t as RectTransform;
+                main = child as RectTransform;
+                break;
+            }
             if (menu == null) return null;
             NativeInventoryPanels cached;if(Shells.TryGetValue(menu,out cached))return cached;
             var b = main.Find("BackingGraphic");
@@ -62,7 +68,8 @@ namespace TE2_Qol
         {
             DeadShells.Clear();foreach(var pair in Shells)if(pair.Key==null)DeadShells.Add(pair.Key);
             foreach(var key in DeadShells)Shells.Remove(key);
-            if(Plugin.BackpackCapacity()<=CapacityPolicy.Columns){
+            int capacity=Plugin.BackpackCapacity();
+            if(capacity<=CapacityPolicy.Columns){
                 foreach(var shell in Shells.Values)if(shell._mapRect!=null&&shell._mapPlacement!=null)shell._mapPlacement.Restore();
                 return;
             }
@@ -74,7 +81,7 @@ namespace TE2_Qol
                 var player=inventory!=null?inventory.CurrentGamePlayer:null;if(player==null)continue;
                 var menu=menus.GetInventoryMenu(player.m_PlayerCameraManagerBindingID);if(menu==null)continue;
                 var shell=Find(menu.transform);if(shell==null)continue;shell.BindHud(player);
-                shell.PositionMinimap(shell.CalculateSplit(Plugin.BackpackCapacity()));
+                shell.PositionMinimap(shell.CalculateSplit(capacity));
             }
         }
         internal static void PrepareClone(Transform source)
@@ -89,14 +96,13 @@ namespace TE2_Qol
         }
         internal void BindHud(Player player,bool force=false)
         {
-            Transform hudScope=null;
-            HUDMenuFlow.PlayerHUDData data;
-            if(player!=null&&HUDMenuFlow.Instance!=null&&HUDMenuFlow.Instance.GetCorrectHUDData(player.m_PlayerCameraManagerBindingID,out data)
-                &&data!=null&&data.m_ParentObject!=null)hudScope=data.m_ParentObject.transform;
+            var flow=HUDMenuFlow.Instance;
+            HUDMenuFlow.PlayerHUDData data=null;
+            if(player!=null&&flow!=null)flow.GetCorrectHUDData(player.m_PlayerCameraManagerBindingID,out data);
+            Transform hudScope=data!=null&&data.m_ParentObject!=null?data.m_ParentObject.transform:null;
             var canvas=SafeZone.GetComponentInParent<Canvas>();
             Transform menuScope=canvas!=null?canvas.transform:SafeZone;
-            var map=player!=null&&HUDMenuFlow.Instance!=null&&HUDMenuFlow.Instance.GetCorrectHUDData(player.m_PlayerCameraManagerBindingID,out data)
-                &&data!=null&&data.m_MiniMapParent!=null?data.m_MiniMapParent.transform.parent as RectTransform:null;
+            var map=data!=null&&data.m_MiniMapParent!=null?data.m_MiniMapParent.transform.parent as RectTransform:null;
             if(!force&&_hudPlayer==player&&_hudScope==hudScope&&_menuScope==menuScope&&map==_mapRect&&map!=null)return;
             _hudPlayer=player;_hudScope=hudScope;_menuScope=menuScope;
             if(map!=_mapRect||(_mapPlacement!=null&&_mapPlacement.Target==null)){
@@ -121,9 +127,10 @@ namespace TE2_Qol
             Stacked=!layout.Horizontal;
             _menuPlacement.PlacePixels(MainPanel,layout.Main,layout.Scale);
             PositionMinimap(layout);
-            var bag=layout.Backpack;float factor=PlayerViewport.FromPixels(root,new Rect(0,0,1,1)).width;
-            bag.Frame=PlayerViewport.FromPixels(root,bag.Frame);bag.Title=PlayerViewport.FromPixels(root,bag.Title);
-            bag.Viewport=PlayerViewport.FromPixels(root,bag.Viewport);bag.Hand=PlayerViewport.FromPixels(root,bag.Hand);
+            var camera=PlayerViewport.CameraFor(root);
+            var bag=layout.Backpack;float factor=PlayerViewport.FromPixels(root,new Rect(0,0,1,1),camera).width;
+            bag.Frame=PlayerViewport.FromPixels(root,bag.Frame,camera);bag.Title=PlayerViewport.FromPixels(root,bag.Title,camera);
+            bag.Viewport=PlayerViewport.FromPixels(root,bag.Viewport,camera);bag.Hand=PlayerViewport.FromPixels(root,bag.Hand,camera);
             bag.Cell*=factor;bag.Gap*=factor;return bag;
         }
         private void PositionMinimap(SplitBackpackLayout layout)
@@ -134,12 +141,13 @@ namespace TE2_Qol
             // coordinates are not a common visible coordinate system.
             Rect viewport=PlayerViewport.Pixels(_hudPlayer);
             Rect main=_menuPlacement.PixelBoundsOf(MainPanel);
-            if(main.width<=.01f||main.height<=.01f||MainPanel.rect.width<=.01f||MainPanel.rect.height<=.01f)return new SplitBackpackLayout();
-            float nativeScale=main.width/MainPanel.rect.width;
+            Rect nativeRect=MainPanel.rect;
+            if(main.width<=.01f||main.height<=.01f||nativeRect.width<=.01f||nativeRect.height<=.01f)return new SplitBackpackLayout();
+            float nativeScale=main.width/nativeRect.width;
             Rect map=_mapPlacement!=null&&_mapRect!=null?_mapPlacement.PixelBoundsOf(_mapRect)
                 :new Rect(viewport.xMax-NativeCell*3f*nativeScale,viewport.yMax-NativeCell*3f*nativeScale,NativeCell*3f*nativeScale,NativeCell*3f*nativeScale);
-            return _layout.Calculate(viewport,main,map,capacity,_verticalGap*main.height/MainPanel.rect.height,
-                HorizontalInset*nativeScale,CaptionTopInset*nativeScale,CaptionHeight*nativeScale,NativeCell*nativeScale,NativeGap*nativeScale,_rowBottomInset*main.height/MainPanel.rect.height);
+            return _layout.Calculate(viewport,main,map,capacity,_verticalGap*main.height/nativeRect.height,
+                HorizontalInset*nativeScale,CaptionTopInset*nativeScale,CaptionHeight*nativeScale,NativeCell*nativeScale,NativeGap*nativeScale,_rowBottomInset*main.height/nativeRect.height);
         }
         internal string ScreenDiagnostic()
         {return "binding="+(_hudPlayer!=null?_hudPlayer.m_PlayerCameraManagerBindingID.ToString():"none")+" layout="+(Stacked?"below":"beside")+" viewport="+PlayerViewport.Pixels(_hudPlayer)

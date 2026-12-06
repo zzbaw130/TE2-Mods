@@ -42,6 +42,7 @@ namespace TE2_Qol
             internal readonly Dictionary<Selectable,Navigation> Navigation=new Dictionary<Selectable,Navigation>();
         }
         private static readonly Dictionary<Component,Snapshot> States=new Dictionary<Component,Snapshot>();
+        internal static void Forget(Component owner){States.Remove(owner);}
         internal static void Capture(Component owner, Transform root)
         {
             if(States.ContainsKey(owner))return;

@@ -18,6 +18,7 @@ class FriendlyFireNativeCheck
   try
   {
    var asm=Assembly.LoadFrom(Path.Combine(repo,"src","TE2_Qol","bin","Release","TE2_Qol.dll"));
+   if(args.Length>2&&args[2]=="ui-performance")return VerifyUiFields(asm);
    bool sleep=args.Length>2&&args[2]=="sleep";
    bool marks=args.Length>2&&args[2]=="desk-marks";
    bool bags=args.Length>2&&args[2]=="swag-bags";
@@ -42,5 +43,22 @@ class FriendlyFireNativeCheck
    Console.WriteLine("PASS actual game/Harmony discovery: "+expected+" patches"+(marks||bags?".":", "+pairs.Length+" production transpilers accepted native IL.")+" No Unity detours or gameplay executed.");return 0;
   }
   catch(Exception e){Console.Error.WriteLine(e);return 1;}
+ }
+ static int VerifyUiFields(Assembly asm)
+ {
+  var harmony=new Harmony("TE2_Qol.offline-ui-check");
+  var hud=asm.GetType("TE2_Qol.HudVisibilityPatches",true);
+  var map=asm.GetType("TE2_Qol.MapNameControls",true);
+  // Force the production delegates to bind against the actual private Unity game fields.
+  System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(hud.TypeHandle);
+  System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(map.TypeHandle);
+  foreach(var entry in new[]{new { Type=hud, Count=4 },new { Type=asm.GetType("TE2_Qol.UiPatches",true), Count=12 }})
+  {
+   var processor=harmony.CreateClassProcessor(entry.Type,true);
+   var patches=(System.Collections.ICollection)processor.GetType().GetField("patchMethods",BindingFlags.NonPublic|BindingFlags.Instance).GetValue(processor);
+   if(patches.Count!=entry.Count)throw new Exception("Unexpected "+entry.Type.Name+" patch count: "+patches.Count);
+  }
+  Console.WriteLine("PASS actual game/Harmony HUD and map field bindings and UI patch discovery. No Unity detours or gameplay executed.");
+  return 0;
  }
 }

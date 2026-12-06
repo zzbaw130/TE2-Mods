@@ -71,10 +71,10 @@ namespace TE2_Qol
             }
             return solo!=null&&solo.m_Gamer.IsLocal()&&solo.m_CharacterStats!=null&&solo.GetIsSleepingInOwnBed()?solo:null;
         }
-        private static bool Allowed()
+        private static bool Allowed(bool supported)
         {
             var start=GlobalStart.GetInstance();var config=ConfigManager.GetInstance();var level=LevelScript.GetCurrentLevelInfo();
-            return !_suspended&&!CoordinatedStop.Active&&!HostProfileResume.Active&&Supported()
+            return !_suspended&&!CoordinatedStop.Active&&!HostProfileResume.Active&&supported
                 &&start!=null&&start.GetMode()==GlobalStart.GLOBALSTART_MODE.IN_LEVEL&&_clock.RoutineManagerReady()
                 &&config!=null&&config.gameType!=PrisonConfig.ConfigType.Versus
                 &&level!=null&&level.m_PrisonType!=LevelScript.PRISON_TYPE.Transport&&level.m_PrisonEnum!=LevelScript.PRISON_ENUM.Tutorial
@@ -101,22 +101,24 @@ namespace TE2_Qol
                 _morning=_data==null?null:clock.GetFirstRoutineOfType(Routines.RollCall);
             }
             _lastTime=now;
-            if(!T17NetManager.IsMasterClient)
+            bool supported=Supported();
+            bool master=T17NetManager.IsMasterClient;
+            if(!master)
             {
-                if(Supported())_remoteManaged=true;
+                if(supported)_remoteManaged=true;
                 else if(!clock.m_bFastForward)_remoteManaged=false;
             }
             var routine=clock.GetCurrentRoutine();
             var time=TimeSpan.FromSeconds(now);
             bool morning=routine==_morning||(_morning!=null&&_morning.IsTimeWithinRoutine(time.Hours,time.Minutes));
-            bool allowed=Allowed();_morningBlocked=allowed&&morning;
+            bool allowed=Allowed(supported);_morningBlocked=allowed&&morning;
             bool desired=allowed&&routine!=null&&!morning&&AllInBed();
             // Starting during ordinary LightsOut belongs entirely to the native
             // code; a daytime session may continue across LightsOut until morning.
             if(!_active&&routine!=null&&routine.m_BaseRoutineType==Routines.LightsOut&&!clock.m_bFastForward)desired=false;
-            if(T17NetManager.IsMasterClient&&desired&&!_owned&&clock.m_bFastForward)desired=false;
-            var solo=SoloPlayerInBed();
-            if(!Supported()){SoloSleepConfirmation.Reset();solo=null;}
+            if(master&&desired&&!_owned&&clock.m_bFastForward)desired=false;
+            var solo=supported?SoloPlayerInBed():null;
+            if(!supported)SoloSleepConfirmation.Reset();
             bool daytime=routine!=null&&routine.m_BaseRoutineType!=Routines.LightsOut;
             bool consent=SoloSleepConfirmation.Allow(solo,desired&&daytime);
             if(desired&&daytime&&!consent)desired=false;
@@ -132,7 +134,7 @@ namespace TE2_Qol
                 if(_target<=now)_target+=86400d;
             }
             _active=true;
-            if(T17NetManager.IsMasterClient)
+            if(master)
             {bool acquired=!_owned;clock.m_bFastForward=true;_owned=true;if(acquired)SyncClock();}
             Record(routine,now);
         }

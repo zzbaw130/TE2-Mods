@@ -34,6 +34,12 @@ static class Program
         c1.Begin();ColorIs(ar,new(1,.25f,.25f),"Player 1 assigned color");ColorIs(br,Color.white,"Player 2 search leaked into player 1 view");
         Check(ar.Properties.GetVector(LightId)==Light,"Native lighting lost");
         c1.End();ColorIs(ar,Color.white,"Post-render did not restore");
+        int readsBeforeCulling=ar.Reads,writesBeforeCulling=ar.Writes;
+        ar.enabled=false;c1.Begin();c1.End();
+        ar.enabled=true;ar.gameObject.activeInHierarchy=false;c1.Begin();c1.End();
+        ar.gameObject.activeInHierarchy=true;ar.gameObject.layer=12;c1.cullingMask=1;c1.Begin();c1.End();
+        Check(ar.Reads==readsBeforeCulling&&ar.Writes==writesBeforeCulling,"Invisible meshes still incur material property block work");
+        c1.cullingMask=-1;c1.Begin();ColorIs(ar,new(1,.25f,.25f),"Visibility changes must not discard today's mark");c1.End();
         Plugin.DeskMarkStrength.Value=5;c1.Begin();ColorIs(ar,new(1,.95f,.95f),"Minimum nonzero strength");
         Plugin.DeskMarkStrength.Value=50;ColorIs(ar,Color.white,"Strength adjustment did not restore active tint");
         c1.Begin();ColorIs(ar,new(1,.5f,.5f),"Strength adjustment lost current search records");c1.End();

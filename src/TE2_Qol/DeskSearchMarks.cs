@@ -91,16 +91,18 @@ namespace TE2_Qol
             var data=PlayerDataManager.GetInstance();if(data==null)return;
             var info=data.GetPlayerSpecificStuff(player.m_PlayerNumber);if(info==null)return;
             var palette=DeskMarkTextures.For(player,info.colour,strength);
+            int cameraLayers=camera.cullingMask;
             foreach(var desk in seen)
                 foreach(var state in desk.Renderers)
-                    if(state.Renderer!=null)
+                    if(state.Renderer!=null&&state.Renderer.enabled&&state.Object.activeInHierarchy
+                        &&(cameraLayers&(1<<state.Object.layer))!=0)
                     {
+                        var texture=palette.Get(state.Source);
+                        if(texture==null)continue;
                         // GetPropertyBlock copies all native lighting/animation properties.
                         // Both blocks and renderer lists are allocated once, on first search.
                         state.Renderer.GetPropertyBlock(state.Original);
                         state.Renderer.GetPropertyBlock(state.Tinted);
-                        var texture=palette.Get(state.Source);
-                        if(texture==null)continue;
                         state.Tinted.SetTexture(_mainTex,texture);
                         Applied.Add(state);
                         state.Renderer.SetPropertyBlock(state.Tinted);
@@ -138,9 +140,10 @@ namespace TE2_Qol
         private sealed class RendererState
         {
             internal readonly MeshRenderer Renderer;
+            internal readonly GameObject Object;
             internal readonly Texture2D Source;
             internal readonly MaterialPropertyBlock Original=new MaterialPropertyBlock(),Tinted=new MaterialPropertyBlock();
-            internal RendererState(MeshRenderer renderer,Texture2D source){Renderer=renderer;Source=source;}
+            internal RendererState(MeshRenderer renderer,Texture2D source){Renderer=renderer;Object=renderer.gameObject;Source=source;}
         }
     }
 

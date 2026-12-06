@@ -214,6 +214,22 @@ bool save=Cfg.SaveOnConfigSet;Cfg.SaveOnConfigSet=false;
     }
     internal static class UiPatches
     {
+        [HarmonyPostfix,HarmonyPatch(typeof(BaseMenuBehaviour),"OnDestroy")]
+        private static void ForgetDestroyedMenu(BaseMenuBehaviour __instance)
+        {
+            var inventory=__instance as PlayerInventoryMenu;
+            if(!ReferenceEquals(inventory,null))
+            {
+                NativeInventoryState.Forget(inventory);
+                InventoryPaging.Forget(inventory);
+            }
+            var desk=__instance as DeskMenu;
+            if(!ReferenceEquals(desk,null))
+            {
+                DeskLayout.Forget(desk);
+                DeskTabs.Forget(desk);
+            }
+        }
         [HarmonyPrefix,HarmonyPatch(typeof(GlobalStart),"EndLevel")]
         private static void NewSession(){DeskTabs.ResetRemembered();}
 

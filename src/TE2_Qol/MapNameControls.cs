@@ -9,6 +9,12 @@ namespace TE2_Qol
 {
     internal sealed class MapNameControls:MonoBehaviour
     {
+        private static readonly AccessTools.FieldRef<MainMap,Gamer> MapGamer=
+            AccessTools.FieldRefAccess<MainMap,Gamer>("m_Gamer");
+        private static readonly AccessTools.FieldRef<MainMap,MapToolTip> CentreTooltip=
+            AccessTools.FieldRefAccess<MainMap,MapToolTip>("m_ToolTip"),
+            MouseTooltip=AccessTools.FieldRefAccess<MainMap,MapToolTip>("m_MouseToolTip");
+
         private sealed class NameView
         {
             internal MapToolTip Tooltip;
@@ -41,6 +47,7 @@ namespace TE2_Qol
         private readonly Dictionary<int,NameView> _views=new Dictionary<int,NameView>();
         private readonly List<int> _unused=new List<int>();
         private readonly HashSet<int> _livePins=new HashSet<int>();
+        private readonly Vector3[] _labelCorners=new Vector3[4];
         private bool _pressed,_dragged;
         private Vector2 _pressPosition;
         private int _pressTarget;
@@ -79,11 +86,11 @@ namespace TE2_Qol
         }
         private bool RefreshContext()
         {
-            _gamer=Traverse.Create(_map).Field("m_Gamer").GetValue<Gamer>();
+            _gamer=MapGamer(_map);
             var pins=PinManager.GetInstance();
             if(pins!=_pins){ClearViews();_names.Reset();_placesVisible=false;_pins=pins;}
-            _centreTip=Traverse.Create(_map).Field("m_ToolTip").GetValue<MapToolTip>();
-            _mouseTip=Traverse.Create(_map).Field("m_MouseToolTip").GetValue<MapToolTip>();
+            _centreTip=CentreTooltip(_map);
+            _mouseTip=MouseTooltip(_map);
             _mouseMask.Bind(_mouseTip);_centreMask.Bind(_centreTip);
             _template=_mouseTip!=null?_mouseTip:_centreTip;
             return _gamer!=null&&_gamer.m_PlayerObject!=null&&_map.m_ActiveRawImage!=null&&_pins!=null;
@@ -160,6 +167,8 @@ namespace TE2_Qol
             _mouseMask.Restore();_centreMask.Restore();
             foreach(var view in _views.Values)view.Used=false;
             _livePins.Clear();
+            RectTransform boundsParent=null;
+            Rect mapBounds=default(Rect);
             foreach(var pin in _pins.m_MainMapPins)
             {
                 if(pin!=null)_livePins.Add(pin.m_PinID);
@@ -186,8 +195,12 @@ namespace TE2_Qol
                 if(pin.m_LocaliseToolTipTag)text.SetLocalisedTextCatchAll(pin.m_ToolTipTag);
                 else{text.m_LocalizationTag=null;text.text=pin.m_ToolTipTag;}
                 tooltip.gameObject.SetActive(true);tooltip.transform.SetAsLastSibling();
-                if(!wasActive||previous!=text.text)LayoutRebuilder.ForceRebuildLayoutImmediate(tooltip.transform as RectTransform);
-                Position(tooltip,icon);
+                if(!wasActive||previous!=text.text)
+                {
+                    LayoutRebuilder.ForceRebuildLayoutImmediate(tooltip.transform as RectTransform);
+                    boundsParent=null;
+                }
+                Position(tooltip,icon,ref boundsParent,ref mapBounds);
                 // 已有常显名称时，不再叠加同一 NPC 的原生悬停/中心提示。
                 _mouseMask.SuppressDuplicate(text.text);_centreMask.SuppressDuplicate(text.text);
             }
@@ -197,18 +210,22 @@ namespace TE2_Qol
             _unused.Clear();foreach(var pair in _views)if(!_livePins.Contains(pair.Key))_unused.Add(pair.Key);
             foreach(int id in _unused){if(_views[id].Tooltip!=null)UnityEngine.Object.Destroy(_views[id].Tooltip.gameObject);_views.Remove(id);}
         }
-        private void Position(MapToolTip tooltip,T17Image icon)
+        private void Position(MapToolTip tooltip,T17Image icon,ref RectTransform boundsParent,ref Rect mapBounds)
         {
             var parent=tooltip.transform.parent as RectTransform;var rect=tooltip.transform as RectTransform;
             if(parent==null||rect==null)return;
             // 所有定位均从当前图标、提示框和地图的实际边界计算，跟随缩放与分辨率。
-            Rect iconBounds=MapNameLayout.BoundsIn(parent,icon.rectTransform);
-            Rect tipBounds=MapNameLayout.BoundsIn(parent,rect);
+            Rect iconBounds=MapNameLayout.BoundsIn(parent,icon.rectTransform,_labelCorners);
+            Rect tipBounds=MapNameLayout.BoundsIn(parent,rect,_labelCorners);
             Vector2 move=new Vector2(iconBounds.center.x-tipBounds.center.x,iconBounds.yMax-tipBounds.yMin);
-            Rect mapBounds=MapNameLayout.BoundsIn(parent,_map.m_ActiveRawImage.rectTransform);
+            if(boundsParent!=parent)
+            {
+                mapBounds=MapNameLayout.BoundsIn(parent,_map.m_ActiveRawImage.rectTransform,_labelCorners);
+                boundsParent=parent;
+            }
             var desired=new Rect(tipBounds.position+move,tipBounds.size);
             move+=MapNameLayout.ClampOffset(desired,mapBounds);
-            tooltip.transform.localPosition+=(Vector3)move;
+            if(move.x!=0f||move.y!=0f)tooltip.transform.localPosition+=(Vector3)move;
         }
         private void ClearViews()
         {

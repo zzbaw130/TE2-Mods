@@ -38,8 +38,11 @@ namespace TE2_Qol
         {
             try
             {
-                foreach(var local in Gamer.GetLocalGamers()){
-                    if(!CanUse(local)||!InputApi.IsController(local.m_RewiredPlayer)||!InputApi.Read(local.m_RewiredPlayer,QolPeers.Id,"TrackItem").Down)continue;
+                var gamers=Gamer.GetAllGamers();
+                // Match GetLocalGamers order without allocating its filtered array.
+                for(int i=gamers.Length-1;i>=0;i--){
+                    var local=gamers[i];
+                    if(local==null||!local.IsLocal()||!CanUse(local)||!InputApi.IsController(local.m_RewiredPlayer)||!InputApi.Read(local.m_RewiredPlayer,QolPeers.Id,"TrackItem").Down)continue;
                     ItemData focused;if(TooltipControllerBrowser.TrackedItem(local.m_PlayerObject,out focused)){DeskItemTracker.Add(local.m_PlayerObject,focused);continue;}
                     var target=InputApi.GetUiTarget(local.m_RewiredPlayer);var slot=target!=null?target.GetComponentInParent<InventoryItem>():null;
                     if(slot==null)continue;var owner=Traverse.Create(slot).Field("AttachedGamer").GetValue<Gamer>();if(owner!=null&&owner!=local)continue;
@@ -50,9 +53,10 @@ namespace TE2_Qol
                 {
                     _pressedGamer=null;_pressedItem=null;_dragged=false;
                     var systems=T17EventSystemsManager.Instance;if(systems==null)return;
-                    foreach(var gamer in Gamer.GetLocalGamers())
+                    for(int i=gamers.Length-1;i>=0;i--)
                     {
-                        if(!CanUse(gamer)||InputApi.IsController(gamer.m_RewiredPlayer))continue;
+                        var gamer=gamers[i];
+                        if(gamer==null||!gamer.IsLocal()||!CanUse(gamer)||InputApi.IsController(gamer.m_RewiredPlayer))continue;
                         var events=systems.GetEventSystemForGamer(gamer);if(events==null)continue;
                         Vector2 pointer=gamer.m_RewiredPlayer.controllers.Mouse.screenPosition;
                         ItemData item;

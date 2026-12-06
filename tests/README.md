@@ -103,3 +103,5 @@ BootstrapChecks.cs复用该入口与同一测试项目，复制实际AutoLoad合
 QoL标记强度迁移也包含在ModMenu的`--migration-core`：通过正式QoL DLL调用绑定前C#迁移计划，覆盖历史布局清理、旧开关转0/75、已有新值优先、重复迁移与非法值保留原文件。JSON不再重复维护迁移计划。
 
 包裹检查：`dotnet run --project tests/TE2_Qol/SwagBags -c Release`；实际游戏/Harmony发现：`powershell -NoProfile -ExecutionPolicy Bypass -File tests/TE2_Qol/Native/verify-swag-bags.ps1`。仅校验生产钩子及真实原生元数据/补丁发现，不执行Unity detour或真实打开包裹。
+
+QoL界面性能改动原生接线用 `powershell -NoProfile -ExecutionPolicy Bypass -File tests/TE2_Qol/Native/verify-ui-performance.ps1` 验证。用实际游戏和Harmony DLL初始化HUD/地图的字段访问器，发现HUD和菜单生命周期补丁。DeskMarks替身检查禁用、非激活或相机排除的网格无属性块操作，并在重新可见时仍渲染原标记。两者均不测量Unity实际帧耗时。

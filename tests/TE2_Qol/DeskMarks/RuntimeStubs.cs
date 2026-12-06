@@ -80,14 +80,21 @@ namespace UnityEngine
         public Color GetVector(int id)=>Values.TryGetValue(id,out var value)?value:Color.clear;
         internal void Copy(MaterialPropertyBlock other){Values.Clear();foreach(var pair in other.Values)Values.Add(pair.Key,pair.Value);Textures.Clear();foreach(var pair in other.Textures)Textures.Add(pair.Key,pair.Value);}
     }
+    public class GameObject:Object
+    {
+        public bool activeInHierarchy=true;
+        public int layer;
+    }
     public class MeshRenderer:Object
     {
-        public Material sharedMaterial=new();public readonly MaterialPropertyBlock Properties=new();public int Writes;
-        public void GetPropertyBlock(MaterialPropertyBlock block)=>block.Copy(Properties);
+        public Material sharedMaterial=new();public readonly MaterialPropertyBlock Properties=new();public int Reads,Writes;
+        public bool enabled=true;public readonly GameObject gameObject=new();
+        public void GetPropertyBlock(MaterialPropertyBlock block){Reads++;block.Copy(Properties);}
         public void SetPropertyBlock(MaterialPropertyBlock block){if(Destroyed)throw new Exception("Destroyed renderer touched");Properties.Copy(block);Writes++;}
     }
     public class Camera:Object
     {
+        public int cullingMask=-1;
         public static event Action<Camera> onPreRender,onPostRender;
         public static int PreHandlers=>onPreRender?.GetInvocationList().Length??0;
         public void Begin()=>onPreRender?.Invoke(this);public void End()=>onPostRender?.Invoke(this);

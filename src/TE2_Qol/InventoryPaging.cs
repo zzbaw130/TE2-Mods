@@ -219,5 +219,10 @@ namespace TE2_Qol
             if(p.HandHost!=null)InventoryUiLifetime.Retire(p.HandHost.gameObject);
             Panels.Remove(menu);
         }
+        internal static void Forget(PlayerInventoryMenu menu)
+        {
+            Panels.Remove(menu);
+            RetryAfter.Remove(menu);
+        }
     }
 }

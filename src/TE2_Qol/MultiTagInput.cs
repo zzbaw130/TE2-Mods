@@ -13,9 +13,12 @@ namespace TE2_Qol
         {
             if(!Rewired.ReInput.isReady)return;
             if(!MultiTagStore.Enabled){foreach(var state in States.Values)state.Gesture.Reset();return;}
-            foreach(var gamer in Gamer.GetLocalGamers())
+            var gamers=Gamer.GetAllGamers();
+            // Match the native local-player list's highest-slot-first order.
+            for(int i=gamers.Length-1;i>=0;i--)
             {
-                if(gamer==null||gamer.m_RewiredPlayer==null)continue;
+                var gamer=gamers[i];
+                if(gamer==null||!gamer.IsLocal()||gamer.m_RewiredPlayer==null)continue;
                 var input=gamer.m_RewiredPlayer;var player=gamer.m_PlayerObject;State state;
                 if(!States.TryGetValue(input.id,out state)){state=new State();States.Add(input.id,state);}
                 MapTagControls map=MapTagControls.ActiveFor(gamer);

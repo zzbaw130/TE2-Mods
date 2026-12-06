@@ -21,6 +21,7 @@ namespace TE2_Qol
             internal bool Modified;
         }
         private static readonly Dictionary<DeskMenu,State> States=new Dictionary<DeskMenu,State>();
+        internal static void Forget(DeskMenu desk){States.Remove(desk);}
         internal static GameMenuBehaviour.GameMenuInformation Information(DeskMenu desk)
         {return Traverse.Create(desk).Field("m_GameMenuInformation").GetValue<GameMenuBehaviour.GameMenuInformation>();}
         internal static bool IsOwn(DeskMenu desk)
@@ -261,6 +262,11 @@ namespace TE2_Qol
         }
         private static readonly Dictionary<DeskMenu,DeskMenu> HiddenPages=new Dictionary<DeskMenu,DeskMenu>();
         private static readonly HashSet<DeskMenu> Secondary=new HashSet<DeskMenu>();
+        internal static void Forget(DeskMenu desk)
+        {
+            HiddenPages.Remove(desk);
+            Secondary.Remove(desk);
+        }
         internal static void PrepareClone(GameObject source)
         {
             // The extra desk page is registered per root; copying it would create an

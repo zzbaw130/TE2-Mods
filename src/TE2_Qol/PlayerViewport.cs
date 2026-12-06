@@ -54,8 +54,10 @@ namespace TE2_Qol
         }
         internal static Rect Bounds(RectTransform space,Player player){return FromPixels(space,Pixels(player));}
         internal static Rect FromPixels(RectTransform space,Rect pixels)
+        {return FromPixels(space,pixels,CameraFor(space));}
+        internal static Rect FromPixels(RectTransform space,Rect pixels,Camera uiCamera)
         {
-            Vector2 min,max;var uiCamera=CameraFor(space);
+            Vector2 min,max;
             if(RectTransformUtility.ScreenPointToLocalPointInRectangle(space,new Vector2(pixels.xMin,pixels.yMin),uiCamera,out min)
                 &&RectTransformUtility.ScreenPointToLocalPointInRectangle(space,new Vector2(pixels.xMax,pixels.yMax),uiCamera,out max))
                 return Rect.MinMaxRect(min.x,min.y,max.x,max.y);
