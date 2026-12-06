@@ -54,10 +54,28 @@ partial class Program
         Check(bindingText.Contains("随身/1/0/Keyboard/2/Positive/0")&&!bindingText.Contains("制作/1/0"),"legacy interface aliases migrate once to their existing canonical page");
         Check(bindingText.Contains("UnknownHardware = retain"),"binding migration never prunes disconnected controller profiles");
 
-        var qol=Manifest.Parse(File.ReadAllText(Path.Combine(TestPaths.RepoRoot,"src/TE2_Qol/TE2_Qol.modmenu.json")),"com.trisoil.esc2tweaks",Assembly.LoadFrom(Path.Combine(TestPaths.RepoRoot,"src/TE2_Qol/bin/Release/TE2_Qol.dll")));
-        string qolPath=Path.Combine(output,"migration-qol.cfg");File.WriteAllText(qolPath,"[容量]\n制作页显示行数 = 7\n背包格数 = 12\n[调试]\n界面间距 = 18\n格子最大边长 = 120\n[工作台]\n智能存放 = true\n");var qolFile=new ConfigFile(qolPath,false){SaveOnConfigSet=false};qol.Bind(new Registration{Id="com.trisoil.esc2tweaks",File=qolFile});string cleaned=File.ReadAllText(qolPath);
+        var qolAssembly=Assembly.LoadFrom(Path.Combine(TestPaths.RepoRoot,"src/TE2_Qol/bin/Release/TE2_Qol.dll"));
+        var qol=Manifest.Parse(File.ReadAllText(Path.Combine(TestPaths.RepoRoot,"src/TE2_Qol/TE2_Qol.modmenu.json")),"com.trisoil.esc2tweaks",qolAssembly);
+        Action<ConfigFile> migrateQol=f=>qolAssembly.GetType("TE2_Qol.QolConfigMigration",true).GetMethod("BeforeBind",BindingFlags.Static|BindingFlags.NonPublic).Invoke(null,new object[]{f});
+        string qolPath=Path.Combine(output,"migration-qol.cfg");File.WriteAllText(qolPath,"[容量]\n制作页显示行数 = 7\n背包格数 = 12\n[调试]\n界面间距 = 18\n格子最大边长 = 120\n[工作台]\n智能存放 = true\n");var qolFile=new ConfigFile(qolPath,false){SaveOnConfigSet=false};migrateQol(qolFile);qol.Bind(new Registration{Id="com.trisoil.esc2tweaks",File=qolFile});string cleaned=File.ReadAllText(qolPath);
         Check(!cleaned.Contains("制作页显示行数")&&!cleaned.Contains("界面间距")&&!cleaned.Contains("格子最大边长"),"QoL retired layout settings are removed instead of being rebound forever");
         Check(qolFile.Bind("容量","背包格数",6).Value==12&&qolFile.Bind("工作台","智能存放",false).Value,"QoL cleanup preserves active capacity and gameplay preferences");
+        Check(qolFile.Bind("工作台","标记强度",0).Value==0,"Fresh strength defaults to zero");
+        foreach(var test in new[]{new[]{"true","","75"},new[]{"false","","0"},new[]{"true","标记强度 = 0\n","0"},new[]{"false","标记强度 = 40\n","40"}})
+        {
+            string markPath=Path.Combine(output,"migration-qol-marks.cfg");
+            File.WriteAllText(markPath,"[_ModMenu]\nConfigVersion = 1\n[工作台]\n已搜索工作台标记 = "+test[0]+"\n"+test[1]+"[Unknown]\nDisconnectedPad = retain\n");
+            var markFile=new ConfigFile(markPath,false){SaveOnConfigSet=false};migrateQol(markFile);qol.Bind(new Registration{Id="com.trisoil.esc2tweaks",File=markFile});
+            Check(markFile.Bind("工作台","标记强度",0).Value==int.Parse(test[2]),"Legacy toggle conversion and explicit destination priority");
+            string markText=File.ReadAllText(markPath);Check(!markText.Contains("已搜索工作台标记")&&markText.Contains("DisconnectedPad = retain"),"Retired toggle removed; unknown preferences preserved");
+            byte[] once=File.ReadAllBytes(markPath);migrateQol(markFile);Check(once.SequenceEqual(File.ReadAllBytes(markPath)),"Strength migration runs once");
+        }
+        foreach(string bad in new[]{"已搜索工作台标记 = broken","已搜索工作台标记 = true\n标记强度 = 101","标记强度 = 12"})
+        {
+            string markPath=Path.Combine(output,"migration-qol-invalid-marks.cfg");File.WriteAllText(markPath,"[_ModMenu]\nConfigVersion = 1\n[工作台]\n"+bad+"\n");
+            var markFile=new ConfigFile(markPath,false){SaveOnConfigSet=false};byte[] original=File.ReadAllBytes(markPath);
+            Fails(()=>migrateQol(markFile),"Invalid legacy/strength data rejects migration");Check(original.SequenceEqual(File.ReadAllBytes(markPath)),"Invalid strength migration preserves original file");
+        }
     }
     private static void CheckUnifiedDeclarations()
     {

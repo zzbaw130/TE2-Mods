@@ -53,10 +53,10 @@ namespace UnityEngine
 }
 public class Setting
 {
-    bool value;public event EventHandler SettingChanged;
-    public bool Value{get=>value;set{if(this.value==value)return;this.value=value;SettingChanged?.Invoke(this,EventArgs.Empty);}}
+    int value;public event EventHandler SettingChanged;
+    public int Value{get=>value;set{if(this.value==value)return;this.value=value;SettingChanged?.Invoke(this,EventArgs.Empty);}}
 }
-namespace TE2_Qol{public static class Plugin{public static Setting MarkSearchedDesks=new();}}
+namespace TE2_Qol{public static class Plugin{public static Setting DeskMarkStrength=new();}}
 public class Gamer
 {
     public enum CharacterSelectionStage{Selecting,EnabledInGame}

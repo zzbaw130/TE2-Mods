@@ -21,7 +21,7 @@ namespace TE2_Qol
             _color=Shader.PropertyToID("_Color");
             Camera.onPreRender+=BeforeCamera;
             Camera.onPostRender+=AfterCamera;
-            Plugin.MarkSearchedDesks.SettingChanged+=SettingChanged;
+            Plugin.DeskMarkStrength.SettingChanged+=SettingChanged;
             _running=true;
         }
 
@@ -31,18 +31,19 @@ namespace TE2_Qol
             {
                 Camera.onPreRender-=BeforeCamera;
                 Camera.onPostRender-=AfterCamera;
-                Plugin.MarkSearchedDesks.SettingChanged-=SettingChanged;
+                Plugin.DeskMarkStrength.SettingChanged-=SettingChanged;
             }
             _running=false;Clear();
         }
 
-        private static void SettingChanged(object sender,EventArgs args){Clear();}
+        private static void SettingChanged(object sender,EventArgs args)
+        {Restore();if(Plugin.DeskMarkStrength.Value<=0)Clear();}
         private static bool Local(Player player)
         {return player!=null&&player.m_Gamer!=null&&player.m_Gamer.IsLocal();}
 
         internal static void Opened(DeskMenu menu,bool shown)
         {
-            if(!shown||!Plugin.MarkSearchedDesks.Value||menu==null)return;
+            if(!shown||Plugin.DeskMarkStrength.Value<=0||menu==null)return;
             var player=menu.CurrentGamePlayer;
             var container=menu.GetDrawerContainer();
             if(!Local(player)||container==null||!container.IsDesk())return;
@@ -68,7 +69,8 @@ namespace TE2_Qol
         {
             // Also restore for UI/map/unbound cameras, so a previous view cannot leak.
             Restore();
-            if(!Plugin.MarkSearchedDesks.Value||Seen.Count==0)return;
+            int strength=Plugin.DeskMarkStrength.Value;
+            if(strength<=0||Seen.Count==0)return;
             var manager=CameraManager.GetInstance();if(manager==null)return;
             var player=manager.GetCameraTargetCharacter(camera) as Player;
             HashSet<DeskVisual> seen;
@@ -86,7 +88,7 @@ namespace TE2_Qol
                         state.Renderer.GetPropertyBlock(state.Tinted);
                         Color original=state.Original.GetVector(_color);
                         if(original==Color.clear)original=state.MaterialColor;
-                        var tint=Color.Lerp(Color.white,info.colour,0.75f);
+                        var tint=Color.Lerp(Color.white,info.colour,strength/100f);
                         tint.a=1f;
                         state.Tinted.SetColor(_color,original*tint);
                         Applied.Add(state);

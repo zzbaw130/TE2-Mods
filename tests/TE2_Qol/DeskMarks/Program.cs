@@ -20,7 +20,7 @@ static class Program
     static void Open(DeskMenu menu)=>DeskSearchMarkPatches.Shown(menu,true);
     static void Main()
     {
-        Plugin.MarkSearchedDesks.Value=true;DeskSearchMarks.Initialize();DeskSearchMarks.Initialize();
+        Plugin.DeskMarkStrength.Value=75;DeskSearchMarks.Initialize();DeskSearchMarks.Initialize();
         Check(Camera.PreHandlers==1,"Repeated initialization subscribed twice");
         var p1=new Player{m_PlayerNumber=0};var p2=new Player{m_PlayerNumber=1};
         PlayerDataManager.Instance.Data[0]=new(){colour=Red};PlayerDataManager.Instance.Data[1]=new(){colour=Blue};
@@ -29,6 +29,11 @@ static class Program
         c1.Begin();ColorIs(ar,new(1,.25f,.25f),"Player 1 assigned color");ColorIs(br,Color.white,"Player 2 search leaked into player 1 view");
         Check(ar.Properties.GetVector(LightId)==Light,"Native lighting lost");
         c1.End();ColorIs(ar,Color.white,"Post-render did not restore");
+        Plugin.DeskMarkStrength.Value=5;c1.Begin();ColorIs(ar,new(1,.95f,.95f),"Minimum nonzero strength");
+        Plugin.DeskMarkStrength.Value=50;ColorIs(ar,Color.white,"Strength adjustment did not restore active tint");
+        c1.Begin();ColorIs(ar,new(1,.5f,.5f),"Strength adjustment lost current search records");c1.End();
+        Plugin.DeskMarkStrength.Value=100;c1.Begin();ColorIs(ar,Red,"Maximum strength");c1.End();
+        Plugin.DeskMarkStrength.Value=75;
         c2.Begin();ColorIs(ar,Color.white,"Player 1 search leaked into player 2 view");ColorIs(br,new(.25f,.25f,1),"Player 2 assigned color");c2.End();
         a.CurrentGamePlayer=p2;Open(a);c2.Begin();ColorIs(ar,new(.25f,.25f,1),"Shared desk must use each viewer's color");
         unbound.Begin();ColorIs(ar,Color.white,"Unbound camera inherited tint");unbound.End();c2.End();
@@ -47,8 +52,8 @@ static class Program
         DeskSearchMarkPatches.Sync(4,4);c1.Begin();ColorIs(ar,new(1,.25f,.25f),"Same-day initial sync erased marks");c1.End();
         DeskSearchMarkPatches.Refresh(5,4);c1.Begin();ColorIs(ar,Color.white,"Daily native refresh did not clear");c1.End();
         Open(a);DeskSearchMarkPatches.Sync(6,5);c1.Begin();ColorIs(ar,Color.white,"Guest refresh sync did not clear");c1.End();
-        Open(a);c1.Begin();Plugin.MarkSearchedDesks.Value=false;ColorIs(ar,Color.white,"Disabling option failed immediate restore");c1.End();
-        Open(a);Plugin.MarkSearchedDesks.Value=true;c1.Begin();ColorIs(ar,Color.white,"Disabled search or old records survived re-enable");c1.End();
+        Open(a);c1.Begin();Plugin.DeskMarkStrength.Value=0;ColorIs(ar,Color.white,"Disabling option failed immediate restore");c1.End();
+        Open(a);Plugin.DeskMarkStrength.Value=75;c1.Begin();ColorIs(ar,Color.white,"Disabled search or old records survived re-enable");c1.End();
         Open(a);c1.Begin();DeskSearchMarkPatches.Loading();ColorIs(ar,Color.white,"Load failed to restore active render");c1.End();
         Open(a);DeskSearchMarkPatches.Leaving();c1.Begin();ColorIs(ar,Color.white,"Leaving retained records");c1.End();
         Open(a);Open(b);DeskSearchMarkPatches.DeskDestroyed(a.Container.Interaction);c1.Begin();ColorIs(ar,Color.white,"Destroyed desk retained");c1.End();
@@ -73,8 +78,8 @@ static class Program
     static void Metadata()
     {
         using var manifest=JsonDocument.Parse(File.ReadAllText(Path.Combine(TestPaths.RepoRoot,"src/TE2_Qol/TE2_Qol.modmenu.json")));
-        var setting=manifest.RootElement.GetProperty("settings").EnumerateArray().Single(s=>s.GetProperty("key").GetString()=="已搜索工作台标记");
-        Check(!setting.GetProperty("default").GetBoolean()&&setting.GetProperty("recommended").GetBoolean()&&setting.GetProperty("scope").GetString()=="local","Local setting defaults");
+        var setting=manifest.RootElement.GetProperty("settings").EnumerateArray().Single(s=>s.GetProperty("key").GetString()=="标记强度");
+        Check(setting.GetProperty("default").GetInt32()==0&&!setting.TryGetProperty("recommended",out _)&&setting.GetProperty("min").GetInt32()==0&&setting.GetProperty("max").GetInt32()==100&&setting.GetProperty("step").GetInt32()==5&&setting.GetProperty("scope").GetString()=="local","Local setting defaults");
         using var native=AssemblyDefinition.ReadAssembly(Path.Combine(TestPaths.GameRoot,"TheEscapists2_Data/Managed/Assembly-CSharp.dll"));
         using var mod=AssemblyDefinition.ReadAssembly(Path.Combine(TestPaths.RepoRoot,"src/TE2_Qol/bin/Release/TE2_Qol.dll"));
         var patches=mod.MainModule.GetType("TE2_Qol.DeskSearchMarkPatches").Methods.SelectMany(m=>m.CustomAttributes.Where(a=>a.AttributeType.Name=="HarmonyPatch")).ToArray();

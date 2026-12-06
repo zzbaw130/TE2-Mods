@@ -23,7 +23,7 @@ namespace TE2_Qol
         internal static ConfigEntry<bool> SharePlayerDesks;
         internal static ConfigEntry<bool> DisableFriendlyFire;
         internal static ConfigEntry<bool> SleepAcceleration;
-        internal static ConfigEntry<bool> MarkSearchedDesks;
+        internal static ConfigEntry<int> DeskMarkStrength;
         private TE2_ModMenu.MenuConfig _menu;
         private static Harmony _harmony;
         private bool _running,_cleanupNeeded;
@@ -37,9 +37,10 @@ namespace TE2_Qol
             Log=Logger;
             string configPath=System.IO.Path.Combine(Paths.ConfigPath,"te2qol.cfg");
             Cfg=new ConfigFile(configPath,false,Info.Metadata);
+            QolConfigMigration.BeforeBind(Cfg);
             var menu=_menu=TE2_ModMenu.MenuApi.Load(this,"TE2_Qol.modmenu.json",Cfg);
             SmartStorage=menu.Get<bool>("工作台","智能存放");
-            MarkSearchedDesks=menu.Get<bool>("工作台","已搜索工作台标记");
+            DeskMarkStrength=menu.Get<int>("工作台","标记强度");
             SharePlayerDesks=menu.Get<bool>("联机","玩家工作台共享");
             DisableFriendlyFire=menu.Get<bool>("联机","关闭友伤");
             SleepAcceleration=menu.Get<bool>("联机","睡觉加速");
