@@ -117,9 +117,17 @@ public class Gamer
     public bool Local=true;public bool IsLocal()=>Local;
 }
 public class Character:UnityEngine.Object{}
-public class Player:Character{public Gamer m_Gamer=new();public int m_PlayerNumber;public void OnDestroy(){}}
+public class Player:Character
+{
+    public Gamer m_Gamer=new();public int m_PlayerNumber;
+    public DeskInteraction MyDesk;
+    public DeskInteraction GetMyDesk()=>MyDesk;
+    public void OnDestroy(){}
+}
 public class DeskInteraction:UnityEngine.Object
 {
+    public Character Owner;
+    public Character GetOwner()=>Owner;
     public UnityEngine.MeshRenderer[] Renderers=Array.Empty<UnityEngine.MeshRenderer>();
     public T[] GetComponentsInChildren<T>(bool includeInactive){if(!includeInactive)throw new Exception("Desk parts excluded");return Renderers.Cast<T>().ToArray();}
     public void OnDestroy(){}

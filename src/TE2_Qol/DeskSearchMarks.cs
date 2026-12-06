@@ -48,7 +48,8 @@ namespace TE2_Qol
             var player=menu.CurrentGamePlayer;
             var container=menu.GetDrawerContainer();
             if(!Local(player)||container==null||!container.IsDesk())return;
-            var desk=container.GetDeskInteraction();if(desk==null)return;
+            var desk=container.GetDeskInteraction();
+            if(desk==null||desk.GetOwner()==player||desk==player.GetMyDesk())return;
             HashSet<DeskVisual> seen;
             if(!Seen.TryGetValue(player,out seen))Seen.Add(player,seen=new HashSet<DeskVisual>());
             DeskVisual visual;
@@ -92,7 +93,11 @@ namespace TE2_Qol
             var info=data.GetPlayerSpecificStuff(player.m_PlayerNumber);if(info==null)return;
             var palette=DeskMarkTextures.For(player,info.colour,strength);
             int cameraLayers=camera.cullingMask;
+            var ownDesk=player.GetMyDesk();
             foreach(var desk in seen)
+            {
+                // A desk may have become the player's own after they searched it.
+                if(desk.Interaction==null||desk.Interaction==ownDesk||desk.Interaction.GetOwner()==player)continue;
                 foreach(var state in desk.Renderers)
                     if(state.Renderer!=null&&state.Renderer.enabled&&state.Object.activeInHierarchy
                         &&(cameraLayers&(1<<state.Object.layer))!=0)
@@ -107,6 +112,7 @@ namespace TE2_Qol
                         Applied.Add(state);
                         state.Renderer.SetPropertyBlock(state.Tinted);
                     }
+            }
         }
 
         private static void AfterCamera(Camera camera){Restore();}
@@ -122,9 +128,11 @@ namespace TE2_Qol
 
         private sealed class DeskVisual
         {
+            internal readonly DeskInteraction Interaction;
             internal readonly List<RendererState> Renderers=new List<RendererState>();
             internal DeskVisual(DeskInteraction desk)
             {
+                Interaction=desk;
                 // Match native DeskWrapper's mesh scope; never color the floor or colliders.
                 foreach(var renderer in desk.GetComponentsInChildren<MeshRenderer>(true))
                 {

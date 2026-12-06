@@ -11,7 +11,7 @@
       "type": "int",
       "default": 0,
       "original": 0,
-      "description": "按玩家颜色标记当天搜过的工作台，仅自己可见，次日刷新清空。0关闭，数值越大越明显。",
+      "description": "按玩家颜色标记当天搜过的工作台，自己的工作台除外。仅自己可见，次日刷新清空。0关闭，数值越大越明显。",
       "scope": "local",
       "visible": true,
       "order": 94,
@@ -621,8 +621,8 @@
         "en": "Searched desk mark strength"
       },
       "Settings.DeskMarkStrength.Description": {
-        "zh-CN": "按玩家颜色标记当天搜过的工作台，仅自己可见，次日刷新清空。0关闭，数值越大越明显。",
-        "en": "Mark desks searched today with your player color. Only you see your marks; they clear at the daily refresh. 0 disables marks; higher values make them stronger."
+        "zh-CN": "按玩家颜色标记当天搜过的工作台，自己的工作台除外。仅自己可见，次日刷新清空。0关闭，数值越大越明显。",
+        "en": "Mark desks searched today with your player color, except your own desk. Only you see your marks; they clear at the daily refresh. 0 disables marks; higher values make them stronger."
       },
       "Settings.SmartStorage.Label": {
         "zh-CN": "智能存放",

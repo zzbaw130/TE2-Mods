@@ -30,6 +30,7 @@ static class Program
         var p1=new Player{m_PlayerNumber=0};var p2=new Player{m_PlayerNumber=1};
         PlayerDataManager.Instance.Data[0]=new(){colour=Red};PlayerDataManager.Instance.Data[1]=new(){colour=Blue};
         var c1=CameraFor(p1);var c2=CameraFor(p2);var unbound=new Camera();
+        OwnDeskMarks(p1,p2,c1,c2);
         var (a,ar)=Desk(p1);var (b,br)=Desk(p2);Open(a);Open(b);
         c1.Begin();ColorIs(ar,new(1,.25f,.25f),"Player 1 assigned color");ColorIs(br,Color.white,"Player 2 search leaked into player 1 view");
         Check(ar.Properties.GetVector(LightId)==Light,"Native lighting lost");
@@ -85,6 +86,23 @@ static class Program
         c1.Begin();DeskSearchMarks.Shutdown();ColorIs(ar,Color.white,"Shutdown failed to restore");Check(Camera.PreHandlers==0,"Shutdown retained camera callbacks");DeskSearchMarks.Shutdown();
         DeskSearchMarks.Initialize();c1.Begin();ColorIs(ar,Color.white,"Restart retained records");c1.End();DeskSearchMarks.Shutdown();
         Textures(p1,p2);Metadata();Console.WriteLine($"PASS {count} desk mark checks (production logic; Unity boundary simulated, no gameplay).");
+    }
+    static void OwnDeskMarks(Player owner,Player visitor,Camera ownerCamera,Camera visitorCamera)
+    {
+        var (menu,renderer)=Desk(owner);
+        var desk=menu.Container.Interaction;
+        owner.MyDesk=desk;Open(menu);owner.MyDesk=null;
+        ownerCamera.Begin();ColorIs(renderer,Color.white,"Opening assigned desk must not create a record even before its owner field is ready");ownerCamera.End();
+        desk.Owner=owner;Open(menu);desk.Owner=null;
+        ownerCamera.Begin();ColorIs(renderer,Color.white,"Opening owned desk without a cell assignment must not create a record");ownerCamera.End();
+        desk.Owner=owner;owner.MyDesk=desk;
+        menu.CurrentGamePlayer=visitor;Open(menu);
+        visitorCamera.Begin();ColorIs(renderer,new(.25f,.25f,1),"Another player can mark a shared desk");visitorCamera.End();
+        ownerCamera.Begin();ColorIs(renderer,Color.white,"Visitor's record leaked to desk owner");ownerCamera.End();
+        visitor.MyDesk=desk;
+        visitorCamera.Begin();ColorIs(renderer,Color.white,"A desk that becomes the viewer's own must lose its visible mark");visitorCamera.End();
+        owner.MyDesk=visitor.MyDesk=null;
+        DeskSearchMarks.Clear();
     }
     static void Textures(Player p1,Player p2)
     {
