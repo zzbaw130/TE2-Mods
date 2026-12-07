@@ -49,14 +49,16 @@ namespace TE2_Qol
                     var item=ItemTargetData.Resolve(slot);if(item!=null)DeskItemTracker.Add(local.m_PlayerObject,item);
                 }
                 var binding=KeyboardApi.GetBinding(QolPeers.Id,"TrackItem");
-                if(binding.Down)
+                bool pressed=false;foreach(var candidate in gamers)if(candidate!=null&&candidate.IsLocal()&&candidate.m_RewiredPlayer!=null
+                    &&!InputApi.IsController(candidate.m_RewiredPlayer)&&InputApi.Read(candidate.m_RewiredPlayer,QolPeers.Id,"TrackItem").Down){pressed=true;break;}
+                if(pressed)
                 {
                     _pressedGamer=null;_pressedItem=null;_dragged=false;
                     var systems=T17EventSystemsManager.Instance;if(systems==null)return;
                     for(int i=gamers.Length-1;i>=0;i--)
                     {
                         var gamer=gamers[i];
-                        if(gamer==null||!gamer.IsLocal()||!CanUse(gamer)||InputApi.IsController(gamer.m_RewiredPlayer))continue;
+                        if(gamer==null||!gamer.IsLocal()||!CanUse(gamer)||InputApi.IsController(gamer.m_RewiredPlayer)||!InputApi.Read(gamer.m_RewiredPlayer,QolPeers.Id,"TrackItem").Down)continue;
                         var events=systems.GetEventSystemForGamer(gamer);if(events==null)continue;
                         Vector2 pointer=gamer.m_RewiredPlayer.controllers.Mouse.screenPosition;
                         ItemData item;
@@ -67,10 +69,11 @@ namespace TE2_Qol
                     }
                 }
                 if(_pressedItem==null)return;
-                if(!CanUse(_pressedGamer)||InputApi.IsController(_pressedGamer.m_RewiredPlayer)||binding.Key!=_pressedKey||binding.Modifiers!=_pressedModifiers||(!binding.Held&&!binding.Up)){_pressedItem=null;_pressedGamer=null;return;}
+                var routed=InputApi.Read(_pressedGamer.m_RewiredPlayer,QolPeers.Id,"TrackItem");
+                if(!CanUse(_pressedGamer)||InputApi.IsController(_pressedGamer.m_RewiredPlayer)||binding.Key!=_pressedKey||binding.Modifiers!=_pressedModifiers||(!routed.Held&&!routed.Up)){_pressedItem=null;_pressedGamer=null;return;}
                 Vector2 current=_pressedGamer.m_RewiredPlayer.controllers.Mouse.screenPosition;
                 if((current-_pressPosition).sqrMagnitude>_tolerance*_tolerance)_dragged=true;
-                if(binding.Up)
+                if(routed.Up)
                 {
                     var gamer=_pressedGamer;var item=_pressedItem;
                     _pressedItem=null;_pressedGamer=null;

@@ -24,7 +24,7 @@ namespace TE2_Qol
 
         internal static void BeforeUpdate(PlayerInventoryMenu menu)
         {
-            if(menu!=null&&TooltipControllerBrowser.Blocks(menu.CurrentGamePlayer))return;
+            if(menu!=null&&InputApi.IsArea(menu.CurrentGamePlayer,InputArea.ItemTooltip))return;
             InventoryDiscardInput state;
             if(!States.TryGetValue(menu,out state)||state==null)
             {
@@ -36,15 +36,15 @@ namespace TE2_Qol
         }
         internal static bool HiddenButtonDown(Rewired.Player input,string action,PlayerInventoryMenu menu)
         {
-            if(TooltipControllerBrowser.Blocks(input))return false;
+            if(InputApi.IsArea(input,InputArea.ItemTooltip))return false;
             InventoryDiscardInput state;
             if(action=="UI_PutIntoHidden"&&StorageUiAccess.BlockBackpackSecondary(menu))return false;
             if(action=="UI_PutIntoHidden"&&States.TryGetValue(menu,out state)&&state!=null&&state._suppress)
             {
-                if(input.GetButtonDown(action))state._hideOnShortRelease=true;
+                if(InputApi.ButtonDown(input,action,InputArea.InventoryPanel))state._hideOnShortRelease=true;
                 return state._shortRelease&&state._hideOnShortRelease&&!InventorySlotNavigation.EmptySelection(menu,input);
             }
-            return input.GetButtonDown(action)&&(action!="UI_PutIntoHidden"||!InventorySlotNavigation.EmptySelection(menu,input));
+            return InputApi.ButtonDown(input,action,InputArea.InventoryPanel)&&(action!="UI_PutIntoHidden"||!InventorySlotNavigation.EmptySelection(menu,input));
         }
         internal static void CancelHudHold(Player player)
         {
@@ -100,7 +100,7 @@ namespace TE2_Qol
             }
             bool same=valid&&player==_player&&slot==_slot&&item==_item;
             var input=_menu.CurrentGamer.m_RewiredPlayer;bool allowDrop=!StorageUiAccess.BlockBackpackSecondary(_menu);
-            var result=_gesture.Step(dropDown,allowDrop&&input.GetButton("UI_Drop"),allowDrop&&input.GetButtonUp("UI_Drop"),false,false,false,
+            var result=_gesture.Step(dropDown,allowDrop&&InputApi.Button(input,"UI_Drop",InputArea.InventoryPanel),allowDrop&&InputApi.ButtonUp(input,"UI_Drop",InputArea.InventoryPanel),false,false,false,
                 same,Time.unscaledDeltaTime,_player!=null?_player.m_DropItemHoldTime:0.5f);
             _shortRelease=result.ShortRelease;
             if(result.Drop){

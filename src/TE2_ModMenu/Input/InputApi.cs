@@ -16,6 +16,7 @@ namespace TE2_ModMenu
         public string Name {get;set;}
         public InputPage Page {get;set;}
         public InputPage[] Contexts {get;set;}
+        public InputArea ActiveIn {get;set;}
         public KeyboardShortcut KeyboardDefault {get;set;}
         /// <summary>Optional native action or gamepad: semantic default; null means unbound.</summary>
         public string ControllerDefault {get;set;}
@@ -33,8 +34,6 @@ namespace TE2_ModMenu
     /// <summary>One logical action, independent keyboard/mouse and per-player controller bindings.</summary>
     public static class InputApi
     {
-        private sealed class Sample {internal int Frame=-1,Revision=-1;internal bool Available;internal readonly InputTransition Transition=new InputTransition();internal InputActionState State;}
-        private static readonly Dictionary<int,Dictionary<string,Sample>> Samples=new Dictionary<int,Dictionary<string,Sample>>();
         private sealed class Target {internal T17EventSystem Events;internal PointerEventData Pointer;internal readonly List<RaycastResult> Hits=new List<RaycastResult>();}
         private static readonly Dictionary<int,Target> Targets=new Dictionary<int,Target>();
         private sealed class Physical {internal string Id,Raw,Context;internal int Revision=-1;internal ControllerBinding Value;}
@@ -49,8 +48,8 @@ namespace TE2_ModMenu
             var contexts=new List<KeyboardPage>();if(options.Contexts!=null)foreach(var page in options.Contexts)contexts.Add((KeyboardPage)page);
             var pageType=(KeyboardPage)options.Page;
             ExternalBindings.Add(new ExternalBinding{Id=owner.Info.Metadata.GUID+"/"+ExternalBindings.Identifier(options.Id),Name=options.Name??options.Id,OwnerName=owner.Info.Metadata.Name,
-                Page=ExternalBindings.Context(pageType),Contexts=ExternalBindings.Contexts(pageType,contexts.ToArray()),Default=ExternalBindings.From(options.KeyboardDefault),
-                ControllerDefault=options.ControllerDefault,Kind=options.Kind,Scopes=options.Scopes,ControllerOnly=options.ControllerOnly,SharedInputWith=options.SharedInputWith,PlayerPressed=pressed,PollOnly=pressed==null});
+                Page=ExternalBindings.Context(pageType),Contexts=options.ActiveIn!=InputArea.None?InputAreas.Contexts(options.ActiveIn):ExternalBindings.Contexts(pageType,contexts.ToArray()),Default=ExternalBindings.From(options.KeyboardDefault),
+                ControllerDefault=options.ControllerDefault,Kind=options.Kind,Scopes=options.Scopes,ActiveIn=options.ActiveIn,ControllerOnly=options.ControllerOnly,SharedInputWith=options.SharedInputWith,PlayerPressed=pressed,PollOnly=pressed==null});
         }
         internal static ExternalBinding Find(string fullId){return ExternalBindings.All.Find(delegate(ExternalBinding action){return action.Id==fullId;});}
         public static bool IsContext(Rewired.Player player,InputPage page){return KeyboardApi.IsContext(player,(KeyboardPage)page);}
@@ -60,6 +59,14 @@ namespace TE2_ModMenu
         {return player!=null&&ReInput.isReady&&GamerFor(player)!=null&&ActionScopes.Overlap(scope,ActionScopes.Current(player));}
         /// <summary>Calibrated, hardware-resolved right stick of this player's active gamepad; up is positive Y.</summary>
         public static Vector2 ReadRightStick(Rewired.Player player){return GamepadStick.Read(player);}
+        public static Vector2 ReadRightStick(Rewired.Player player,InputArea area){return InputRouting.RightStick(player,area);}
+        public static bool IsArea(Rewired.Player player,InputArea area){return player!=null&&ReInput.isReady&&InputRouting.IsArea(player,area);}
+        public static bool IsArea(Player player,InputArea area){return player!=null&&player.m_Gamer!=null&&IsArea(player.m_Gamer.m_RewiredPlayer,area);}
+        public static InputArea CurrentArea(Rewired.Player player){return InputRouting.Current(player);}
+        public static InputActionState ReadNative(Rewired.Player player,string action,InputArea area){return InputRouting.ReadNative(player,action,area);}
+        public static bool Button(Rewired.Player player,string action,InputArea area){return ReadNative(player,action,area).Held;}
+        public static bool ButtonDown(Rewired.Player player,string action,InputArea area){return ReadNative(player,action,area).Down;}
+        public static bool ButtonUp(Rewired.Player player,string action,InputArea area){return ReadNative(player,action,area).Up;}
         /// <summary>Synchronize the owning event system and native device-switch focus caches.</summary>
         public static void FocusUi(Rewired.Player player,GameObject target)
         {
@@ -89,33 +96,9 @@ namespace TE2_ModMenu
             return target.Hits.Count>0?target.Hits[0].gameObject:null;
         }
         public static InputActionState Read(Rewired.Player player,string pluginId,string actionId)
-        {
-            var action=Find(pluginId+"/"+actionId);if(player==null||action==null||!ReInput.isReady)return new InputActionState();
-            Dictionary<string,Sample> playerSamples;if(!Samples.TryGetValue(player.id,out playerSamples)){playerSamples=new Dictionary<string,Sample>();Samples.Add(player.id,playerSamples);}
-            Sample sample;if(!playerSamples.TryGetValue(action.Id,out sample)){sample=new Sample();playerSamples.Add(action.Id,sample);}
-            bool available=Available(player,action);
-            if(sample.Frame==Time.frameCount&&sample.Revision==BindingStore.Revision&&sample.Available==available)return sample.State;
-            float value=0;bool down=false;
-            if(available){
-                var key=action.Binding;bool mouse=key.Key>=KeyCode.Mouse0&&key.Key<=KeyCode.Mouse6;
-                if(!action.ControllerOnly&&(mouse?player.controllers.hasMouse:player.controllers.ContainsController(ControllerType.Keyboard,0))){
-                    if(key.Held)value=1;down=key.Down;
-                }
-                foreach(var joystick in player.controllers.Joysticks){float current;bool pressed;ReadController(joystick,ControllerBinding(player,joystick,action),action.Kind,out current,out pressed);if(Math.Abs(current)>Math.Abs(value))value=current;down|=pressed;}
-            }
-            sample.Frame=Time.frameCount;sample.Revision=BindingStore.Revision;sample.Available=available;sample.State=sample.Transition.Sample(value,down,available,sample.Revision);return sample.State;
-        }
+        {return InputRouting.Read(player,Find(pluginId+"/"+actionId));}
         internal static bool Available(Rewired.Player player,ExternalBinding action)
-        {
-            if(action.ControllerOnly&&!IsController(player))return false;
-            if(!ActionScopes.Allows(player,action))return false;
-            if(!KeyboardRuntime.Focused||BindingCaptureLock.Blocked||!action.Active(BindingRuntime.Context(player)))return false;
-            var start=GlobalStart.GetInstance();if(start==null||start.GetMode()!=GlobalStart.GLOBALSTART_MODE.IN_LEVEL)return false;
-            Gamer gamer=GamerFor(player);if(gamer==null||gamer.m_eCharacterSelectionStage!=Gamer.CharacterSelectionStage.EnabledInGame||T17DialogBoxManager.HasDialogsForGamer(gamer))return false;
-            var events=T17EventSystemsManager.Instance!=null?T17EventSystemsManager.Instance.GetEventSystemForGamer(gamer):null;
-            var selected=events!=null?events.currentSelectedGameObject:null;var field=selected!=null?selected.GetComponent<InputField>():null;
-            return field==null||!field.isFocused;
-        }
+        {return player!=null&&action!=null&&ReInput.isReady&&InputRouting.Common(player)&&LifecycleControl.Enabled(action.OwnerId)&&(!action.ControllerOnly||IsController(player))&&(InputAreas.Declared(action)&InputRouting.Current(player))!=0;}
         internal static Gamer GamerFor(Rewired.Player player){foreach(var gamer in Gamer.GetLocalGamers())if(gamer!=null&&gamer.m_RewiredPlayer==player)return gamer;return null;}
         internal static string ControllerId(Rewired.Player player,Joystick joystick,ExternalBinding action)
         {return PhysicalFor(player,joystick,action).Id;}
@@ -151,6 +134,6 @@ namespace TE2_ModMenu
             down=Math.Abs(value)>=0.5f&&Math.Abs(previous)<0.5f;
             if(kind==InputValueKind.Button)value=Math.Abs(value);
         }
-        internal static void Reset(){Samples.Clear();Targets.Clear();PhysicalBindings.Clear();GamepadStick.Reset();}
+        internal static void Reset(){Targets.Clear();PhysicalBindings.Clear();GamepadStick.Reset();InputRouting.Reset();}
     }
 }

@@ -79,21 +79,21 @@ partial class Program
     }
     private static void CheckUnifiedDeclarations()
     {
-        string json="{\"schemaVersion\":1,\"pluginId\":\"fixture\",\"actions\":[{\"id\":\"NewAction\",\"page\":\"map\",\"controllerDefault\":\"Tag\",\"kind\":\"axis\",\"handler\":\"UnifiedActionFixture.Pressed\"}]}";
+        string json="{\"schemaVersion\":1,\"pluginId\":\"fixture\",\"actions\":[{\"id\":\"NewAction\",\"page\":\"map\",\"controllerDefault\":\"Tag\",\"kind\":\"axis\",\"activeIn\":[\"map\"]}]}";
         var action=ExternalBindings.Parse(json,"fixture",Assembly.GetExecutingAssembly())[0];
         Check(action.Default.Key==UnityEngine.KeyCode.None&&action.ControllerDefault=="Tag"&&action.Kind==InputValueKind.Axis,"one declaration can omit keyboard defaults and use a portable native controller default");
-        action.PlayerPressed(new InputActionEvent());Check(UnifiedActionFixture.Calls==1,"typed handler receives the unified input event");
+        Check(action.PlayerPressed==null&&action.PollOnly,"JSON actions use polling without a callback registration");
         Fails(()=>ExternalBindings.Parse(json.Replace("\"axis\"","\"unknown\""),"fixture",Assembly.GetExecutingAssembly()),"unknown logical input kind is rejected");
         Check(ExternalBindings.Parse(json.Replace("\"Tag\"","\"gamepad:LeftShoulder\""),"fixture",Assembly.GetExecutingAssembly())[0].ControllerDefault=="gamepad:LeftShoulder","semantic controller defaults are accepted without per-device button numbers");
         foreach(string role in new[]{"gamepad:LeftStickPress","gamepad:FaceWest"})
             Check(ExternalBindings.Parse(json.Replace("\"Tag\"","\""+role+"\""),"fixture",Assembly.GetExecutingAssembly())[0].ControllerDefault==role,"item action semantic default parses through the public manifest loader: "+role);
         Fails(()=>ExternalBindings.Parse(json.Replace("\"Tag\"","\"gamepad:Typo\""),"fixture",Assembly.GetExecutingAssembly()),"unknown semantic controller defaults are rejected");
-        string scoped=json.Replace("\"page\":\"map\"","\"page\":\"game\",\"scopes\":[\"inventoryHud\",\"inventoryPanel\"]");
-        Check(ExternalBindings.Parse(scoped,"fixture",Assembly.GetExecutingAssembly())[0].Scopes==(InputUseScope.InventoryHud|InputUseScope.InventoryPanel),"JSON declares reusable focus scopes independently of input pages");
-        Fails(()=>ExternalBindings.Parse(scoped.Replace("inventoryHud","typo"),"fixture",Assembly.GetExecutingAssembly()),"unknown focus scope is rejected");
-        Fails(()=>ExternalBindings.Parse(scoped.Replace("[\"inventoryHud\",\"inventoryPanel\"]","[]"),"fixture",Assembly.GetExecutingAssembly()),"empty scope array is rejected instead of silently granting every scene");
-        Fails(()=>ExternalBindings.Parse(scoped.Replace("[\"inventoryHud\",\"inventoryPanel\"]","\"inventoryHud\""),"fixture",Assembly.GetExecutingAssembly()),"scope metadata must be an array");
-        Check(ExternalBindings.Parse(json,"fixture",Assembly.GetExecutingAssembly())[0].Scopes==InputUseScope.Any,"existing declarations without focus scopes preserve their input range");
+        string scoped=json.Replace("\"activeIn\":[\"map\"]","\"activeIn\":[\"game.inventoryHud\",\"self\"]");
+        Check(ExternalBindings.Parse(scoped,"fixture",Assembly.GetExecutingAssembly())[0].ActiveIn==(InputArea.InventoryHud|InputArea.SelfPanel|InputArea.SelfTooltip),"activeIn accepts page options and finer input areas independently of page");
+        Fails(()=>ExternalBindings.Parse(scoped.Replace("game.inventoryHud","typo"),"fixture",Assembly.GetExecutingAssembly()),"unknown active area is rejected");
+        Fails(()=>ExternalBindings.Parse(json.Replace("[\"map\"]","[]"),"fixture",Assembly.GetExecutingAssembly()),"empty activeIn is rejected");
+        Fails(()=>ExternalBindings.Parse(json.Replace("[\"map\"]","\"map\""),"fixture",Assembly.GetExecutingAssembly()),"activeIn must be an array");
+        Fails(()=>ExternalBindings.Parse(json.Replace(",\"activeIn\":[\"map\"]",""),"fixture",Assembly.GetExecutingAssembly()),"page does not implicitly grant an activity area");
         Check(ExternalBindings.Parse(json.Replace("\"kind\":\"axis\"","\"kind\":\"axis\",\"controllerOnly\":true"),"fixture",Assembly.GetExecutingAssembly())[0].ControllerOnly,"JSON supports an explicitly controller-only action without a keyboard entry");
         Check(PromptApi.Expand("[ACTION=NewAction] action  [IN=Tag] native","fixture")=="[IN=mod:fixture/NewAction] action  [IN=Tag] native","single localized template combines custom and native action markers");
         Check(PromptApi.Expand("plain text","fixture")=="plain text","ordinary localized text is unchanged");
@@ -101,7 +101,7 @@ partial class Program
         Check(ExternalBindings.From(default(KeyboardShortcut)).Key==UnityEngine.KeyCode.None,"code registration can omit the keyboard default safely");
         string exampleRoot=Path.Combine(TestPaths.RepoRoot,"src/TE2_ModMenu/SDK/ExampleMod");
         var example=Manifest.Parse(File.ReadAllText(Path.Combine(exampleRoot,"ExampleMod.modmenu.json")),"ExampleMod",Assembly.LoadFrom(Path.Combine(exampleRoot,"bin/Release/ExampleMod.dll")));
-        Check(example.Actions.Count==3&&example.Actions[0].PlayerPressed!=null&&example.Actions[1].PollOnly&&example.Actions[1].Kind==InputValueKind.Axis&&example.Actions[2].ControllerOnly&&example.Actions[2].Scopes==(InputUseScope.InventoryHud|InputUseScope.InventoryPanel),"compiled SDK sample declares a player callback, continuous polling and a controller-only scoped inventory action");
+        Check(example.Actions.Count==3&&example.Actions[0].PlayerPressed==null&&example.Actions[0].PollOnly&&example.Actions[1].PollOnly&&example.Actions[1].Kind==InputValueKind.Axis&&example.Actions[2].ControllerOnly&&example.Actions[2].ActiveIn==(InputArea.InventoryHud|InputArea.InventoryPanel|InputArea.ItemTooltip),"compiled SDK sample declares polling, continuous input and a controller-only activeIn action");
         string samplePath=Path.Combine(output,"migration-example.cfg");File.WriteAllText(samplePath,"[Gameplay]\nRate = 2\nExampleRate = 3\n[Display]\nShowHints = false\nLegacyHints = true\n");var sampleFile=new ConfigFile(samplePath,false){SaveOnConfigSet=false};
         example.Bind(new Registration{Id="ExampleMod",File=sampleFile});
         Check(sampleFile.Bind("Gameplay","Rate",1f).Value==2&&!sampleFile.Bind("Display","ShowHints",true).Value,"SDK migration retains explicit new settings and the user's false preference");

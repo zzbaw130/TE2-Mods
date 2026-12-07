@@ -66,14 +66,14 @@ static partial class Program
         using var assembly=AssemblyDefinition.ReadAssembly(Path.Combine(TestPaths.RepoRoot,"src/TE2_Qol/bin/Release/TE2_Qol.dll"));
         MethodDefinition Method(string type,string name)=>assembly.MainModule.Types.Single(t=>t.Name==type).Methods.Single(m=>m.Name==name);
         bool Calls(string type,string method,string name)=>Method(type,method).Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.Name==name);
-        Check(Calls("HudControllerPatches","Update","IsController")&&Calls("HudControllerPatches","Move","BlocksNavigation"),"controller HUD update and left-stick UI navigation have scoped gates");
-        Check(Calls("HudControllerPatches","Buttons","BlocksWorld")&&Calls("HudActionPatches","Interaction","BlocksWorld"),"HUD confirmation consumes UI and world interaction in the same frame");
+        Check(Calls("HudControllerPatches","Update","IsController"),"controller HUD update and left-stick UI navigation have scoped gates");
+        Check(Calls("HudControllerBrowser","Tick","ButtonDown")&&Calls("HudItemActions","Tick","ButtonUp"),"HUD business reads routed native phases instead of intercepting world methods");
         Check(Calls("HudControllerBrowser","Tick","ReadRightStick")&&Calls("HudControllerBrowser","Tick","Step"),"HUD browsing uses calibrated right-stick input and explicit gestures");
         var order=Method("HudActionPatches","InputStart").Body.Instructions.Select(i=>i.Operand).OfType<MethodReference>().Where(m=>m.Name=="Advance").ToList();
         Check(order.Count==3&&order[0].DeclaringType.Name=="TooltipControllerBrowser"&&order[1].DeclaringType.Name=="HudControllerBrowser","tooltip consumption prepares before HUD actions and scene input");
         Check(HudBrowseMath.WithHand(6,6,0,BrowseDirection.Left,true,true,_=>true,true)==HudBrowseMath.Hand&&HudBrowseMath.WithHand(6,6,HudBrowseMath.Hand,BrowseDirection.Right,true,true,_=>true,true)==0,"lower backpack uses left/right between first item and hand");
         Check(Calls("TooltipControllerBrowser","Tick","ReadRightStick")&&Calls("TooltipControllerBrowser","Tick","Move")&&Calls("TooltipControllerBrowser","Push","First"),"tooltip browse uses spatial selection and top-left first entry");
-        Check(Calls("TooltipControllerBrowser","CancelUp","Blocks")&&Calls("HudInputIsolationPatches","Guard","BlocksWorld")&&Calls("InventoryDiscardInput","HiddenButtonDown","Blocks"),"HUD and tooltip contexts consume cancel, scene keys and hidden-storage activation");
+        Check(Calls("TooltipControllerBrowser","Select","FocusUi")&&Calls("InventoryDiscardInput","HiddenButtonDown","IsArea"),"tooltip uses normal focus and inventory business checks its operation area");
         Check(Calls("ItemTrackingInput","Tick","TrackedItem"),"controller tracking resolves the tooltip cursor before its underlying inventory anchor");
         Check(Calls("StorageNavigation","OnDisable","Hidden")&&Calls("StorageNavigation","Hidden","Restore")&&Calls("StorageNavigation","OnDestroy","Restore"),"cross-panel links restore when pages hide or QoL unloads");
         Check(Calls("StorageNavigation","BuildDestinations","Nearest")&&Calls("StorageNavigation","BuildDestinations","Edge"),"production navigation uses tested spatial edge matching");
@@ -96,7 +96,7 @@ static partial class Program
         Check(equip>=0&&tick.Skip(equip).TakeWhile(i=>i.OpCode.Code!=Mono.Cecil.Cil.Code.Ret).Any(i=>i.Operand is MethodReference m&&m.Name=="Exit")&&!tick.Skip(equip).TakeWhile(i=>i.OpCode.Code!=Mono.Cecil.Cil.Code.Ret).Any(i=>i.Operand is MethodReference m&&m.Name=="Select"),"HUD confirmation exits instead of selecting another item");
         int drop=tick.ToList().FindLastIndex(i=>i.Operand is MethodReference m&&m.Name=="DropInventoryItem");
         Check(drop>=0&&tick.Skip(drop).TakeWhile(i=>i.OpCode.Code!=Mono.Cecil.Cil.Code.Ret).Any(i=>i.Operand is MethodReference m&&m.Name=="Exit"),"a completed long drop exits HUD browsing");
-        Check(Calls("HudControllerBrowser","Exit","Reset")&&Method("HudControllerBrowser","Tick").Body.Instructions.Any(i=>i.Operand is FieldReference f&&f.Name=="_releaseSubmit"),"HUD exit rearms the sticks and retains confirmation release protection");
+        Check(Calls("HudControllerBrowser","Exit","Reset")&&Calls("HudControllerBrowser","Exit","FocusUi"),"HUD exit rearms its business gestures and releases normal UI focus");
         Check(Calls("DeskLeftClick","PointerClick","Activate")&&Calls("StorageSubmitPatches","Submit","Activate"),"mouse click and native confirmation share the validated smart transfer implementation");
         Check(Calls("StorageSubmitPatches","Submit","ShouldSelectableAcceptSubmit")&&!Calls("StorageSubmitPatches","Submit","OnPointerClick")&&!Calls("StorageSubmitPatches","Submit","Invoke"),"submission respects native ownership without generating a second pointer or click event");
         Check(Calls("DeskLeftClick","Activate","Owned")&&Calls("DeskLeftClick","Activate","DoesPlayerOwnQuestItem")&&Calls("DeskLeftClick","Activate","Calculate"),"shared smart transfer retains ownership, quest and destination routing checks");
@@ -106,7 +106,6 @@ static partial class Program
             &&Calls("ItemPromptLayout","Height","Measure")&&Calls("TooltipTextMeasurements","Measure","GetPreferredHeight"),"additional hints use current bindings, native markup and cached wrapped text measurement");
         Check(Calls("ItemTooltipFooter","Restore","Hide")&&Calls("ItemTooltipDetails","Stop","Destroy")&&Calls("CraftIngredientNames","Stop","Destroy"),"added hint objects hide on pooled release and are removed when QoL stops");
         Check(Calls("ItemTooltipDetails","LateUpdate","DeviceChanged")&&Calls("CraftIngredientNames","LateUpdate","DeviceChanged"),"both tooltip types reflow appended rows when switching device");
-        foreach(string method in new[]{"Use","Drop","Block","Interaction"})Check(Calls("HudActionPatches",method,"Reserved"),"scene processing respects native menu shortcut priority: "+method);
         Check(Calls("HudControllerPatches","Update","ConsumesMouse")&&Calls("HudControllerPatches","Update","Advance")&&Calls("HudControllerPatches","Prepare","Advance")&&Calls("InventoryDiscardPatches","HudClick","ConsumesMouse"),"HUD and UI updates prepare quick-use before native equipment processing");
         Check(Calls("StorageNavigation","BuildDestinations","Entrance")&&Calls("ItemActionHints","Measure","PlaceLabel"),"production navigation and additional prompts use the regression-tested entrance and centered row placement");
         var preparation=Method("StorageNavigation","Advance").Body.Instructions.Where(i=>i.Operand is MethodReference).Select(i=>(MethodReference)i.Operand).ToList();
@@ -133,7 +132,7 @@ static partial class Program
         Check(!Calls("DeskTabs","PrepareClone","SetMenuBodies"),"removing generated clone pages never hides or switches unrelated crafting/self pages");
         Check(Calls("InventoryUiLifetime","Retire","Destroy")&&!Calls("InventoryUiLifetime","Retire","DestroyImmediate")&&Calls("InventoryUiLifetime","Retire","SetParent"),"retired UI leaves the copy hierarchy immediately but native destruction waits until the frame boundary");
         Check(Calls("DeskLayout","TrimCloneSlots","Retire")&&Calls("DeskTabs","PrepareClone","Retire")&&Calls("InventoryPaging","ResetAll","Retire"),"all expanded slots, generated desk pages and backpack shells share event-safe retirement");
-        Check(Calls("MultiTagInput","CanWorld","AllowsWorld")&&Calls("GameplayInputContext","AllowsWorld","IsScope")&&Calls("GameplayInputContext","AllowsWorld","BlocksWorld"),"custom multitags use the same runtime HUD scope and release protection as native world actions");
+        Check(Calls("MultiTagInput","CanWorld","AllowsWorld")&&Calls("GameplayInputContext","AllowsWorld","IsArea"),"custom multitags use the framework operation area");
         using(var ui=AssemblyDefinition.ReadAssembly(Path.Combine(TestPaths.GameRoot,"TheEscapists2_Data/Managed/UnityEngine.UI.dll"))){
             var selectable=ui.MainModule.Types.Single(t=>t.Name=="Selectable");
             var clear=selectable.Methods.Single(m=>m.Name=="InstantClearState");
@@ -149,8 +148,6 @@ static partial class Program
         Check(module.Methods.Any(m=>m.Name=="GetRawMoveVector")&&module.Methods.Any(m=>m.Name=="SendSubmitEventToSelectedObject"),"installed game exposes the scoped native UI hook targets");
         var player=native.MainModule.Types.Single(t=>t.Name=="Player");
         Check(player.Fields.Any(f=>f.Name=="m_bCharacterTargettingEnabled"),"lock-on priority reads the real native player state");
-        var guarded=Method("HudInputIsolationPatches",".cctor").Body.Instructions.Select(i=>i.Operand).OfType<string>().Where(s=>s.StartsWith("Process")).ToList();
-        Check(guarded.Count==12&&guarded.All(name=>player.Methods.Any(m=>m.Name==name&&m.ReturnType.FullName=="System.Boolean")),"all twelve HUD input-isolation targets match real boolean player methods");
         var baseMenu=native.MainModule.Types.Single(t=>t.Name=="BaseMenuBehaviour");
         var nativeSlot=native.MainModule.Types.Single(t=>t.Name=="InventoryItem");
         Check(nativeSlot.Methods.Single(m=>m.Name=="Start").Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.Name=="Combine")&&nativeSlot.Methods.Single(m=>m.Name=="OnDestroy").Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.Name=="Remove"),"installed native inventory items subscribe at Start and unsubscribe during OnDestroy");
@@ -158,8 +155,8 @@ static partial class Program
         foreach(var type in new[]{"HUDMenuFlow","InGameMenuFlow"})
             Check(native.MainModule.Types.Single(t=>t.Name==type).Methods.Any(m=>m.Name=="CheckMenuInstances"&&m.Parameters.Count==0),"split-screen hook matches installed native flow "+type);
         Check(baseMenu.Methods.Single(m=>m.Name=="Update").Body.Instructions.Count(i=>i.Operand is MethodReference m&&m.Name=="GetButtonUp")==1,"menu cancel transpiler matches the real native reader count");
-        Check(guarded.Contains("ProcessCloseContainer")&&guarded.Contains("ProcessShowSelfMenu")&&Calls("TooltipControllerPatches","Craft","Blocks"),"HUD cannot open crafting and tooltip B cannot close its underlying container");
-        Check(Calls("TooltipControllerBrowser","Tick","ReadRightStick")&&Calls("TooltipControllerPatches","Axis","Navigating")&&Calls("TooltipControllerBrowser","Tick","Resolve"),"right stick navigates tooltips and recipe data-only cells are valid anchors");
+        Check(!assembly.MainModule.Types.Any(t=>t.Name=="HudInputIsolationPatches"||t.Name=="TooltipControllerPatches"),"native area interception belongs to ModMenu instead of QoL");
+        Check(Calls("TooltipControllerBrowser","Tick","ReadRightStick")&&Calls("TooltipControllerBrowser","Tick","Resolve"),"right stick navigates tooltips and recipe data-only cells are valid anchors");
         Check(Calls("NativeRecipeSlotStyle","Read","get_highlightedSprite")&&Calls("ItemTooltipCard","SelectController","set_overrideSprite")&&!Calls("ItemTooltipCard","SelectController","AddComponent"),"tooltip cells use the native selection sprite and tint instead of an outline component");
         Check(player.Methods.Single(m=>m.Name=="OwnerFixedUpdate").Body.Instructions.Count(i=>i.Operand is MethodReference m&&m.Name=="GetAxis")==4,"movement isolation matches the four native axis readers without skipping the fixed update");
         Console.WriteLine(count+" inventory controller checks passed (gestures/geometry/IL; no Unity runtime).");

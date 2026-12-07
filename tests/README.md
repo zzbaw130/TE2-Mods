@@ -108,3 +108,7 @@ QoL标记强度迁移也包含在ModMenu的`--migration-core`：通过正式QoL 
 包裹检查：`dotnet run --project tests/TE2_Qol/SwagBags -c Release`；实际游戏/Harmony发现：`powershell -NoProfile -ExecutionPolicy Bypass -File tests/TE2_Qol/Native/verify-swag-bags.ps1`。仅校验生产钩子及真实原生元数据/补丁发现，不执行Unity detour或真实打开包裹。
 
 QoL界面性能改动原生接线用 `powershell -NoProfile -ExecutionPolicy Bypass -File tests/TE2_Qol/Native/verify-ui-performance.ps1` 验证。用实际游戏和Harmony DLL初始化HUD/地图的字段访问器，发现HUD和菜单生命周期补丁。DeskMarks替身检查禁用、非激活或相机排除的网格无属性块操作，并在重新可见时仍渲染原标记。两者均不测量Unity实际帧耗时。
+
+统一区域输入（ModMenu 2.0 / QoL 1.46）：Input 的 --routing 直接编译生产路由，检查页面/细分 activeIn、同键确定性优先、区域取消、释放不穿透、同屏隔离、HUD 原生入口及按住期间改键；既有完整 Input 检查继续覆盖绑定与设备保存。运行前构建对应测试项目。
+原生入口检查：powershell -NoProfile -ExecutionPolicy Bypass -File tests/TE2_ModMenu/Input/Native/verify-routing.ps1。隔离x86进程使用真实游戏/Harmony DLL，发现 GetButton/Down/Up、GetNegativeButton/Down/Up 与 GetAxis/Raw 的字符串及整数重载、制作更新和私有字段，不执行Unity detour或游戏。
+QoL Tooltip 检查只验证浏览和物品操作业务，旧QoL的原生拦截/优先级断言已移至ModMenu路由检查；Resize --inventory-controller 验证新生产接线与既有导航。

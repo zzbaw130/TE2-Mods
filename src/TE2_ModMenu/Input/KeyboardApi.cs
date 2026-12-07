@@ -71,6 +71,7 @@ namespace TE2_ModMenu
         }
         internal string[] Contexts,LegacyBindingIds,SharedInputWith;
         internal InputUseScope Scopes;
+        internal InputArea ActiveIn;
         internal bool PollOnly;
         internal KeyBinding Default;
         internal Action Pressed,Registered;
@@ -104,19 +105,20 @@ namespace TE2_ModMenu
             foreach(var item in items)
             {
                 string id=Identifier((string)item["id"]);if(!ids.Add(id))throw new FormatException("Duplicate action id.");
-                var page=Page((string)item["page"]);var pages=new List<KeyboardPage>();var list=item["contexts"] as JArray;if(list!=null)foreach(var value in list)pages.Add(Page((string)value));
+                var page=Page((string)item["page"]);if(page==KeyboardPage.Pause)throw new FormatException("Pause is an activation context, not a separate settings page.");
                 string raw=(string)item["default"]??"None";var shortcut=KeyboardShortcut.Deserialize(raw);
                 if(shortcut.MainKey==KeyCode.None&&raw!="None"&&raw!="")throw new FormatException("Invalid shortcut.");
-                string kind=(string)item["kind"]??"button";if(kind!="button"&&kind!="axis")throw new FormatException("Action kind must be button or axis.");
-                var entry=new ExternalBinding{Id=expectedId+"/"+id,Name=(string)item["name"]??id,OwnerName=(string)root["name"]??expectedId,Visible=(bool?)item["visible"]??true,Page=Context(page),Contexts=Contexts(page,pages.ToArray()),Default=From(shortcut),PollOnly=(bool?)item["pollOnly"]??item["handler"]==null,ControllerDefault=(string)item["controllerDefault"],Kind=kind=="axis"?InputValueKind.Axis:InputValueKind.Button};
-                if(!entry.PollOnly)AssignHandler(entry,(string)item["handler"],assembly);
+                string kind=(string)item["kind"]??"button";if(kind!="button"&&kind!="axis"&&kind!="tap")throw new FormatException("Action kind must be button, tap or axis.");
+                var entry=new ExternalBinding{Id=expectedId+"/"+id,Name=(string)item["name"]??id,OwnerName=(string)root["name"]??expectedId,Visible=(bool?)item["visible"]??true,Page=Context(page),Default=From(shortcut),PollOnly=true,ControllerDefault=(string)item["controllerDefault"],Kind=kind=="axis"?InputValueKind.Axis:InputValueKind.Button};
+                var active=item["activeIn"] as JArray;
+                if(active==null||active.Count==0)throw new FormatException("actions.activeIn must be a nonempty array.");
+                foreach(var value in active)entry.ActiveIn|=InputAreas.Parse((string)value);
+                entry.Contexts=InputAreas.Contexts(entry.ActiveIn);
+                if(kind=="tap")entry.Kind=InputValueKind.Tap;
                 ControllerDefaults.Validate(entry.ControllerDefault);
                 entry.ControllerOnly=(bool?)item["controllerOnly"]??false;
                 entry.Localization=texts;entry.NameKey=texts.Reference(item["nameKey"]);entry.OwnerNameKey=ownerNameKey;
                 var legacyIds=item["legacyBindingIds"] as JArray;if(legacyIds!=null){var values=new List<string>();foreach(var value in legacyIds){string text=(string)value;if(string.IsNullOrEmpty(text))throw new FormatException("Legacy binding id required.");values.Add(text);}entry.LegacyBindingIds=values.ToArray();}
-                var shared=item["sharedInputWith"] as JArray;if(shared!=null){var values=new List<string>();foreach(var value in shared)values.Add((string)value);entry.SharedInputWith=values.ToArray();}
-                var scopes=item["scopes"] as JArray;if(item["scopes"]!=null&&scopes==null)throw new FormatException("scopes must be an array.");
-                if(scopes!=null){if(scopes.Count==0)throw new FormatException("scopes must not be empty.");foreach(var value in scopes)entry.Scopes|=ActionScopes.Parse((string)value);}
                 if(item["onRegistered"]!=null)entry.Registered=Handler((string)item["onRegistered"],assembly);
                 var legacy=item["legacy"] as JObject;
                 if(legacy!=null)
@@ -137,14 +139,6 @@ namespace TE2_ModMenu
             var method=type.GetMethod(name.Substring(split+1),BindingFlags.Public|BindingFlags.Static,null,Type.EmptyTypes,null);
             if(method==null||method.ReturnType!=typeof(void))throw new FormatException("Handler must be public static void Method().");
             return (Action)Delegate.CreateDelegate(typeof(Action),method);
-        }
-        private static void AssignHandler(ExternalBinding entry,string name,Assembly assembly)
-        {
-            if(string.IsNullOrEmpty(name))throw new FormatException("Handler required.");int split=name.LastIndexOf('.');if(split<1)throw new FormatException("Use Namespace.Type.Method for handler.");
-            var type=assembly.GetType(name.Substring(0,split),false);if(type==null||!type.IsVisible)throw new FormatException("Handler must be public and owned by the plugin.");
-            var method=type.GetMethod(name.Substring(split+1),BindingFlags.Public|BindingFlags.Static,null,new[]{typeof(InputActionEvent)},null);
-            if(method==null){entry.Pressed=Handler(name,assembly);return;}if(method.ReturnType!=typeof(void))throw new FormatException("Handler must return void.");
-            entry.PlayerPressed=(Action<InputActionEvent>)Delegate.CreateDelegate(typeof(Action<InputActionEvent>),method);
         }
         internal static void Add(ExternalBinding action)
         {if(All.Exists(delegate(ExternalBinding value){return value.Id==action.Id;}))throw new InvalidOperationException("Action already registered: "+action.Id);All.Add(action);BindingStore.Raw(action.StoreId);BindingStore.Revision++;if(action.Registered!=null)action.Registered();if(KeyboardRuntime.Log!=null&&ReInput.isReady)BindingRuntime.RefreshPrompts();}

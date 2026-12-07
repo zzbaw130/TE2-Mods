@@ -21,8 +21,22 @@ namespace UnityEngine {
 namespace Rewired {public class Player {public Controllers controllers=new();public int id;public int FocusCount;public bool Controller=true;public TE2_ModMenu.InputPage Page;public GameObject Target;public Vector2 Stick,LeftStick;public Dictionary<string,TE2_ModMenu.InputActionState> Keys=new();public float GetAxis(string a)=>a.StartsWith("Move_")?(a.EndsWith("Horizontal")?LeftStick.x:LeftStick.y):(a.EndsWith("Horizontal")?Stick.x:Stick.y);public bool GetButton(string a)=>Keys.GetValueOrDefault(a).Held;public bool GetButtonDown(string a)=>Keys.GetValueOrDefault(a).Down;public bool GetButtonUp(string a)=>Keys.GetValueOrDefault(a).Up;}}
 namespace TE2_ModMenu {
  [Flags]public enum InputUseScope {Any=0,World=1,InventoryHud=2,InventoryPanel=4,Menu=8,Map=16}
- public static class InputApi {public static bool IsController(Rewired.Player p)=>p!=null&&p.Controller;
- public static bool IsScope(Rewired.Player p,InputUseScope scope){if(p==null)return false;var current=p.Page==InputPage.Game?(p.Target!=null&&p.Target.GetComponentInParent<PlayerInventoryHUD>()!=null?InputUseScope.InventoryHud:InputUseScope.World):InputUseScope.InventoryPanel;return scope==InputUseScope.Any||(scope&current)!=0;}public static bool IsContext(Rewired.Player p,InputPage page)=>p.Page==page;public static InputActionState Read(Rewired.Player p,string owner,string action)=>p.Keys.GetValueOrDefault(action);public static GameObject GetUiTarget(Rewired.Player p)=>p.Target;public static Vector2 ReadRightStick(Rewired.Player p)=>p.Stick;public static void FocusUi(Rewired.Player p,GameObject target){p.Target=target;p.FocusCount++;foreach(var e in T17EventSystem.All)if(e.Input==p)e.currentSelectedGameObject=target;}}
+ [Flags]public enum InputArea {None=0,World=1,InventoryHud=2,SelfPanel=4,InteractionPanel=8,GameTooltip=16,SelfTooltip=32,InteractionTooltip=64,Map=128,Minigame=256,Pause=512,Menu=1024,InventoryPanel=12,ItemTooltip=112,All=2047}
+ public static class InputApi {
+ public static bool IsController(Rewired.Player p)=>p!=null&&p.Controller;
+ public static bool IsArea(Rewired.Player p,InputArea area){if(p==null)return false;InputArea current=p.Target?.GetComponentInParent<TE2_Qol.ItemTooltipCard>()!=null?InputArea.GameTooltip:p.Page==InputPage.Map?InputArea.Map:p.Page==InputPage.Game?(p.Target?.GetComponentInParent<PlayerInventoryHUD>()!=null?InputArea.InventoryHud:InputArea.World):p.Page==InputPage.Self?InputArea.SelfPanel:InputArea.InteractionPanel;return (current&area)!=0;}
+ public static bool IsArea(Player p,InputArea area)=>p!=null&&IsArea(p.m_Gamer?.m_RewiredPlayer,area);
+ public static InputActionState ReadNative(Rewired.Player p,string action,InputArea area)=>IsArea(p,area)?p.Keys.GetValueOrDefault(action):default;
+ public static bool Button(Rewired.Player p,string action,InputArea area)=>ReadNative(p,action,area).Held;
+ public static bool ButtonDown(Rewired.Player p,string action,InputArea area)=>ReadNative(p,action,area).Down;
+ public static bool ButtonUp(Rewired.Player p,string action,InputArea area)=>ReadNative(p,action,area).Up;
+ public static bool IsContext(Rewired.Player p,InputPage page)=>p.Page==page;
+ public static InputActionState Read(Rewired.Player p,string owner,string action)=>p.Keys.GetValueOrDefault(action);
+ public static GameObject GetUiTarget(Rewired.Player p)=>p.Target;
+ public static Vector2 ReadRightStick(Rewired.Player p,InputArea area)=>p.Stick;
+ public static Vector2 ReadRightStick(Rewired.Player p)=>p.Stick;
+ public static void FocusUi(Rewired.Player p,GameObject target){p.Target=target;p.FocusCount++;foreach(var e in T17EventSystem.All)if(e.Input==p)e.currentSelectedGameObject=target;}}
+
 }
 public class Player:MonoBehaviour {
  public PlayerInventoryHUD m_PlayerInventoryHUD;public ItemData m_AllowedUsableItem;public int m_PlayerCameraManagerBindingID;public float m_DropItemHoldTime=.5f;public bool Immobilized,Interacting;public int Dropped;public bool GetIsImmobilised()=>Immobilized;public bool IsInteracting()=>Interacting;public enum PlayerInputs {UseItem,DropItemHUD}
@@ -59,10 +73,10 @@ namespace HarmonyLib {
  public class Traverse {private object target;private string field;public static Traverse Create(object o)=>new(){target=o};public Traverse Method(string name,params object[] args)=>this;public Traverse Field(string name){field=name;return this;}public void SetValue(object value){target?.GetType().GetField(field,BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic)?.SetValue(target,value);}public T GetValue<T>()=>default;public object GetValue()=>null;}
 }
 namespace TE2_Qol {
- internal static class HudControllerBrowser {internal static void Advance(Player p){}internal static bool HudActive;internal static bool Browsing(Player p)=>HudActive;internal static bool Cancelling(Player p)=>false;internal static bool BlocksWorld(Player p)=>TooltipControllerBrowser.Blocks(p)||HudActive&&p!=null&&p.m_Gamer.m_RewiredPlayer.Controller;}
+ internal static class HudControllerBrowser {internal static void Advance(Player p){}internal static bool HudActive;internal static bool Browsing(Player p)=>HudActive;internal static bool Cancelling(Player p)=>false;internal static bool BlocksWorld(Player p)=>TE2_ModMenu.InputApi.IsArea(p,TE2_ModMenu.InputArea.ItemTooltip)||HudActive&&p!=null&&p.m_Gamer.m_RewiredPlayer.Controller;}
  internal static class Plugin {internal static bool Focused=true;internal const string Id="fixture";internal static Logger Log=new();internal class Logger {internal List<string> Messages=new();internal void LogInfo(string message){Messages.Add(message);}internal void LogError(string message)=>throw new Exception(message);}}
  internal static class NativeInventoryPanels {internal static Rect BoundsIn(RectTransform space,RectTransform card)=>new(){center=card.Point};}
- internal class ItemTooltipCard:MonoBehaviour {internal ItemData Item;internal bool Selected;internal ItemTooltipDetails Next;internal void SelectController(bool selected)=>Selected=selected;}
+ internal class ItemTooltipCard:MonoBehaviour {internal ItemData Item;internal bool Selected;private GameObject focus;internal GameObject ControllerFocus{get {if(focus==null){focus=new GameObject();focus.transform.parent=transform;}return focus;}}internal ItemTooltipDetails Next;internal void SelectController(bool selected)=>Selected=selected;}
  internal class ItemTooltipDetails:MonoBehaviour {
   internal static Dictionary<InventoryItem,ItemTooltipDetails> Roots=new();internal Gamer TrackingGamer {get;set;}internal ItemData TrackingItem;internal ItemTooltipDetails ControllerChild;internal bool ControllerPinned;internal int Reveals,Closes;internal List<ItemTooltipCard> Cards=new();
   internal static ItemTooltipDetails ControllerRoot(InventoryItem slot)=>Roots.GetValueOrDefault(slot);
@@ -73,7 +87,7 @@ namespace TE2_Qol {
   internal void ControllerCloseChild(){Closes++;if(ControllerChild!=null){ControllerChild.ControllerPinned=false;ControllerChild.ControllerCloseChild();ControllerChild.gameObject.activeInHierarchy=false;}ControllerChild=null;}
  }
  internal class CraftIngredientNames:MonoBehaviour {
-  internal static Dictionary<InventoryItem,CraftIngredientNames> Roots=new();internal Gamer TrackingGamer {get;set;}internal List<ItemTooltipCard> Cards=new();internal ItemTooltipDetails Child;internal RectTransform TooltipRect=>(RectTransform)transform;
+  internal static Dictionary<InventoryItem,CraftIngredientNames> Roots=new();internal bool ControllerPinned;internal Gamer TrackingGamer {get;set;}internal List<ItemTooltipCard> Cards=new();internal ItemTooltipDetails Child;internal RectTransform TooltipRect=>(RectTransform)transform;
   internal static CraftIngredientNames ControllerRoot(InventoryItem slot)=>Roots.GetValueOrDefault(slot);
   internal void ControllerCards(List<ItemTooltipCard> result)=>result.AddRange(Cards);
   internal ItemTooltipDetails OpenControllerChild(ItemTooltipCard card){if(Child!=null&&Child==card.Next)return Child;CloseControllerChild();Child=card.Next;if(Child!=null)Child.gameObject.activeInHierarchy=true;return Child;}

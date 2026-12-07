@@ -31,7 +31,7 @@ namespace TE2_Qol
             Write(player,"input player="+input.id+" device="+(InputApi.IsController(input)?"controller":"keyboard/mouse")+" key="+key+" keyDown="+key.Down+" keyUp="+key.Up
                 +" rawPad="+(pressed!=null?string.Join(",",pressed.ToArray()):string.Empty)+" padBinding="+PromptApi.GetBindingLabel(input,Plugin.Id,"UseBackpackConsumable")
                 +" unified="+use.Down+"/"+use.Held+"/"+use.Up+" state="+T17EventSystem.GetStateForRewiredPlayer(input)
-                +" hudScope="+InputApi.IsScope(input,InputUseScope.InventoryHud)+" game="+InputApi.IsContext(input,InputPage.Game)+" tooltipBlock="+TooltipControllerBrowser.Blocks(player)
+                +" hudScope="+InputApi.IsArea(input,InputArea.InventoryHud)+" game="+InputApi.IsContext(input,InputPage.Game)+" tooltipBlock="+InputApi.IsArea(player,InputArea.ItemTooltip)
                 +" target="+Target(target)+" item="+(item!=null?item.ItemDataID.ToString():"none"));
         }
     }

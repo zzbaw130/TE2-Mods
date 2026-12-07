@@ -15,16 +15,16 @@ namespace TE2_Qol
         private readonly List<RaycastResult> _hits=new List<RaycastResult>();
         private PlayerInventoryHUD _hud;private Player _player;private InventoryItem _slot;private Item _item;
         private PointerEventData _pointer;private T17EventSystem _events;
-        private int _frame=-1,_consumed=-1;private bool _focused=true,_invalidated,_progress,_releaseUse;
+        private int _frame=-1,_consumed=-1;private bool _focused=true,_invalidated,_progress;
         internal static void Advance(Player player)
         {
             HudUseTrace.Poll(player);
-            if(TooltipControllerBrowser.Blocks(player))return;
+            if(InputApi.IsArea(player,InputArea.ItemTooltip))return;
             if(player==null||player.m_Gamer==null||!player.m_Gamer.IsLocal())return;
             HudItemActions state;
             if(!States.TryGetValue(player,out state)||state==null)
             {
-                if(!InputApi.Read(player.m_Gamer.m_RewiredPlayer,Plugin.Id,"UseBackpackConsumable").Down&&!player.m_Gamer.m_RewiredPlayer.GetButtonDown("UI_Drop"))return;
+                if(!InputApi.Read(player.m_Gamer.m_RewiredPlayer,Plugin.Id,"UseBackpackConsumable").Down&&!InputApi.ButtonDown(player.m_Gamer.m_RewiredPlayer,"UI_Drop",InputArea.InventoryHud))return;
                 var hud=(PlayerInventoryHUD)Hud.GetValue(player);if(hud==null){HudUseTrace.Write(player,"reject HUD reference is null");return;}
                 state=hud.GetComponent<HudItemActions>();
                 if(state==null)state=hud.gameObject.AddComponent<HudItemActions>();
@@ -42,7 +42,7 @@ namespace TE2_Qol
         {
             if(player==null)return false;
             HudItemActions state;
-            return States.TryGetValue(player,out state)&&state!=null&&(state._gesture.Pressed||state._releaseUse||state._consumed==Time.frameCount);
+            return States.TryGetValue(player,out state)&&state!=null&&(state._gesture.Pressed||state._consumed==Time.frameCount);
         }
         private bool CanAct()
         {
@@ -81,26 +81,25 @@ namespace TE2_Qol
         private void Tick()
         {
             var input=_player.m_Gamer.m_RewiredPlayer;var use=InputApi.Read(input,Plugin.Id,"UseBackpackConsumable");
-            if(_releaseUse){_consumed=Time.frameCount;if(!use.Held)_releaseUse=false;return;}
-            bool dropDown=!HudControllerBrowser.Browsing(_player)&&input.GetButtonDown("UI_Drop");
+            bool dropDown=!HudControllerBrowser.Browsing(_player)&&InputApi.ButtonDown(input,"UI_Drop",InputArea.InventoryHud);
             if(!_gesture.Pressed&&!use.Down&&!dropDown)return;
             InventoryItem slot=null;Item item=null;string reason="player/HUD state or cancel gesture disallows action";
             bool valid=CanAct()&&!HudControllerBrowser.Cancelling(_player)&&Resolve(out slot,out item,out reason);
             if(use.Down||use.Up)HudUseTrace.Write(_player,"decision valid="+valid+" slot="+HudUseTrace.Target(slot!=null?slot.gameObject:null)+" item="+(item!=null?item.ItemDataID.ToString():"none")
                 +" focused="+_focused+" hudActive="+(_hud!=null&&_hud.gameObject.activeInHierarchy)+" pending="+_player.m_bPendingRequest
                 +" immobilised="+_player.GetIsImmobilised()+" interacting="+_player.IsInteracting()+" menus="+(InGameMenuFlow.Instance==null||InGameMenuFlow.Instance.AnyMenusOpen(_player.m_PlayerCameraManagerBindingID))
-                +" drop="+dropDown+"/"+input.GetButton("UI_Drop")+" gesture="+_gesture.Pressed+" reason="+(valid?"ready":reason));
+                +" drop="+dropDown+"/"+InputApi.Button(input,"UI_Drop",InputArea.InventoryHud)+" gesture="+_gesture.Pressed+" reason="+(valid?"ready":reason));
             if(!_gesture.Pressed){
                 if(!valid)return;
                 // A dedicated use button has no competing hold action. Do not
                 // discard an ordinary controller press using the mouse click timeout.
-                if(use.Down&&!input.GetButtonDown("UI_Drop")&&!input.GetButton("UI_Drop")){
-                    _consumed=Time.frameCount;_releaseUse=true;HudUseTrace.Write(_player,"dedicated use result="+HudItemUse.TryUse(_player,item));return;
+                if(use.Down&&!InputApi.ButtonDown(input,"UI_Drop",InputArea.InventoryHud)&&!InputApi.Button(input,"UI_Drop",InputArea.InventoryHud)){
+                    _consumed=Time.frameCount;HudUseTrace.Write(_player,"dedicated use result="+HudItemUse.TryUse(_player,item));return;
                 }
                 _slot=slot;_item=item;_invalidated=false;_gesture.Begin(dropDown,use.Down);InventoryDiscardInput.CancelHudHold(_player);
                 if(_gesture.ShowProgress)ShowProgress();return;
             }
-            var result=_gesture.Step(dropDown,input.GetButton("UI_Drop"),input.GetButtonUp("UI_Drop"),use.Down,use.Held,use.Up,
+            var result=_gesture.Step(dropDown,InputApi.Button(input,"UI_Drop",InputArea.InventoryHud),InputApi.ButtonUp(input,"UI_Drop",InputArea.InventoryHud),use.Down,use.Held,use.Up,
                 !_invalidated&&valid&&slot==_slot&&item==_item,Time.unscaledDeltaTime,_player.m_DropItemHoldTime);
             _consumed=Time.frameCount;
             if(use.Up||result.Use||result.Drop)HudUseTrace.Write(_player,"gesture same="+(!_invalidated&&valid&&slot==_slot&&item==_item)+" release="+use.Up+" use="+result.Use+" drop="+result.Drop);
@@ -119,26 +118,13 @@ namespace TE2_Qol
         }
         private void StopProgress()
         {if(!_progress)return;_progress=false;var ui=_player!=null?_player.GetMyTrackedUIElements():null;if(ui!=null)ui.HidePressAndHold();}
-        private void OnDisable(){_invalidated=true;StopProgress();_gesture.Reset();_slot=null;_item=null;_releaseUse=false;}
+        private void OnDisable(){_invalidated=true;StopProgress();_gesture.Reset();_slot=null;_item=null;}
         private void OnApplicationFocus(bool focused){_focused=focused;if(!focused)OnDisable();}
         private void OnDestroy(){OnDisable();if(!object.ReferenceEquals(_player,null))States.Remove(_player);}
     }
     internal static class HudActionPatches
     {
-        private static readonly System.Reflection.MethodInfo Consume=AccessTools.Method(typeof(Player),"ReturnFalseAndCheckInteractionInputProcessed");
         [HarmonyPrefix,HarmonyPatch(typeof(Player),"ProcessInput")]
         private static void InputStart(Player __instance){TooltipControllerBrowser.Advance(__instance);HudControllerBrowser.Advance(__instance);HudItemActions.Advance(__instance);}
-        [HarmonyPrefix,HarmonyPatch(typeof(Player),"ProcessUseItem")]
-        private static bool Use(Player __instance,ref bool __result)
-        {if(!HudControllerBrowser.BlocksWorld(__instance)&&!HudItemActions.ConsumesMouse(__instance)&&!ControllerMenuInput.Reserved(__instance))return true;__result=false;return false;}
-        [HarmonyPrefix,HarmonyPatch(typeof(Player),"ProcessDropItemHUD")]
-        private static bool Drop(Player __instance,ref bool __result)
-        {if(!HudControllerBrowser.BlocksWorld(__instance)&&!HudItemActions.ConsumesMouse(__instance)&&!ControllerMenuInput.Reserved(__instance))return true;__result=false;return false;}
-        [HarmonyPrefix,HarmonyPatch(typeof(Player),"ProcessBlock")]
-        private static bool Block(Player __instance,ref bool __result)
-        {if(!HudControllerBrowser.BlocksWorld(__instance)&&!HudItemActions.ConsumesMouse(__instance)&&!ControllerMenuInput.Reserved(__instance))return true;__instance.CombatBlock(false);__result=false;return false;}
-        [HarmonyPrefix,HarmonyPatch(typeof(Player),"ProcessInteractions")]
-        private static bool Interaction(Player __instance,ref bool __result)
-        {if(!HudControllerBrowser.BlocksWorld(__instance)&&!HudItemActions.ConsumesMouse(__instance)&&!ControllerMenuInput.Reserved(__instance))return true;__result=(bool)Consume.Invoke(__instance,null);return false;}
     }
 }

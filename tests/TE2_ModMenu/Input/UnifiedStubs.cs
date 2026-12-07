@@ -24,7 +24,7 @@ namespace UnityEngine.EventSystems
     public interface ISelectHandler {void OnSelect(BaseEventData data);}
     public interface IDeselectHandler {void OnDeselect(BaseEventData data);}
     public interface IMoveHandler {void OnMove(AxisEventData data);}
-    public class PointerEventData:BaseEventData {public PointerEventData(T17EventSystem events){}public Vector2 position;public GameObject pointerEnter;}
+    public class PointerEventData:BaseEventData {public enum InputButton{Left,Right,Middle}public InputButton button;public PointerEventData(T17EventSystem events){}public Vector2 position;public GameObject pointerEnter;}
     public struct RaycastResult {public GameObject gameObject;}
 }
 public class GlobalStart
@@ -59,7 +59,7 @@ namespace TE2_ModMenu
     internal class ExternalBinding
     {
         internal string Id,Name,OwnerName,Page,ControllerDefault;internal string[] Contexts,SharedInputWith;internal KeyBinding Default;internal InputValueKind Kind;
-        internal InputUseScope Scopes;internal string DisplayName=>Name??Id;internal bool ControllerOnly,PollOnly,Enabled=true;internal Action<InputActionEvent> PlayerPressed;
+        internal InputArea ActiveIn;internal InputUseScope Scopes;internal string DisplayName=>Name??Id;internal bool ControllerOnly,PollOnly,Enabled=true;internal Action<InputActionEvent> PlayerPressed;
         internal string OwnerId=>Id.Substring(0,Id.IndexOf('/'));
         internal KeyBinding Binding=>Default;
         internal bool Active(string context)=>Enabled&&Contexts.Contains(context);

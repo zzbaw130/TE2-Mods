@@ -56,17 +56,21 @@
       "name": "示例提示",
       "nameKey": "Hints.Toggle",
       "page": "map",
+      "activeIn": [
+        "map"
+      ],
       "default": "F10",
-      "controllerDefault": "gamepad:RightStickPress",
-      "handler": "ExampleMod.Actions.ToggleHint"
+      "controllerDefault": "gamepad:RightStickPress"
     },
     {
       "id": "PreviewAxis",
       "name": "预览轴",
       "nameKey": "Hints.Axis",
       "page": "map",
+      "activeIn": [
+        "map"
+      ],
       "kind": "axis",
-      "pollOnly": true,
       "default": "None",
       "controllerDefault": "None"
     },
@@ -75,18 +79,14 @@
       "controllerOnly": true,
       "name": "查看选中物品",
       "page": "game",
-      "contexts": [
-        "game",
-        "self",
-        "interaction"
-      ],
-      "scopes": [
-        "inventoryHud",
-        "inventoryPanel"
+      "activeIn": [
+        "game.inventoryHud",
+        "self.inventory",
+        "interaction.inventory",
+        "itemTooltip"
       ],
       "default": "None",
-      "controllerDefault": "None",
-      "pollOnly": true
+      "controllerDefault": "None"
     }
   ]
 }

@@ -1,8 +1,8 @@
-TE2_ModMenu 1.16.0 —— 模组配置、统一输入、动态提示、配置迁移与生命周期 SDK
+TE2_ModMenu 2.0.0 —— 模组配置、统一输入、动态提示、配置迁移与生命周期 SDK
 
 接入与构建
 需要 BepInEx 5.4.21 x86、游戏原版程序集；目标 net35 / C# 7.3 / Unity 5.5。
-业务模组依赖 [BepInDependency(MenuApi.PluginId,"1.14.0")]，自己的 DLL 和 名称.modmenu.json 放在同一目录；每个模组独立声明。
+业务模组依赖 [BepInDependency(MenuApi.PluginId,"2.0.0")]，自己的 DLL 和 名称.modmenu.json 放在同一目录；每个模组独立声明。
 Awake 中调用 var menu=MenuApi.Load(this,"ExampleMod.modmenu.json")；menu.Get<float>("Gameplay","Rate") 返回菜单使用的同一个 ConfigEntry<float>。
 统一声明负责配置、绑定与显示；游戏业务、玩家归属、房主权限、物品状态仍由模组检查。
 菜单模组标题显示“本地化名称 v版本号”，版本直接读取 BepInEx 已加载插件的 Metadata.Version；无需在声明或配置中重复填写，停用但仍已加载的模组也显示其实际版本。
@@ -14,18 +14,21 @@ Awake 中调用 var menu=MenuApi.Load(this,"ExampleMod.modmenu.json")；menu.Get
 一份动作声明，键鼠与手柄共同使用
 示例：
 "actions": [
-  {"id":"ToggleHint","name":"切换提示","nameKey":"Hints.Toggle","page":"map",
-   "default":"F10","controllerDefault":"None","handler":"ExampleMod.Actions.ToggleHint"},
-  {"id":"PreviewAxis","name":"预览轴","page":"map","kind":"axis","pollOnly":true}
+  {"id":"ToggleHint","nameKey":"Hints.Toggle","page":"map","activeIn":["map"],
+   "default":"F10","controllerDefault":"None"},
+  {"id":"PreviewAxis","nameKey":"Hints.Axis","page":"map","activeIn":["map"],"kind":"axis"}
 ]
-public static void ToggleHint(InputActionEvent input) {
-    // input.Player 是所属 Rewired.Player，input.Gamer 是本机玩家；input.State 是本次按下状态。
-    // 在此切换该玩家的提示，或执行其他业务操作。
-}
+// 在模组或界面的 Update 中轮询所属玩家；不注册处理回调，也不向路由器反馈业务结果。
+if(InputApi.Read(player,"ExampleMod","ToggleHint").Down) ToggleHint(player);
 
 id 在本模组内稳定唯一，只允许字母、数字、_、-、.；pluginId 必须匹配 BepInPlugin GUID。
-page 为按键设置分类：game / map / minigame / self / interaction；self 合并档案、制作与日志。
-默认只在 page 激活；contexts 数组可追加这些页面及 pause。pause 仅作活动上下文，不能单独作为设置分类。
+page 只决定改键项显示在哪个分类：game / map / minigame / self / interaction；self 包含档案、制作、日志。
+activeIn 为必填非空数组，明确动作生效范围，支持上述全部 page 选项及 pause。pause 仅作活动区域。page 不隐式追加到 activeIn。
+例如 page:"game",activeIn:["game","self"] 表示在游戏分类设置，在游戏页和全部随身子页生效。
+页面范围包含该页内的细分区域：game 包含场景、背包HUD及其物品提示；self / interaction 包含各自物品面板和物品提示。
+需要限制得更细时，可用 game.world、game.inventoryHud、game.itemTooltip、self.inventory、self.itemTooltip、interaction.inventory、interaction.itemTooltip。
+另提供 inventoryPanel（两类面板）、itemTooltip（三类物品提示）、menu（主菜单/对话框）、*（全部区域）；inventoryHud / world 保留为简写。
+例如 activeIn:["game.inventoryHud","self.inventory","interaction.inventory","itemTooltip"] 只在选中物品区域生效。模组仍负责物品是否存在、是否能使用及玩家归属。
 name/nameKey 控制显示名，不改身份；动作列表显示“模组名-动作名”。visible=false 隐藏行，仍保留输入和冲突检查。
 default 为键鼠初始快捷键，例如 F10、P + LeftControl、Mouse1；省略或 None 表示未绑定。
 controllerDefault 为可选的原版 Rewired 动作名，例如 Tag 或 UI_Submit。它从该玩家该手柄的现有原生映射解析默认物理输入；不写死 Xbox/PS/Switch 的按钮编号。
@@ -41,11 +44,11 @@ controllerDefault 为可选的原版 Rewired 动作名，例如 Tag 或 UI_Submi
 录入先等手柄回中，只接受当前玩家正在编辑的这一只手柄；键鼠和其他手柄不参与录入，超时取消，并等待新绑定松开后恢复导航。
 
 kind 默认 button：按钮、扳机或有方向的轴都可以作为按键；kind:axis 接受整轴，保留连续正负值。
-handler 可为本插件程序集内 public 类型的 public static void Method(InputActionEvent)；每个按下的本机玩家分别调用。
-旧的 public static void Method() 仍可使用，并可由手柄触发；同一帧多名玩家同时按下只调用一次。涉及分屏归属时请使用新签名。
-pollOnly:true 不自动调用 handler；省略 handler 也视为轮询动作。onRegistered 仍为 public static void Method()，仅用于注册通知。
-sharedInputWith 数组允许与指定原生动作名或完整 pluginId/actionId 共用输入。它只解除对应冲突，不会自动消费或屏蔽原版行为。
-不同活动页面可复用输入，同页默认检查冲突。多上下文动作会检查其活动页面；仅当业务确实互斥或共同处理时声明共用。
+kind:tap 用于同一区域里由业务一次性解释短按/长按的手势。状态仍返回 Down/Held/Up，不延迟派发；框架允许业务通过 ReadNative 读取该手势的原生 UI_Drop，默认原生读者仍被屏蔽。QoL 的 HUD 短按使用、长按丢弃使用此形式；业务决定何时使用或丢弃。
+JSON 不再使用 contexts、scopes、handler、pollOnly、sharedInputWith。所有声明动作均由模组轮询。onRegistered 仍为可选注册通知，不参与输入路由。
+同一物理输入在一次按下到松开期间只属于一个自定义动作：修饰键更多的组合优先，随后更窄的 activeIn 优先；同优先级按完整动作ID排序，结果不受轮询先后影响。
+改键编辑器继续提示同区域的自定义动作冲突。自定义动作可与原生键复用，实际触发时由框架消费原生输入；跨区域可复用。业务判定不能执行时，本次输入也不会重新分配给其他动作。
+区域、焦点、设备或绑定变化会取消当前手势并等待松开，含松开所在帧，防止退出提示后继续关闭底层菜单。普通角色移动保留原生启用映射；右摇杆/UI操作按当前区域隔离。
 既有 legacy:{configFile,section,key} 与 legacyBindingIds 导入仍兼容，但新设计优先保持动作 id、page 和配置键稳定。
 
 轮询与代码注册
@@ -63,11 +66,11 @@ InputApi.GetUiTarget(player) 返回该手柄玩家当前选中对象，或鼠标
 
 不使用 JSON 时，在 Awake 只注册一次：
 InputApi.Register(this,new InputActionOptions {
-    Id="ToggleHint",Name="切换提示",Page=InputPage.Map,
+    Id="ToggleHint",Name="切换提示",Page=InputPage.Map,ActiveIn=InputArea.Map,
     KeyboardDefault=new KeyboardShortcut(KeyCode.F10),ControllerDefault=null,
     Kind=InputValueKind.Button
-}, input => { /* 处理 input.Player 的动作 */ });
-Contexts 可提供 InputPage[]；SharedInputWith 可提供 string[]；省略回调即轮询。
+});
+用 InputApi.Read(player,"ExampleMod","ToggleHint") 轮询；不注册业务处理回调。
 同一 pluginId/id 不可同时在 JSON 和代码重复注册；生命周期重新 Start 时无需重复注册。
 现有 KeyboardApi.Register 保持兼容并获得手柄设置行。KeyboardApi.GetBinding/GetBindingLabel 仍只返回键鼠绑定，直接读取该接口的旧业务需改用 InputApi.Read 才能消费手柄。
 
@@ -186,21 +189,16 @@ Generation/GetSessionToken(actorId) 用于失效业务缓存；发行版本与�
 验证范围
 本版本以 Release 构建、隔离输入/配置迁移检查和 SDK 示例编译验证；未启动游戏或安装 DLL，未声称 Xbox/PS/Switch 真机均已测试。
 
-动作使用场景与手柄导航（1.14.0）
-JSON actions 可声明 scopes 数组：world（场景操作）、inventoryHud（背包HUD）、inventoryPanel（随身/容器物品界面）、menu（菜单）、map（地图）。省略时沿用原有宽泛范围；空数组、未知名称或非数组会被拒绝。C# 使用 InputActionOptions.Scopes 的 InputUseScope 标志组合，默认 Any。它是在 contexts 页面之外进一步约束输入，不改变动作ID、按键档案或配置结构版本。
-例如消耗品动作使用 contexts:["game"]、scopes:["inventoryHud"]；追踪物品使用 contexts:["game","self","interaction"]、scopes:["inventoryHud","inventoryPanel"]。两类设备共用场景声明。运行时 InputApi.Read 会在场景外失效，重入时不会把一直按住的键当作新按下。游戏页按当前玩家的手柄选中/鼠标最上层命中区分场景与背包HUD，随身/容器页归为物品面板；业务代码仍须检查具体物品、可用性和归属。
-键鼠与手柄编辑器按声明的场景是否可能重叠判断冲突，不拿改键界面当前没有选中物品作为允许共享的理由。原生UI_Save等只用于其他页面的动作不再阻止背包改键；两个同时作用于同一背包物品的动作仍会冲突。SharedInputWith 只声明允许复用输入，实际优先级/消费仍由业务实现；不要为消除提示把所有动作声明为共享。
-InputApi.ReadRightStick(player) 返回已校准、按该玩家当前手柄硬件元素解析的右摇杆 Vector2，上为正Y；没有活动且已分配的手柄时为零。支持 gamepad:RightStickHorizontal / RightStickVertical 全轴语义默认值，不使用固定Xbox按钮/轴编号；页面、死区、长按重复、锁定优先等由界面管理。
-InputApi.FocusUi(player,target) 同步该玩家事件系统及原生设备切换的焦点缓存；target=null 清除焦点与恢复缓存。业务应仅移动自己的界面焦点，并在关闭、切设备、失焦或卸载时释放，不接管其他玩家/弹窗。
-原生 HUD_CycleLeft / HUD_CycleRight 仅在手柄游戏页提供改键，继承/默认映射为空，显式个人改键不被覆盖。右摇杆HUD浏览、工作台跨面板导航属于QoL的界面行为，ModMenu提供设备、场景和焦点能力。ExampleMod 的 InspectSelectedItem 演示同一场景声明及轮询，ReadRightStick/FocusSelected 示例方法不会自行启动导航或装备物品。
-同版本完善：手柄默认把该设备原生随身菜单按钮分配给 Hotkey_CraftingMenu（制作），Open Ingame Menu/档案默认解绑；已有明确的个人改键/解绑仍生效，若个人档案键占用原生入口则不重复给制作分配同一默认键。原生手柄图谱缺少制作动作时，仅在临时映射及编辑器补充真实制作动作ID，键鼠映射、游戏原生存档图谱及配置结构版本不变；编辑器、运行时、冲突检查共用该补充映射。带背包页面及手持位的空间导航仍由QoL实现。
-设备专属动作：JSON actions 可用 controllerOnly:true，C# 使用 InputActionOptions.ControllerOnly=true。只在手柄改键页显示，键鼠改键/冲突列表不加入该动作，InputApi.Read不会读取它的键鼠绑定，KeyboardApi.GetBinding也返回未绑定；省略时继续两种设备共用。ExampleMod.InspectSelectedItem展示手柄独有的选中物品轮询，其他示例动作仍为统一输入。
-gamepad:FaceNorth是顶部面键语义默认值：Xbox Y、PS三角、Switch X，按设备的硬件标识和元素名称解析，不固定按钮编号；无法识别则未绑定，允许玩家自行修改。选中物品动作的scopes不与原生CombatTargetting/Tag/ShowNamePlates等场景动作冲突，实际复用时业务须消费原生场景输入直到松开（QoL的物品追踪/tooltip提供实例）；同一选中物品上的确认、返回、丢弃等仍检查真实冲突。SharedInputWith只用于明确实现优先级的复用，框架不会自行替业务屏蔽所有原生方法。
-
-同版本默认映射修正：游戏页隐藏的 TertiaryInteraction 与键鼠默认规则一致，继承/原生默认改为未绑定，避免残留的顶部面键先吞掉制作快捷键；显式保存的手柄键位不覆盖。附近物体互动与菜单快捷键的消费先后由业务处理，QoL在游戏页为制作/档案/日志/地图/暂停保留完整按键周期，HUD/tooltip浏览仍先消费自己的输入；框架不全局禁用场景互动。
-
-原生轮询的场景查询：InputApi.IsScope(player,InputUseScope.World / InventoryHud / InventoryPanel / Menu / Map) 使用与声明动作scopes相同的实时判定，支持标志组合；没有有效玩家返回false。游戏页区分该玩家手柄实际选中物体与鼠标最上层命中，物品面板按随身/交互上下文判断。该接口只查询使用场景，仍须由业务检查生命周期、失焦、对话框及释放保护。绕过InputApi.Read直接读取GetButton/GetAxis时，必须自行检查此场景，否则“允许同键、不同场景”的声明无法阻止自己的原生轮询穿透。ExampleMod.ReadWorldTag提供可选查询示例，不自动接管游戏标记；QoL多标记同时遵守此查询及HUD/tooltip松开保护。
+操作区域与手柄导航（2.0.0）
+ModMenu 从原生页面、该玩家事件系统的选中对象及鼠标最上层命中识别区域。物品提示由原生 T17ItemTooltip / CraftingTooltip 层级识别；QoL 进入/退出提示浏览时移动正常 UI 焦点，不向框架注册“现在能处理吗”之类回调。
+InputApi.IsArea(player,InputArea.World / InventoryHud / InventoryPanel / ItemTooltip / Map / Minigame / Pause / Menu) 查询实际区域；支持标志组合。InputApi.CurrentArea 返回当前细分区域。查询区域本身不消费输入。
+InputApi.ReadNative(player,"UI_Cancel",InputArea.ItemTooltip) 返回归属该区域、带松键保护的原生输入状态；Button / ButtonDown / ButtonUp 是相应快捷查询。绕过此接口直接读取 Rewired 的普通 GetButton/GetAxis 会经过默认原生路由，提示或HUD占用时得到空输入。普通/负方向按钮、轴的字符串和整数动作ID入口均接入。
+InputApi.ReadRightStick(player,area) 读取已校准、按玩家当前手柄硬件元素解析的右摇杆 Vector2，上为正Y；无活动手柄或不在指定区域返回零。InventoryHud 消费者允许从 World 读取，以便右摇杆首次进入背包。死区、格子选择、长按重复仍属于界面业务。
+InputApi.FocusUi(player,target) 同步该玩家事件系统及设备切换焦点缓存；target=null 清除焦点。业务只移动自己的界面焦点，在关闭、切设备、失焦或卸载时释放，不接管其他玩家或弹窗。
+原生 HUD_CycleLeft / HUD_CycleRight 仅在手柄游戏页提供改键，默认未绑定，已有明确个人改键保留。手柄制作默认继承该设备原生随身菜单按钮，Open Ingame Menu 默认解绑；显式改键/解绑优先。原生图谱缺少制作动作时，临时映射和编辑器补充真实动作ID，不修改原版存档图谱。
+controllerOnly:true 只在手柄改键页显示且只读取手柄，键鼠不参与冲突。gamepad:FaceNorth 为顶部面键（Xbox Y / PS三角 / Switch X），按硬件语义解析，不固定按钮编号。
+旧 C# KeyboardApi.Register / InputActionOptions.Contexts、Scopes、SharedInputWith 和回调签名保留二进制接入兼容；新代码使用 ActiveIn 与轮询。使用 ActiveIn 时，声明范围直接决定区域，Page 仅作设置分类。既有 RegisterInputInheritance 是原生映射继承功能，不参与自定义输入可处理性或执行结果反馈。
 
 物品操作默认位置：gamepad:LeftStickPress为左摇杆按下（Xbox LS、PS L3、Switch左摇杆按下）；gamepad:FaceWest为物理左侧面键（Xbox X、PS方块、Switch Y），优先按原生元素语义/形状解析，再按设备字母布局匹配。两者适用于JSON与InputActionOptions.ControllerDefault，未知元素保持未绑定；不会覆盖显式个人改键或解绑，恢复默认/继承时采用新默认。
 手柄改键从进入录入开始最长3秒；冲突只重新等待松开及选键，不延长本次截止时间。超时继续使用原有关闭和焦点恢复流程，仅允许当前手柄录入；键鼠录入时限不变。
-现有组合能力：键盘录入、KeyBinding保存/轮询及原生映射已有Ctrl/Shift/Alt/Command等修饰键加一个主键的基础支持，可同时按多个修饰键。鼠标录入当前忽略修饰键，任意两个普通键和手柄组合键尚未实现。组合扩展还需统一处理主键单独动作与组合动作的优先级、录入等待、冲突及提示；不要据此声明手柄组合支持。
+现有组合能力：键盘支持Ctrl/Shift/Alt/Command等修饰键加一个主键，同时满足时优先选择修饰键更多的动作。鼠标录入当前忽略修饰键，任意两个普通键和手柄组合键尚未实现。

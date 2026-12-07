@@ -1,6 +1,6 @@
 # The Escapists 2 模组开发交接
 
-更新：2026-12-06（Asia/Shanghai）。当前发布规则以第3、24节及AGENTS.md为准；第10—23节保留历史经过，其中旧打包、Nexus、模板补齐及旧命令均已废止。本文件按当前状态重新整理，替代早期互相覆盖的历史章节。Codex 后续项目根目录直接使用 `D:\Escapists2Mod`。
+更新：2026-12-08（Asia/Shanghai）。当前发布规则以第3、24节及AGENTS.md为准；第10—23节保留历史经过，其中旧打包、Nexus、模板补齐及旧命令均已废止。本文件按当前状态重新整理，替代早期互相覆盖的历史章节。Codex 后续项目根目录直接使用 `D:\Escapists2Mod`。
 
 ## 1. 工作区与输出规则
 
@@ -987,3 +987,14 @@ Release构建0警告0错误；Tooltip57项直接执行生产浏览器/输入隔�
 - 验证：各相关正式Release及测试构建均零警告零错误。新增--declaration-core的30项真实BepInEx检查通过，覆盖精简声明、JSON排序／重排、default重置、descriptionKey生成中文ConfigDescription及实际cfg注释、内部值／未知cfg条目保留、推荐值和个人值80。菜单原有解析／权限／事务／本地化122项、迁移／SDK72项、LAN生命周期／诊断／实际本地UDP监听39项、ChatCheat协作核心20项通过，共283项。适配两个旧测试边界：ChatCheat测试不再假定settings[0]是隐藏开关；离线菜单宿主显式设置语言覆盖，避免调用外部CLR不支持的Unity Application.isPlaying ECall。未在Unity内实测渲染。
 - 安装：最终再次核对游戏声明与Git基线，排除额外用户编辑后，确认无游戏进程。对游戏中的三份业务声明及SDK示例仅合并本次字段删除／内部项移除／推荐80，语义核对与对应release相同；安装四个模组DLL及相关README／SDK说明，复制文件逐字节核对。三份个人cfg在安装前后逐字节一致。未启动／结束游戏、未上传工坊或推送。上一轮待安装的工作台标记推荐80现已合并到游戏声明。
 - 说明：section/key共同组成BepInEx稳定配置身份，用于cfg分区定位与跨语言／显示名／JSON排序变更后的旧值读取；用户曾要求举例，最终回复应继续说明，不把后续关于descriptionKey的意见视为取消该问题。
+
+
+## 2026-12-08 ModMenu 2.0.0 / QoL 1.46.0 统一区域输入
+
+- 开始基线 main 52121da；用户授权重构：ModMenu 处理区域、输入优先级、消费及松键保护，QoL 轮询并执行业务。用户追加要求 activeIn 同时接受 page 页面选项。release/upload_steam.py 的个人账号改动保留，未读取、未暂存；未推送或上传。
+- JSON 动作使用 page（改键分类）与必填 activeIn（生效范围）；删除 contexts/scopes/handler/pollOnly/sharedInputWith。activeIn 支持 game/map/minigame/self/interaction/pause，整页包含子区域；支持 game.world、game.inventoryHud、game.itemTooltip、self.inventory、self.itemTooltip、interaction.inventory、interaction.itemTooltip，inventoryPanel/itemTooltip 是集合别名。page 不隐式添加活动范围；pause 仍只作活动区域。现有动作 id/page/default、手柄语义默认和个人档案身份未变，公开 settings 完全保留，工作台标记 default=0/recommended=80。
+- 新 InputAreas 从原生页面、每玩家事件系统/鼠标顶部命中和原生提示层级识别区域；InputRouteCore 按物理手势确定单一自定义动作归属，修饰键更多/范围更窄优先，同级按完整ID稳定排序。输入从按下保持归属到释放；区域/绑定/设备/焦点改变取消并防止释放穿透，旧物理绑定在改键后继续追踪到中立，不以轮询顺序决定胜者。业务拒绝不会回传或触发其他动作。
+- Rewired 的 GetButton/Down/Up、GetNegativeButton/Down/Up、GetAxis/Raw 的字符串与整数入口统一路由；物品UI与场景隔离，普通移动保留原生映射，鼠标悬停HUD仍可用键盘菜单快捷键。新增 InputApi.ReadNative / Button* / ReadRightStick(player,area) / IsArea / CurrentArea。QoL 删除原生隔离、菜单抢占及提示输入拦截类，业务从统一状态读取；原有映射继承仅负责设置映射，不用作输入可用性注册或执行反馈。旧 C# 注册签名保留兼容，新 SDK 示例只用轮询。
+- 提示浏览以空子对象承接正常 UI 焦点，避免制作材料格自带的原生选择/提交；保留库存格为业务锚点。物品提示和制作提示浏览期间保持显示，退出恢复锚点焦点；制作页的原生长按状态由 ModMenu 清理。HUD消耗品 kind:tap 允许同区域业务读取伴随 UI_Drop 来决定短按使用/长按丢弃，默认原生读者仍被消费，不维护共享动作名单。
+- 生产及 SDK Release 编译零警告零错误。Input 390 项、集中路由 34 项、迁移/SDK 72 项、公开声明/配置保留30项、QoL 提示业务100项、导航/原生IL接线121项通过。隔离x86宿主发现真实17个Rewired/制作目标并验证字段，现有UI原生补丁发现通过；不执行Unity detour或实际手柄操作。相关新检查见 tests/README.md。
+- 安装前确认无游戏进程，比较已安装声明与基线、公开设置和动作身份；游戏 CFG 及绑定文件逐字节保持不变。自动 staging 因外部进程占用 QoL 发行空目录而删除失败，改用 -p:TE2StageGameMod=false 正常编译并直接复制正式文件重建发行内容；未关闭占用进程，未改构建系统。已同步 release/steam 中 ModMenu/QoL 的 DLL、声明及资源，并安装到游戏对应插件目录。未启动游戏，尚需实际游玩验证提示/HUD切换、制作、同屏及真实改键操作。

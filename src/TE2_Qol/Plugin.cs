@@ -6,7 +6,7 @@ using HarmonyLib;
 using UnityEngine;
 namespace TE2_Qol
 {
-    [BepInDependency(TE2_ModMenu.MenuApi.PluginId,"1.14.0")]
+    [BepInDependency(TE2_ModMenu.MenuApi.PluginId,"2.0.0")]
     [BepInPlugin(Id,"TE2_Qol",SessionFrame.Version)]
     public class Plugin:BaseUnityPlugin,TE2_ModMenu.IModLifecycle
     {
@@ -162,7 +162,7 @@ bool save=Cfg.SaveOnConfigSet;Cfg.SaveOnConfigSet=false;
         private void Update()
         {
             NetworkClockLifetime.Tick();if(!_running)return;
-            QolPeers.Tick();MultiTagStore.ApplyPending();
+            QolPeers.Tick();MultiTagStore.ApplyPending();KeyboardActions.Poll();
             if(CoordinatedStop.Active)
             {
                 var decision=CoordinatedStop.Poll();

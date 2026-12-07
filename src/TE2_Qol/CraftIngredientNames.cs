@@ -29,6 +29,7 @@ namespace TE2_Qol
         private T17Text _reference;
         private int _fontSize;
         private bool _ready;
+        internal bool ControllerPinned;
         private CraftManager.Recipe _recipe;
         private CraftingMenu _menu;
         private ItemTooltipDetails _ingredientTooltip;
@@ -250,6 +251,7 @@ namespace TE2_Qol
         internal void IngredientClosed(ItemTooltipDetails tooltip){if(_ingredientTooltip==tooltip)_ingredientTooltip=null;}
         internal bool KeepOnNativeClose(int representationIndex)
         {
+            if(ControllerPinned&&representationIndex==_representationIndex&&gameObject.activeInHierarchy)return true;
             var gamer=TrackingGamer;
             if(representationIndex<0||_recipe==null||gamer==null||gamer.m_RewiredPlayer==null||gamer.m_RewiredPlayer.controllers==null
                 ||gamer.m_RewiredPlayer.controllers.Mouse==null||!gameObject.activeInHierarchy||!UsesMouse())return false;
@@ -320,7 +322,7 @@ namespace TE2_Qol
         }
         internal void Stop()
         {
-            Clear();RestoreParent();
+            ControllerPinned=false;Clear();RestoreParent();
             if(_hints!=null)_hints.Destroy();
             if(_nativeRect!=null)_nativeRect.Restore();
             foreach(var child in _children)child.State.Restore();
@@ -328,7 +330,7 @@ namespace TE2_Qol
             if(_labels!=null)foreach(var label in _labels)if(label!=null)UnityEngine.Object.DestroyImmediate(label.gameObject);
             var surface=_root!=null?_root.Find("TE2_CraftingTooltipSurface"):null;if(surface!=null)UnityEngine.Object.DestroyImmediate(surface.gameObject);
         }
-        private void OnDisable(){Clear();}
+        private void OnDisable(){ControllerPinned=false;Clear();}
         private void OnDestroy(){Active.Remove(this);if(_ready)Localization.OnLanguageChanged-=(Localization.LocalizationEvent)LanguageChanged;}
     }
     internal static class CraftTooltipPatches

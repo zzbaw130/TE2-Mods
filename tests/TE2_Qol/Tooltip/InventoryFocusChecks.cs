@@ -36,8 +36,7 @@ internal static class InventoryFocusChecks
         check(GameplayInputContext.AllowsWorld(player),"world polling remains available outside inventory focus");
         var hud=Node<PlayerInventoryHUD>();var slot=Node<InventoryItem>(hud.gameObject);input.Target=slot.gameObject;
         check(!GameplayInputContext.AllowsWorld(player),"an actual HUD selection blocks raw custom world actions before controller update order matters");
-        input.Target=null;HudControllerBrowser.HudActive=true;check(!GameplayInputContext.AllowsWorld(player),"HUD release protection still blocks world polling after selection clears");HudControllerBrowser.HudActive=false;
-        input.Keys["Hotkey_CraftingMenu"]=new(){Down=true,Held=true};check(!GameplayInputContext.AllowsWorld(player),"custom world polling also yields to a menu shortcut");input.Keys.Clear();
+        input.Target=null;check(GameplayInputContext.AllowsWorld(player),"world availability follows normal UI focus; physical release protection belongs to ModMenu");
 
         Plugin.Log.Messages.Clear();HudUseTrace.Reset();Time.frameCount++;input.Target=slot.gameObject;
         var pad=new Rewired.Joystick();pad.ButtonElementIdentifiers.Add(new(){id=8,name="X"});pad.Down.Add(8);input.controllers.Joysticks.Add(pad);

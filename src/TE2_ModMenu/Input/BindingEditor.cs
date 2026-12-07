@@ -261,6 +261,7 @@ namespace TE2_ModMenu
                 if(other==editing||SharedGesture(editing.Id,other.Id))continue;bool overlap=false;foreach(var context in editing.Contexts)if(other.Active(context)&&ActionScopes.CanConflict(context,editing.Id,other.Id)){overlap=true;break;}
                 if(overlap){var target=new Target{Id=other.StoreId,Context=other.Page,Original=other.Default};if(Read(target,other.Id).Serialize()==chosen.Serialize())return other.DisplayName;}
             }
+            if(editing.ActiveIn!=InputArea.None)return null;
             var maps=BindingRuntime.Originals(_menu.CurrentGamer.m_RewiredPlayer);
             foreach(var context in editing.Contexts)
             {

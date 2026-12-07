@@ -65,7 +65,7 @@ namespace TE2_Qol
         {foreach(var view in Views)if(view!=null&&view._menu!=null){var info=Information(view._menu);if(info.m_PlayerInventoryMenu==menu)view._dirty=true;}}
         internal static void Advance(Player player)
         {
-            if(TooltipControllerBrowser.Blocks(player))return;
+            if(InputApi.IsArea(player,InputArea.ItemTooltip))return;
             if(player==null||player.m_Gamer==null||!player.m_Gamer.IsLocal())return;
             foreach(var view in Views){
                 if(view==null||!view.isActiveAndEnabled||view._menu==null||!view._menu.HasPerformedFirstTimeInitialise())continue;
@@ -83,7 +83,7 @@ namespace TE2_Qol
                 ||_player.IsBrowsingPauseMenu||_player.IsBrowsingMainMap||T17DialogBoxManager.HasDialogsForGamer(_player.m_Gamer)){
                 _stick.Reset(input!=null&&InputApi.IsController(input));return;
             }
-            var stick=InputApi.ReadRightStick(input);var direction=_stick.Step(stick.x,stick.y,Time.unscaledTime);if(direction==BrowseDirection.None)return;
+            var stick=InputApi.ReadRightStick(input,InputArea.InventoryPanel);var direction=_stick.Step(stick.x,stick.y,Time.unscaledTime);if(direction==BrowseDirection.None)return;
             // The native and expanded arrays both reserve representation zero for the hand.
             _bag=BackpackItems.GetValue(menu) as InventoryItem[];if(_bag==null||_bag.Length<2)return;
             var target=InputApi.GetUiTarget(input);var selected=target!=null?target.GetComponentInParent<InventoryItem>():null;int current=HudBrowseMath.Outside;

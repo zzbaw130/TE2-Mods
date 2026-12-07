@@ -3,7 +3,7 @@ using System;
 namespace TE2_ModMenu
 {
     public enum InputPage {Game,Map,Minigame,Self,Interaction,Pause}
-    public enum InputValueKind {Button,Axis}
+    public enum InputValueKind {Button,Axis,Tap}
     public struct InputActionState
     {
         public bool Down {get;internal set;}

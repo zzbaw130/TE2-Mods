@@ -43,3 +43,5 @@
 - 源码Git远端为git@github.com:zzbaw130/TE2-Mods.git，主分支main。提交发布脚本时STEAM_USERNAME默认值保持空；本机已填写的账号名不入Git，可仅在暂存区清空该值并保留工作区配置，不设置skip-worktree来隐藏变化。
 
 - 模组菜单声明精简约定：settings 只列公开配置项，按JSON数组先后顺序展示，不重复写original、visible、order、label、description；显示名称使用labelKey，菜单说明与cfg注释统一读取descriptionKey。内部状态用插件的menu.File.Bind沿用原section/key及类型绑定，不暴露为公开设置，不删除或重置已有cfg值。用户已确认去除重复description文本，绑定配置时从descriptionKey词条生成cfg说明注释。
+
+- 动作声明的界面字段只维护page和activeIn：page是改键分类，activeIn是必填生效范围数组，支持全部页面选项及其细分区域；不再写contexts、scopes、handler、pollOnly、sharedInputWith。ModMenu统一处理操作区域、输入优先级、消费和松键保护，QoL只轮询并作业务判断，不注册可处理性回调或反馈执行结果以重新分配输入。动作id/page及既有个人改键保持稳定。

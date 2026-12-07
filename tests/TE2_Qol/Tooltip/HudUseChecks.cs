@@ -19,8 +19,8 @@ internal static class HudUseChecks
         HudControllerBrowser.HudActive=true;
         Frame(true,true);check(item.Used==1&&HudItemActions.ConsumesMouse(player),"a dedicated controller use key uses the focused HUD consumable on press");
         HudItemActions.Advance(player);check(item.Used==1,"HUD, UI and player entry points cannot use twice in the same frame");
-        Frame(held:true,delta:.3f);check(item.Used==1&&HudItemActions.ConsumesMouse(player),"a normal held controller press is not lost to the mouse click threshold and cannot repeat");
-        Frame(up:true);check(item.Used==1&&HudItemActions.ConsumesMouse(player),"dedicated use release cannot leak into world actions");Frame();check(!HudItemActions.ConsumesMouse(player),"neutral finishes dedicated use consumption");
+        Frame(held:true,delta:.3f);check(item.Used==1,"a normal held controller press is not lost to the mouse click threshold and cannot repeat");
+        Frame(up:true);check(item.Used==1,"dedicated use release never repeats the business action");Frame();check(!HudItemActions.ConsumesMouse(player),"neutral finishes dedicated use consumption");
         input.Controller=false;HudControllerBrowser.HudActive=false;
         Frame(true,true,shared:true);check(item.Used==1&&HudItemActions.ConsumesMouse(player),"a shared mouse use/drop press is reserved before native HUD update or click can equip the item");
         Frame(up:true,shared:true);check(item.Used==2,"a shared mouse short click still uses the hovered consumable");check(item.GetOwner()==null&&player.Equipped==null,"quick use restores temporary ownership without equipping the item");Frame();

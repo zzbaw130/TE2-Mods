@@ -5,8 +5,7 @@ namespace TE2_Qol
     {
         internal static bool AllowsWorld(Player player)
         {
-            return player!=null&&player.m_Gamer!=null&&InputApi.IsScope(player.m_Gamer.m_RewiredPlayer,InputUseScope.World)
-                &&!HudControllerBrowser.BlocksWorld(player)&&!HudItemActions.ConsumesMouse(player)&&!ControllerMenuInput.Reserved(player);
+            return InputApi.IsArea(player,InputArea.World);
         }
     }
 }

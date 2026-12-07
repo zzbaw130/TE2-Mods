@@ -13,6 +13,16 @@ namespace TE2_Qol
         private Sprite _normal,_highlight;
         private Color _normalColor,_highlightColor;
         private bool _selected;
+        private GameObject _controllerFocus;
+        internal GameObject ControllerFocus
+        {
+            get {
+                // Craft ingredient cards also carry native InventoryItem/buttons.
+                // Focus a child without native selection/submit handlers.
+                if(_controllerFocus==null){_controllerFocus=new GameObject("TE2_TooltipFocus");_controllerFocus.transform.SetParent(transform,false);}
+                return _controllerFocus;
+            }
+        }
         internal void ConfigureSelection(UnityEngine.UI.Image image,Sprite highlight,Color color)
         {
             SelectController(false);_image=image;if(image==null)return;

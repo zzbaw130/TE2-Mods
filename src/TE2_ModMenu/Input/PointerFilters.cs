@@ -32,6 +32,6 @@ namespace TE2_ModMenu
     internal static class PointerFilterPatches
     {
         [HarmonyPrefix,HarmonyPatch(typeof(T17Button),"OnPointerClick"),HarmonyPriority(Priority.First)]
-        private static bool Click(T17Button __instance,PointerEventData eventData){return PointerFilters.Process(__instance,eventData);}
+        private static bool Click(T17Button __instance,PointerEventData eventData){return InputRouting.PointerAllowed(__instance,eventData)&&PointerFilters.Process(__instance,eventData);}
     }
 }

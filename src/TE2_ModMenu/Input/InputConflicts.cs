@@ -7,11 +7,12 @@ namespace TE2_ModMenu
         {
             foreach(var context in editing.Contexts){
                 foreach(var other in ExternalBindings.All){
-                    if(other==editing||!other.Active(context)||!ActionScopes.Overlap(editing.Scopes,other.Scopes)||ExternalBindings.Shared(editing.Id,other.Id))continue;
+                    if(other==editing||!other.Active(context)||!InputAreas.Overlap(editing,other)||ExternalBindings.Shared(editing.Id,other.Id))continue;
                     ControllerBinding otherBinding;string otherRaw=read(InputApi.ControllerId(player,joystick,other));
                     if(!ControllerBinding.TryParse(otherRaw,out otherBinding))otherBinding=InputApi.ControllerDefault(player,joystick,other);
                     if(chosen.Overlaps(otherBinding))return other.DisplayName;
                 }
+                if(editing.ActiveIn!=InputArea.None)continue; // Routed custom actions override native fallback in their declared area.
                 foreach(var nativeMap in BindingRuntime.Originals(player)){
                     if(nativeMap.controllerType!=ControllerType.Joystick||nativeMap.controllerId!=joystick.id)continue;
                     var map=ControllerMenuDefaults.Augment(player,joystick,context,nativeMap);

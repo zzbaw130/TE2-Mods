@@ -224,7 +224,7 @@
       "id": "PauseGame",
       "name": "游戏暂停",
       "page": "game",
-      "contexts": [
+      "activeIn": [
         "game",
         "map",
         "minigame",
@@ -233,7 +233,6 @@
         "pause"
       ],
       "default": "P",
-      "handler": "TE2_Qol.KeyboardActions.TogglePause",
       "nameKey": "Actions.Pause",
       "controllerDefault": "None"
     },
@@ -242,41 +241,38 @@
       "name": "进入tooltip",
       "nameKey": "Actions.EnterTooltip",
       "page": "game",
-      "contexts": ["game", "self", "interaction"],
+      "activeIn": [
+        "game.inventoryHud",
+        "self.inventory",
+        "interaction.inventory",
+        "itemTooltip"
+      ],
       "default": "None",
       "controllerOnly": true,
-      "controllerDefault": "gamepad:FaceNorth",
-      "pollOnly": true,
-      "scopes": ["inventoryHud", "inventoryPanel"],
-      "sharedInputWith": ["UI_PutIntoHidden", "Hotkey_CraftingMenu"]
+      "controllerDefault": "gamepad:FaceNorth"
     },
     {
       "id": "TrackItem",
       "name": "追踪当前物品",
       "nameKey": "Actions.TrackItem",
       "page": "game",
-      "contexts": [
-        "game",
-        "self",
-        "interaction"
+      "activeIn": [
+        "game.inventoryHud",
+        "self.inventory",
+        "interaction.inventory",
+        "itemTooltip"
       ],
       "default": "Mouse2",
-      "pollOnly": true,
-      "controllerDefault": "gamepad:LeftStickPress",
-      "scopes": [
-        "inventoryHud",
-        "inventoryPanel"
-      ]
+      "controllerDefault": "gamepad:LeftStickPress"
     },
     {
       "id": "ToggleNpcNames",
       "name": "NPC名称显隐",
       "page": "map",
-      "default": "R",
-      "pollOnly": true,
-      "contexts": [
+      "activeIn": [
         "map"
       ],
+      "default": "R",
       "nameKey": "Actions.ToggleNpcNames",
       "controllerDefault": "gamepad:LeftShoulder"
     },
@@ -284,11 +280,10 @@
       "id": "ToggleLandmarks",
       "name": "地标显隐",
       "page": "map",
-      "default": "G",
-      "pollOnly": true,
-      "contexts": [
+      "activeIn": [
         "map"
       ],
+      "default": "G",
       "nameKey": "Actions.ToggleLandmarks",
       "controllerDefault": "gamepad:RightShoulder"
     },
@@ -297,29 +292,23 @@
       "name": "选定NPC名称显影",
       "nameKey": "Actions.ToggleFocusedNpcName",
       "page": "map",
+      "activeIn": [
+        "map"
+      ],
       "default": "Mouse2",
-      "controllerDefault": "gamepad:RightStickPress",
-      "pollOnly": true
+      "controllerDefault": "gamepad:RightStickPress"
     },
     {
       "id": "UseBackpackConsumable",
       "name": "背包消耗品使用",
       "page": "game",
+      "activeIn": [
+        "game.inventoryHud"
+      ],
       "default": "Mouse1",
-      "pollOnly": true,
-      "contexts": [
-        "game"
-      ],
-      "sharedInputWith": [
-        "UI_Drop",
-        "UI_PutIntoHidden",
-        "Block"
-      ],
       "nameKey": "Actions.UseBackpackConsumable",
       "controllerDefault": "gamepad:FaceWest",
-      "scopes": [
-        "inventoryHud"
-      ]
+      "kind": "tap"
     }
   ],
   "localization": {

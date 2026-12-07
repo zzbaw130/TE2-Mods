@@ -4,8 +4,6 @@
   <Compile Include="$(RepoRoot)src/TE2_Qol/TooltipControllerBrowser.cs" />
   <Compile Include="$(RepoRoot)src/TE2_Qol/TooltipNavigationMath.cs" />
   <Compile Include="$(RepoRoot)src/TE2_Qol/ItemTargetData.cs" />
-  <Compile Include="$(RepoRoot)src/TE2_Qol/HudInputIsolationPatches.cs" />
-  <Compile Include="$(RepoRoot)src/TE2_Qol/ControllerMenuInput.cs" />
   <Compile Include="$(RepoRoot)src/TE2_Qol/StorageTransferFocus.cs" />
   <Compile Include="$(RepoRoot)src/TE2_Qol/HudItemActions.cs" />
   <Compile Include="$(RepoRoot)src/TE2_Qol/HudItemUse.cs" />

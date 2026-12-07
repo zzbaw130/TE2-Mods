@@ -4,7 +4,7 @@ using BepInEx.Logging;
 using HarmonyLib;
 namespace TE2_ModMenu
 {
- [BepInPlugin(MenuApi.PluginId,"TE2_ModMenu","1.16.0")]
+ [BepInPlugin(MenuApi.PluginId,"TE2_ModMenu","2.0.0")]
  [BepInIncompatibility("te2_KeyboardTweak")]
  public sealed class Plugin:BaseUnityPlugin
  {

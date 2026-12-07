@@ -44,6 +44,8 @@ namespace TE2_ModMenu
         internal static bool CanConflict(string context,string first,string second)
         {
             var a=InputApi.Find(first);var b=InputApi.Find(second);
+            if(a!=null&&a.ActiveIn!=InputArea.None||b!=null&&b.ActiveIn!=InputArea.None)
+                return a!=null&&b!=null&&a.Active(context)&&b.Active(context)&&InputAreas.Overlap(a,b);
             if(a!=null?!a.Active(context):!NativeRelevant(context,first))return false;
             if(b!=null?!b.Active(context):!NativeRelevant(context,second))return false;
             return Overlap(a!=null?a.Scopes:Native(context,first),b!=null?b.Scopes:Native(context,second));
