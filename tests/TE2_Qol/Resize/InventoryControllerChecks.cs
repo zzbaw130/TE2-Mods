@@ -58,7 +58,9 @@ static partial class Program
         Check(bottom.SequenceEqual(new[]{2,3})&&PanelNavigationMath.Nearest(lower,top,desk[3],false)==1,"six-slot lower panel connects bottom-to-top at the nearest column");
         Check(PanelNavigationMath.Edge(Array.Empty<Vector2>(),true,true).Count==0,"hidden/empty panels create no navigation links");
         Check(DeskClickRoute.Enabled(true,true,true)&&!DeskClickRoute.Enabled(false,true,true)&&!DeskClickRoute.Enabled(true,false,true),"smart storage respects the option and hidden storage permissions for either activation path");
-        Check(DeskClickRoute.Calculate(true,false,true,false,false).IntoHidden&&DeskClickRoute.Calculate(true,false,true,false,true).IntoHidden,"contraband always targets hidden storage even when full");
+        Check(DeskClickRoute.Calculate(true,false,true,false,false).IntoHidden&&DeskClickRoute.Calculate(true,false,true,true,false).IntoHidden,"contraband prefers hidden storage whenever it has room");
+        Check(!DeskClickRoute.Calculate(true,false,true,false,true).IntoHidden,"contraband can go to the drawer if hidden storage is full");
+        Check(DeskClickRoute.Calculate(true,false,true,true,true).IntoHidden,"if both sections are full contraband retains the native hidden-storage rejection");
         Check(!DeskClickRoute.Calculate(true,false,false,false,false).IntoHidden&&DeskClickRoute.Calculate(true,false,false,true,false).IntoHidden&&!DeskClickRoute.Calculate(true,false,false,true,true).IntoHidden,"ordinary items overflow only when visible storage is full and hidden storage has room");
         Check(DeskClickRoute.Calculate(false,true,true,false,false).FromHidden&&!DeskClickRoute.Calculate(false,true,true,false,false).IntoHidden,"retrieving a hidden item retains its actual source compartment");
         using var assembly=AssemblyDefinition.ReadAssembly(Path.Combine(TestPaths.RepoRoot,"src/TE2_Qol/bin/Release/TE2_Qol.dll"));

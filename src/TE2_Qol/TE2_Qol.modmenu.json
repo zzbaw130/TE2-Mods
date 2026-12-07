@@ -59,7 +59,7 @@
       "default": false,
       "recommended": true,
       "original": false,
-      "description": "在工作台界面左键点击物品栏中的物品：普通物品优先存工作台；工作台已满时，若隐藏隔间有空位则转存隐藏隔间。违禁品存隐藏隔间；隐藏隔间满时不转存工作台。物品栏右键无操作。左键点击工作台或隐藏物品可取回物品栏，右键在两个区域间转移。",
+      "description": "在工作台界面左键点击背包物品。普通物品优先存普通区，违禁品优先存隐藏隔间。首选区满时，另一区有空位就转存。左键取回工作台物品，右键在两区间转移。背包右键无操作。",
       "scope": "local",
       "visible": true,
       "order": 94,
@@ -629,8 +629,8 @@
         "en": "Smart storage"
       },
       "Settings.SmartStorage.Description": {
-        "en": "At a desk, left-click inventory items to store ordinary items in the desk; if the desk section is full and the hidden compartment has space, ordinary items spill into the hidden compartment. Contraband goes into the hidden compartment and is never redirected to the desk when hidden storage is full. Right-clicking inventory items does nothing. Left-click stored items to retrieve them; right-click moves them between desk sections.",
-        "zh-CN": "在工作台界面左键点击物品栏中的物品：普通物品优先存工作台；工作台已满时，若隐藏隔间有空位则转存隐藏隔间。违禁品存隐藏隔间；隐藏隔间满时不转存工作台。物品栏右键无操作。左键点击工作台或隐藏物品可取回物品栏，右键在两个区域间转移。"
+        "en": "At a desk, left-click a backpack item to store it. Ordinary items go into the drawer first and contraband goes into the hidden compartment first. If the preferred section is full, the item goes into the other one if there is room. Left-click stored items to retrieve them. Right-click stored items to move them between sections. Right-clicking backpack items does nothing.",
+        "zh-CN": "在工作台界面左键点击背包物品。普通物品优先存普通区，违禁品优先存隐藏隔间。首选区满时，另一区有空位就转存。左键取回工作台物品，右键在两区间转移。背包右键无操作。"
       },
       "Settings.SharedDesks.Label": {
         "zh-CN": "玩家工作台共享",
