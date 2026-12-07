@@ -3,5 +3,5 @@
   "appid" "641990"
   "publishedfileid" "3850262314"
   "contentfolder" "D:/Escapists2Mod/release/steam/TE2_Lan"
-  "changenote" "1.4.0：自定义联机不再要求 Steam 在线或等待应用票据，支持虚拟局域网直连，Steam 掉线不再中断自定义房间；保留本机服务端对外地址与端口设置，默认自动判断，支持通过 UDP 隧道穿透开服。"
+  "changenote" "1.4.0：菜单配置按声明顺序显示，地区模式偏好保留原配置；自定义联机不再要求 Steam 在线或等待应用票据，支持虚拟局域网直连，Steam 掉线不再中断自定义房间；保留本机服务端对外地址与端口设置，默认自动判断，支持通过 UDP 隧道穿透开服。"
 }

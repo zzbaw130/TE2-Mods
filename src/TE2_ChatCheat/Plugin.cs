@@ -27,7 +27,7 @@ namespace TE2_ChatCheat
         private void Awake()
         {
             var menu=TE2_ModMenu.MenuApi.Load(this,"TE2_ChatCheat.modmenu.json");
-            _enabled=menu.Get<bool>("General","Enabled");
+            _enabled=menu.File.Bind("General","Enabled",true,menu.GetText("Settings.EnabledDescription"));
             menu.SetLifecycle(this,_enabled);
         }
         void TE2_ModMenu.IModLifecycle.Start()

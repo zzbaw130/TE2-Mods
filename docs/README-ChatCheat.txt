@@ -1,5 +1,6 @@
 TE2_ChatCheat 1.5.0
 ModMenu 中文显示名称为“聊天作弊”，英文为“ChatCheat”；模组 ID 与配置文件名保持不变。
+启停偏好仍沿用 General/Enabled，改由插件内部绑定并交给 ModMenu 组头管理，声明文件不再包含隐藏配置行。
 
 需要 BepInEx 5.4.21 x86 和 TE2_ModMenu 1.8.0 或更新版本。独立于 QoL。
 通过ModMenu组头统一启用/停用；原General/Enabled个人值沿用为同一开关，不再重复展示设置行或由房主同步该本地启停偏好。

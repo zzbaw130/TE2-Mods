@@ -85,7 +85,9 @@ namespace TE2_ModMenu
                     }
                 }
                 result.Settings.Add(new ManifestSetting{Key=definition,Type=type,Default=defaultValue,Metadata=metadata,
-                    Description=new ConfigDescription((string)entry["description"]??string.Empty,acceptable,
+                    Description=new ConfigDescription(metadata.DescriptionKey!=null
+                        ?result.Localization.GetText(metadata.DescriptionKey,result.Localization.DefaultLanguage,(string)entry["description"]??string.Empty)
+                        :(string)entry["description"]??string.Empty,acceptable,
                         new KeyValuePair<string,object>("RecommendedValue",metadata.Recommended),new KeyValuePair<string,object>("OriginalValue",metadata.Original))});
             }
             return result;
@@ -131,9 +133,17 @@ namespace TE2_ModMenu
                         if(setting.Type==typeof(KeyboardShortcut)&&((KeyboardShortcut)value).MainKey==UnityEngine.KeyCode.None&&raw!="None"&&raw!="")throw new FormatException("Invalid migrated shortcut: "+setting.Key);
                     }
                 });
+                string language=null;
                 foreach(var setting in Settings)
                 {
-                    method.MakeGenericMethod(setting.Type).Invoke(registration.File,new[]{(object)setting.Key,setting.Default,setting.Description});
+                    var description=setting.Description;
+                    if(setting.Metadata.DescriptionKey!=null)
+                    {
+                        if(language==null)language=LocalizationApi.CurrentLanguage;
+                        description=new ConfigDescription(Localization.GetText(setting.Metadata.DescriptionKey,language,description.Description),
+                            description.AcceptableValues,description.Tags);
+                    }
+                    method.MakeGenericMethod(setting.Type).Invoke(registration.File,new[]{(object)setting.Key,setting.Default,description});
                     registration.Metadata[setting.Key]=setting.Metadata;
                 }
                 registration.File.Save();

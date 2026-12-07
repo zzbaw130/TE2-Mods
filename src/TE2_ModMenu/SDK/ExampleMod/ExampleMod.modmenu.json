@@ -29,31 +29,25 @@
     {
       "section": "Gameplay",
       "key": "Rate",
-      "label": "示例倍率",
       "labelKey": "Rate.Label",
       "descriptionKey": "Rate.Description",
       "type": "float",
       "default": 1,
       "recommended": 1.25,
-      "original": 1,
       "min": 1,
       "max": 3,
       "step": 0.25,
-      "scope": "host",
-      "description": "演示房主统一配置，退出联机后恢复个人值。"
+      "scope": "host"
     },
     {
       "section": "Display",
       "key": "ShowHints",
-      "label": "显示说明",
       "labelKey": "Hints.Label",
       "descriptionKey": "Hints.Description",
       "type": "bool",
       "default": true,
       "recommended": true,
-      "original": false,
-      "scope": "local",
-      "description": "仅影响当前玩家。"
+      "scope": "local"
     }
   ],
   "actions": [

@@ -30,6 +30,13 @@ namespace TE2_ModMenu
  public class MenuConfig
  {
   Dictionary<string,object> fields=new();public IModLifecycle Lifecycle;
+  public MenuConfig File=>this;
+  public BepInEx.Configuration.ConfigEntry<T> Bind<T>(string section,string key,T initial)
+  {
+   string id=section+key;
+   if(!fields.ContainsKey(id))fields[id]=new BepInEx.Configuration.ConfigEntry<T>(initial);
+   return (BepInEx.Configuration.ConfigEntry<T>)fields[id];
+  }
   public BepInEx.Configuration.ConfigEntry<T> Get<T>(string section,string key)
   {
    string id=section+key;

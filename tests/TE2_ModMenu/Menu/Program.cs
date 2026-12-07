@@ -33,6 +33,9 @@ partial class Program
  {
   output=TestPaths.Work("TE2_ModMenu", "checks");
   TE2_ModMenu.Plugin.Log=new ManualLogSource("ModMenuChecks");
+  // The offline host cannot call Unity's Application.isPlaying language probe.
+  Localization.LanguageOverride=Localization.GameSupportedLanguages.Chinese;
+  if(args.Length==1&&args[0]=="--declaration-core"){CheckPublicDeclarations();Console.WriteLine("PASS "+count+" public declaration and retained-config checks");return;}
   if(args.Length==1&&args[0]=="--migration-core"){CheckMigrations();CheckUnifiedDeclarations();Console.WriteLine("PASS "+count+" migration and SDK checks");return;}
   if(args.Length==1&&args[0]=="--controller-ui"){CheckControllerUi();Console.WriteLine("PASS "+count+" controller settings and dialog checks");return;}
   if(args.Length==1&&args[0]=="--layout-core"){CheckContentLayout();CheckLayoutDrafts();Console.WriteLine("PASS "+count+" menu layout core checks");return;}

@@ -976,3 +976,14 @@ Release构建0警告0错误；Tooltip57项直接执行生产浏览器/输入隔�
 - 用户指出其已手改“已搜索工作台标记强度”推荐值为80，要求后续更新不得回退。排查发现源码、发行包和游戏声明均缺少 recommended，ModMenu Manifest.Parse 在缺省时取 default=0，因此推荐预设显示0；个人 te2qol.cfg 中实际“工作台/标记强度”仍为80，未被改为0。上轮名称更新直接将整份发行声明复制到游戏，只对比了发行与安装结果，未先核对／合并用户在发行或游戏目录中的编辑，这一流程不能证明保留了用户修改。
 - 在正式 QoL 声明增加 recommended=80，default/original继续为0，个人cfg不写入。README及Update changenote同步，沿用QoL 1.45.0。AGENTS.md新增明确规则：构建／安装前先比较源码、已有发行物和游戏文件，保留并合并用户手改内容，不能只凭git status忽略未跟踪运行目录；固定记录本项推荐值80，后续不可擅自回退。
 - Release构建零警告零错误；JSON结构比较确认仅增加本项recommended，其他声明完全未变；发行包确认recommended=80且default/original=0，git diff --check通过。当前游戏仍运行（40504），尚未替换游戏目录声明，未启动或关闭游戏，未上传或推送。退出后应重新读取目标声明，只补此recommended字段，保留其他用户编辑，不以整份发行JSON覆盖；安装说明按需要同步，不写个人cfg。
+
+## 2026-12-08 ModMenu 1.16.0 精简配置声明与本地化 cfg 注释
+
+- 用户要求去除公开 settings 中的 original、visible、order、label，顺序直接跟随 JSON，名称仅留 labelKey；随后确认内部项直接绑定 CFG、不放游戏配置行，并要求 CFG 注释也直接读 descriptionKey，去除重复 description。保留稳定 section/key、类型及配置身份。基线 main 80b5c01；个人 release/upload_steam.py 保留且未读取／暂存。
+- 修改前比较源码、发行包与游戏中的四个模组声明及 SDK 示例，只有此前待安装的 QoL recommended=80 与游戏缺项有已知差异。运行 DLL 三方匹配，README 仅 QoL 有上轮推荐值说明未安装的已知差异。本轮合并这项修正，保持推荐80、default=0；个人cfg实际80未写入或重置。
+- QoL、LAN、ChatCheat 与 SDK 示例的 settings 移除上述五个重复字段，严格保留剩余数组顺序、公开配置身份、默认／推荐值、语言表、动作和迁移。18个QoL公开项、6个LAN公开项；ChatCheat没有独立公开项，仍通过模组组头启停。既有框架对缺省order使用数组次序，因此无需改排序算法；旧插件可选字段兼容读取保留，正式声明与SDK统一用精简格式。
+- 内部配置从JSON移到同一menu.File的原键绑定：QoL 调试/详细日志默认true，LAN State/LanMode默认false，ChatCheat General/Enabled默认true并继续作为生命周期偏好。已有cfg的用户值优先保留，内部项不进公开元数据列表，不做配置迁移或删除。ChatCheat内部说明继续从现有语言词条读取。
+- ModMenu升1.16.0：Manifest.Parse从descriptionKey的默认语言词条构造说明；Bind按绑定时游戏有效语言读取同一词条生成ConfigDescription，再由BepInEx写cfg注释。已有翻译回退机制沿用，旧description文本仍兼容作为备用；没有新增重复文本字段或改实际配置值。游戏语言尚未初始化时遵循原版语言选择结果；切语言的菜单显示仍实时，cfg说明在后续启动绑定保存时更新。业务模组版本沿用QoL1.45.0／ChatCheat1.5.0／LAN1.4.0，本次持续完善配置菜单声明。README、SDK、AGENTS和各Update changenote累计更新。
+- 验证：各相关正式Release及测试构建均零警告零错误。新增--declaration-core的30项真实BepInEx检查通过，覆盖精简声明、JSON排序／重排、default重置、descriptionKey生成中文ConfigDescription及实际cfg注释、内部值／未知cfg条目保留、推荐值和个人值80。菜单原有解析／权限／事务／本地化122项、迁移／SDK72项、LAN生命周期／诊断／实际本地UDP监听39项、ChatCheat协作核心20项通过，共283项。适配两个旧测试边界：ChatCheat测试不再假定settings[0]是隐藏开关；离线菜单宿主显式设置语言覆盖，避免调用外部CLR不支持的Unity Application.isPlaying ECall。未在Unity内实测渲染。
+- 安装：最终再次核对游戏声明与Git基线，排除额外用户编辑后，确认无游戏进程。对游戏中的三份业务声明及SDK示例仅合并本次字段删除／内部项移除／推荐80，语义核对与对应release相同；安装四个模组DLL及相关README／SDK说明，复制文件逐字节核对。三份个人cfg在安装前后逐字节一致。未启动／结束游戏、未上传工坊或推送。上一轮待安装的工作台标记推荐80现已合并到游戏声明。
+- 说明：section/key共同组成BepInEx稳定配置身份，用于cfg分区定位与跨语言／显示名／JSON排序变更后的旧值读取；用户曾要求举例，最终回复应继续说明，不把后续关于descriptionKey的意见视为取消该问题。

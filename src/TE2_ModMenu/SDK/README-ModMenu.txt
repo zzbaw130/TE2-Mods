@@ -1,4 +1,4 @@
-TE2_ModMenu 1.15.0 —— 模组配置、统一输入、动态提示、配置迁移与生命周期 SDK
+TE2_ModMenu 1.16.0 —— 模组配置、统一输入、动态提示、配置迁移与生命周期 SDK
 
 接入与构建
 需要 BepInEx 5.4.21 x86、游戏原版程序集；目标 net35 / C# 7.3 / Unity 5.5。
@@ -132,9 +132,11 @@ QoL 当前只移除三个已废弃布局项；ModMenu 绑定文件清理旧默�
 弹窗使用普通显示文字，各按钮独立排列，关闭时还原共享原生弹窗的字体、位置、导航和本地化状态。1.13.0地图手柄默认十字键左右切图例、右摇杆上下缩放，释放原有肩键缩放；键鼠默认不变，已有显式改键保留。
 
 settings 的 section/key/type/default 必填且不可重复。type 支持 bool/int/float/double/string/shortcut 及本程序集完整枚举名。
-min/max 同时提供；step 为以 min 为起点的正步长。choices 为非空数组，不与 min/max 混用。默认、原版、推荐值应满足范围和步长。
-original/recommended 用于界面预设按钮，省略时使用 default；预设只改变当前展开组的待应用值，应用才保存。
-scope:local 是本地，host 是房主控制；访客 host 项只读。label/description 控制名称/说明；order 越大越靠上；visible:false 隐藏；readOnly:true 始终只读。
+min/max 同时提供；step 为以 min 为起点的正步长。choices 为非空数组，不与 min/max 混用。默认及推荐值应满足范围和步长。
+default 同时作为初始默认值和“原始”重置预设；recommended 用于推荐预设，省略时使用 default。预设只改变当前展开组的待应用值，应用才保存，不重写已有个人配置。
+settings 只列公开配置项，按数组中的先后顺序显示；使用 labelKey 定义本地化名称、descriptionKey 定义说明，不再重复填写 original、visible、order、label、description。旧声明中的这些可选字段仍兼容读取，新声明与示例统一使用精简格式。
+内部状态用 menu.File.Bind(section,key,defaultValue,description) 绑定到同一 cfg，保留已有键和值，不加入 settings。scope:local 是本地，host 是房主控制；访客 host 项只读，readOnly:true 始终只读。
+descriptionKey 引用的同一份本地化说明供菜单与 cfg 注释共用；绑定配置时使用当前游戏语言，缺失翻译按声明的默认语言／英文回退。cfg 支持注释语法，由 BepInEx 从 ConfigDescription 写入，无需重复维护 description。菜单切换语言立即更新显示，cfg 注释在下次配置绑定保存时更新。
 nameKey、labelKey、descriptionKey、actions.nameKey 必须引用本声明中的词条；显示翻译不改变身份、实际值或联机签名。
 configFile 为 BepInEx/config 下的 .cfg 文件名，不能含目录；省略时使用 pluginId.cfg。
 settings/actions/localization 可以组合或单独声明。已有标准 BaseUnityPlugin.Config 可自动枚举，自定义 ConfigFile 用 MenuApi.Register 注册。

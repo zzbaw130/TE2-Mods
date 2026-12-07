@@ -44,21 +44,6 @@
       "List.Alias": {"en": "{0} ({1})", "zh-CN": "{0}（{1}）"}
     }
   },
-  "settings": [
-    {
-      "section": "General",
-      "key": "Enabled",
-      "label": "启用聊天指令",
-      "labelKey": "Settings.Enabled",
-      "descriptionKey": "Settings.EnabledDescription",
-      "type": "bool",
-      "default": true,
-      "recommended": true,
-      "original": false,
-      "scope": "local",
-      "visible": false,
-      "description": "仅房主可用：add <金额> [to 玩家名]；add [数量] <物品名> [to 玩家名]。物品默认1件，金钱上限999。缓存最近5条有效add指令，空输入或无候选时↑调出历史，↑↓前后浏览，向下越过最新记录恢复草稿；浏览时回车原样发送，编辑或Tab返回补全。上下键选择候选，物品Tab补全并追加to、立即选择玩家，物品回车直接给自己；玩家候选仅游戏内角色名，支持中英文/拼音首字母且不区分大小写。"
-    }
-  ],
+  "settings": [],
   "actions": []
 }

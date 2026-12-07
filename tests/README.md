@@ -76,6 +76,7 @@ dotnet run --project tests/TE2_ChatCheat -c Release --no-build -- "D:/SteamLibra
 
 Sources的3个参数与fixture来源见TE2_Qol/Sources/README.txt。Lan/Client传仓库根目录，可加--room-lock或--advertise（对外端点菜单/校验/重连/默认自动）；CrossMod/Lifecycle传仓库根目录和游戏目录。
 Lan/Client 的 --steam-session 直接运行生产自定义平台访问逻辑，覆盖官方／自定义、同屏入场、票据等待、Steam 断线、排行榜与其他平台保留、切回官方和启停恢复。实际原版入口验证：powershell -NoProfile -ExecutionPolicy Bypass -File tests/TE2_Lan/Native/verify-steam-session.ps1；它使用隔离 x86 .NET Framework 宿主发现七个补丁，并把两段生产 transpiler 应用于真实游戏 IL，不启动游戏或调用 Steam。
+ModMenu/Menu 的 --declaration-core 读取实际 QoL/LAN/ChatCheat 声明，以真实 BepInEx 配置读取器检查精简字段、JSON 数组排序及重排、默认重置、内部状态键与未知个人配置保留，并确认工作台标记推荐值及个人值80。
 ModMenu的--migration-core使用真实BepInEx配置读取器和隔离cfg，覆盖迁移链、目标优先、失败/降级保护、未知项与手柄档案保留，以及声明动作/提示SDK；Input套件另含逐玩家统一输入、轴阈值/连续值、焦点/对话框/捕获隔离和原生默认映射。QoL的--input-prompts验证地图键鼠/手柄分支共用模板与动态动作标记，无需来源fixture参数。
 ModMenu的--controller-ui检查三按钮布局、设置草稿的左右步进和原生弹窗/导航契约；Input套件执行生产焦点组件、按动作匹配设备切换焦点、固定左摇杆及键鼠/手柄原生动作继承。QoL的--input-prompts同时检查地图标记短按/长按/切换取消，以及地图中心定位、当前NPC动作和统一继承入口，无需真实手柄或启动游戏。
 Input还包含原生Cancel/Decline回调后只关闭一次、返回B释放保护，以及Xbox/PS/Switch不同编号的语义肩键/右摇杆/十字键默认映射、垂直方向、旧缩放备用槽清理及显式改键/解绑保留。--controller-ui核对实际编辑器使用相同关闭路径和返回焦点入口；QoL的--input-prompts覆盖手柄直接使用原生GetButton持按、键盘连续缩放与鼠标滚轮步进的独立路径、原版速度/范围未改，检查选定NPC仅走一个统一动作入口。另直接编译生产MapLegendPatches，执行Unity已销毁对象仍有托管引用、原生CheckMarkup提前返回、主菜单标签、地图两设备分支和共享页恢复的生命周期回归；使用引擎边界替身，不启动游戏。

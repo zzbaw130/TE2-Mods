@@ -3,5 +3,5 @@
   "appid" "641990"
   "publishedfileid" "3850261406"
   "contentfolder" "D:/Escapists2Mod/release/steam/TE2_ModMenu"
-  "changenote" "1.15.0：模组名称后显示实际加载的版本号；修复首次进入模组菜单时配置列表偶尔缩窄的问题。"
+  "changenote" "1.16.0：配置文件注释与菜单共用本地化说明；示例与说明采用精简配置声明；模组名称后显示实际加载的版本号；修复首次进入模组菜单时配置列表偶尔缩窄的问题。"
 }

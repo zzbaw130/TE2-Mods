@@ -285,18 +285,15 @@
     {
       "section": "Connection",
       "key": "ServerAddress",
-      "label": "服务器地址",
       "labelKey": "Address.Label",
       "descriptionKey": "Address.Description",
       "type": "string",
       "default": "127.0.0.1",
-      "scope": "local",
-      "order": 30
+      "scope": "local"
     },
     {
       "section": "Connection",
       "key": "ServerPort",
-      "label": "服务器 UDP 端口",
       "labelKey": "Port.Label",
       "descriptionKey": "Port.Description",
       "type": "int",
@@ -304,24 +301,20 @@
       "min": 1,
       "max": 65535,
       "step": 1,
-      "scope": "local",
-      "order": 20
+      "scope": "local"
     },
     {
       "section": "Connection",
       "key": "AdvertiseAddress",
-      "label": "本机服务端对外地址（留空自动）",
       "labelKey": "AdvertiseAddress.Label",
       "descriptionKey": "AdvertiseAddress.Description",
       "type": "string",
       "default": "",
-      "scope": "local",
-      "order": 19
+      "scope": "local"
     },
     {
       "section": "Connection",
       "key": "AdvertisePort",
-      "label": "本机服务端对外 UDP 端口（0 为监听端口）",
       "labelKey": "AdvertisePort.Label",
       "descriptionKey": "AdvertisePort.Description",
       "type": "int",
@@ -329,32 +322,19 @@
       "min": 0,
       "max": 65535,
       "step": 1,
-      "scope": "local",
-      "order": 18
+      "scope": "local"
     },
     {
       "section": "Diagnostics",
       "key": "VerboseLog",
-      "label": "服务端详细日志（排错）",
       "labelKey": "Verbose.Label",
       "descriptionKey": "Verbose.Description",
       "type": "bool",
       "default": false,
-      "scope": "local",
-      "order": 10
+      "scope": "local"
     },
     {
-      "section": "State",
-      "key": "LanMode",
       "type": "bool",
-      "default": false,
-      "scope": "local",
-      "visible": false
-    },
-    {
-      "label": "显示联机失败详情",
-      "type": "bool",
-      "order": 15,
       "descriptionKey": "Diagnostics.Enabled.Description",
       "scope": "local",
       "key": "FailurePopups",

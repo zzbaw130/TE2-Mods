@@ -1,4 +1,5 @@
 TE2_Lan 1.4.0 — 自定义联机与连接失败诊断
+菜单配置项按声明文件 settings 数组顺序显示；地区模式偏好仍沿用 State/LanMode，由插件内部绑定，声明文件只列公开配置项。
 
 功能
 - 工坊包根目录附带 TE2_LanServer，复制整个文件夹到 Linux 服务器，修改 compose.yaml 后运行 docker compose up -d 即可开服。AutoLoad 不会将此开服工具复制进游戏。

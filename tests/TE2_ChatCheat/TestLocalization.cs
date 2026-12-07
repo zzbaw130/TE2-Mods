@@ -17,10 +17,8 @@ internal static class TestLocalization
         if (root.GetProperty("localization").GetProperty("defaultLanguage").GetString() != "en") throw new Exception("English fallback required");
         foreach (var entry in root.GetProperty("localization").GetProperty("strings").EnumerateObject())
             Strings.Add(entry.Name, entry.Value.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString()));
-        var enabled = root.GetProperty("settings")[0];
-        if (enabled.GetProperty("section").GetString() != "General" || enabled.GetProperty("key").GetString() != "Enabled" ||
-            enabled.GetProperty("labelKey").GetString() != "Settings.Enabled" || enabled.GetProperty("descriptionKey").GetString() != "Settings.EnabledDescription")
-            throw new Exception("Setting identity or localization references changed");
+        if (root.GetProperty("settings").GetArrayLength() != 0 || !Strings.ContainsKey("Settings.EnabledDescription"))
+            throw new Exception("Internal enable preference must stay outside the public settings; its localized cfg description remains available");
     }
     internal static string Get(string key)
     {

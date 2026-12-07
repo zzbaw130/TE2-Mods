@@ -42,7 +42,7 @@ namespace TE2_Lan
             AdvertiseAddress = Menu.Get<string>("Connection", "AdvertiseAddress");
             AdvertisePort = Menu.Get<int>("Connection", "AdvertisePort");
             Verbose = Menu.Get<bool>("Diagnostics", "VerboseLog");
-            LanMode = Menu.Get<bool>("State", "LanMode");
+            LanMode = Menu.File.Bind("State", "LanMode", false);
             FailurePopups = Menu.Get<bool>("Diagnostics", "FailurePopups");
             Runtime = new LanRuntime(Logger);
             Menu.SetProvider(new LanSettingsProvider(this));

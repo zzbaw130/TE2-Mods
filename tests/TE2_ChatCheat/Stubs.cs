@@ -142,7 +142,7 @@ public static class Localization
     }
 }
 
-namespace TE2_ModMenu{public static class MenuApi{public const string PluginId="TE2_ModMenu";public static MenuConfig Load(BepInEx.BaseUnityPlugin owner,string name){return new MenuConfig{File=owner.Config};}}public class MenuConfig{public BepInEx.Configuration.ConfigFile File;public BepInEx.Configuration.ConfigEntry<T> Get<T>(string section,string key){return File.Bind(section,key,(T)(object)true,"");}public void SetLifecycle(IModLifecycle handler,BepInEx.Configuration.ConfigEntry<bool> preference){if(preference.Value)handler.Start();}}}
+namespace TE2_ModMenu{public static class MenuApi{public const string PluginId="TE2_ModMenu";public static MenuConfig Load(BepInEx.BaseUnityPlugin owner,string name){return new MenuConfig{File=owner.Config};}}public class MenuConfig{public BepInEx.Configuration.ConfigFile File;public string GetText(string key)=>key;public BepInEx.Configuration.ConfigEntry<T> Get<T>(string section,string key){return File.Bind(section,key,(T)(object)true,"");}public void SetLifecycle(IModLifecycle handler,BepInEx.Configuration.ConfigEntry<bool> preference){if(preference.Value)handler.Start();}}}
 namespace TE2_ModMenu
 {
     public interface IModLifecycle { void Start(); StopResult Stop(); }

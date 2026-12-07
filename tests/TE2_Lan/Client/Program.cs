@@ -65,7 +65,7 @@ class Program
  {
   using var json=JsonDocument.Parse(File.ReadAllText(Path.Combine(root,"src/TE2_Lan/TE2_Lan.modmenu.json")));
   var fields=json.RootElement.GetProperty("settings").EnumerateArray().ToArray();
-  Check(fields.Length==7&&fields.All(x=>x.GetProperty("scope").GetString()=="local")&&fields.Single(x=>x.GetProperty("key").GetString()=="LanMode").GetProperty("visible").GetBoolean()==false&&fields.Single(x=>x.GetProperty("key").GetString()=="FailurePopups").GetProperty("default").GetBoolean(),"manifest uses local custom settings, hidden saved mode and default-on diagnostics");
+  Check(fields.Length==6&&fields.All(x=>x.GetProperty("scope").GetString()=="local")&&!fields.Any(x=>x.GetProperty("key").GetString()=="LanMode")&&fields.Single(x=>x.GetProperty("key").GetString()=="FailurePopups").GetProperty("default").GetBoolean(),"manifest contains only public local settings; saved mode stays internal and diagnostics defaults on");
   using var game=AssemblyDefinition.ReadAssembly(Path.Combine(argsGame,"TheEscapists2_Data/Managed/Assembly-CSharp.dll"));
   using var mod=AssemblyDefinition.ReadAssembly(Path.Combine(root,"src/TE2_Lan/bin/Release/TE2_Lan.dll"));
   var plugin=mod.MainModule.Types.Single(t=>t.FullName=="TE2_Lan.Plugin");
@@ -195,7 +195,7 @@ class Program
    using var json=JsonDocument.Parse(File.ReadAllText(Path.Combine(root,"src/TE2_Lan/TE2_Lan.modmenu.json")));
    var manifest=json.RootElement;var fields=manifest.GetProperty("settings").EnumerateArray().ToArray();
    var outward=fields.Single(x=>x.GetProperty("key").GetString()=="AdvertiseAddress");var port=fields.Single(x=>x.GetProperty("key").GetString()=="AdvertisePort");
-   Check(fields.Length==7&&outward.GetProperty("default").GetString()==""&&port.GetProperty("default").GetInt32()==0&&port.GetProperty("min").GetInt32()==0&&port.GetProperty("max").GetInt32()==65535,"manifest declares local optional address and automatic-port defaults");
+   Check(fields.Length==6&&outward.GetProperty("default").GetString()==""&&port.GetProperty("default").GetInt32()==0&&port.GetProperty("min").GetInt32()==0&&port.GetProperty("max").GetInt32()==65535,"manifest declares local optional address and automatic-port defaults");
    var strings=manifest.GetProperty("localization").GetProperty("strings");
    Check(new[]{"AdvertiseAddress.Label","AdvertiseAddress.Description","AdvertisePort.Label","AdvertisePort.Description","Error.Advertise"}.All(k=>strings.GetProperty(k).TryGetProperty("en",out _)&&strings.GetProperty(k).TryGetProperty("zh-CN",out _)),"both menu languages explain advertised fields and validation");
    using var dll=AssemblyDefinition.ReadAssembly(Path.Combine(root,"src/TE2_Lan/bin/Release/TE2_Lan.dll"));

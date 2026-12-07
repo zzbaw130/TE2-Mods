@@ -47,7 +47,7 @@ namespace TE2_Qol
             BackpackSlots=menu.Get<int>("容量","背包格数");
             DeskDrawerSlots=menu.Get<int>("容量","工作台格数");
             DeskHiddenSlots=menu.Get<int>("容量","工作台隐藏格数");
-            Verbose=menu.Get<bool>("调试","详细日志");
+            Verbose=menu.File.Bind("调试","详细日志",true,"输出补丁日志。");
 
             SkipIntro=menu.Get<bool>("启动","跳过开场动画");
             CraftOpacity=menu.Get<float>("制作","制作项不透明度");
