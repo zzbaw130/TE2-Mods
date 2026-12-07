@@ -14,7 +14,7 @@ namespace TE2_Qol
         internal static string CurrentPayload {get{return _payload;}}
         private static SessionSettings _local,_active;
         private static Room _room;
-        private static bool _supportedHost;
+        private static bool _supportedHost,_sharePlayerRates,_frameHasPlayerRates;
         private static bool _context,_online,_guest,_ensuring,_localDirty,_refreshUi,_refreshInventory,_disconnectRequested;
         private static int _host;
         private static string _payload,_failure;
@@ -25,6 +25,7 @@ namespace TE2_Qol
         private static PendingReceive _receive;
 
         internal static SessionSettings Settings {get {return _active??(_local??(_local=ReadLocal()));}}
+        internal static bool PlayerRatesAvailable {get{return !_online||(_guest?Replica.Frame!=null:_sharePlayerRates);}}
         internal static bool IsGuest {get {return _guest;}}
         internal static bool Ready {get {return !_guest||!QolPeers.HostSupported||Replica.Frame!=null;}}
         internal static string Status {get {return _failure!=null?QolText.T(_failure):(_guest&&!QolPeers.HostSupported?QolText.T("Network.NativeHost"):(!Ready?QolText.T("Network.Waiting"):QolText.T("Network.HostControls")));}}
@@ -38,6 +39,8 @@ namespace TE2_Qol
             Plugin.PotatoReductionSeconds.SettingChanged+=LocalChanged;
             Plugin.DeskSearchRate.SettingChanged+=LocalChanged;
             Plugin.MovementRate.SettingChanged+=LocalChanged;
+            Plugin.TrainingMultiplier.SettingChanged+=LocalChanged;
+            Plugin.HeatDecayMultiplier.SettingChanged+=LocalChanged;
             Plugin.SharePlayerDesks.SettingChanged+=LocalChanged;
             Plugin.DisableFriendlyFire.SettingChanged+=LocalChanged;
             Plugin.SleepAcceleration.SettingChanged+=LocalChanged;
@@ -48,7 +51,8 @@ namespace TE2_Qol
             return object.ReferenceEquals(entry,Plugin.BackpackSlots)||object.ReferenceEquals(entry,Plugin.DeskDrawerSlots)
                 ||object.ReferenceEquals(entry,Plugin.DeskHiddenSlots)||object.ReferenceEquals(entry,Plugin.PotatoReductionSeconds)
                 ||object.ReferenceEquals(entry,Plugin.DeskSearchRate)||object.ReferenceEquals(entry,Plugin.MovementRate)||object.ReferenceEquals(entry,Plugin.SharePlayerDesks)
-                ||object.ReferenceEquals(entry,Plugin.DisableFriendlyFire)||object.ReferenceEquals(entry,Plugin.SleepAcceleration);
+                ||object.ReferenceEquals(entry,Plugin.DisableFriendlyFire)||object.ReferenceEquals(entry,Plugin.SleepAcceleration)
+                ||object.ReferenceEquals(entry,Plugin.TrainingMultiplier)||object.ReferenceEquals(entry,Plugin.HeatDecayMultiplier);
         }
         internal static object SettingValue(ConfigEntryBase entry)
         {
@@ -59,6 +63,8 @@ namespace TE2_Qol
             if(object.ReferenceEquals(entry,Plugin.PotatoReductionSeconds))return s.Potato;
             if(object.ReferenceEquals(entry,Plugin.DeskSearchRate))return s.Search;
             if(object.ReferenceEquals(entry,Plugin.MovementRate))return s.Movement;
+            if(object.ReferenceEquals(entry,Plugin.TrainingMultiplier))return s.Training;
+            if(object.ReferenceEquals(entry,Plugin.HeatDecayMultiplier))return s.HeatDecay;
             if(object.ReferenceEquals(entry,Plugin.SharePlayerDesks))return s.SharedDesks;
             if(object.ReferenceEquals(entry,Plugin.DisableFriendlyFire))return s.DisableFriendlyFire;
             if(object.ReferenceEquals(entry,Plugin.SleepAcceleration))return s.SleepAcceleration;
@@ -70,7 +76,8 @@ namespace TE2_Qol
                 CapacityPolicy.Normalize(Plugin.DeskDrawerSlots.Value,0,24),CapacityPolicy.Normalize(Plugin.DeskHiddenSlots.Value,0,24),
                 InteractionTimingPolicy.PotatoSeconds(Plugin.PotatoReductionSeconds.Value),
                 InteractionTimingPolicy.NormalizeDeskRate(Plugin.DeskSearchRate.Value),
-                InteractionTimingPolicy.NormalizeMovementRate(Plugin.MovementRate.Value),Plugin.SharePlayerDesks.Value,Plugin.DisableFriendlyFire.Value,Plugin.SleepAcceleration.Value);
+                InteractionTimingPolicy.NormalizeMovementRate(Plugin.MovementRate.Value),Plugin.SharePlayerDesks.Value,Plugin.DisableFriendlyFire.Value,Plugin.SleepAcceleration.Value,
+                SessionSettings.NormalizePlayerRate(Plugin.TrainingMultiplier.Value),SessionSettings.NormalizePlayerRate(Plugin.HeatDecayMultiplier.Value));
         }
         private static SessionSettings ProjectHost(SessionSettings desired)
         {return !QolPeers.Online?desired:HostProfilePolicy.Effective(desired,QolPeers.AllSupported,QolPeers.HasUnsupported,_resumeHold);}
@@ -110,6 +117,7 @@ namespace TE2_Qol
                 {
                     bool leaving=_online&&(!online||!object.ReferenceEquals(room,_room));
                     _context=true;_room=room;_online=online;_host=host;_guest=guest;
+                    _sharePlayerRates=false;_frameHasPlayerRates=false;
                     Replica.Reset();_payload=null;_failure=null;_disconnectRequested=false;_waitingSince=Time.realtimeSinceStartup;
                     Sends.Clear();_receive=null;
                     if(leaving)_active=_local;
@@ -142,11 +150,13 @@ namespace TE2_Qol
         private static void SetHostFrame(bool newEpoch)
         {
             var previous=Replica.Frame;
-            if(!newEpoch&&previous!=null&&previous.Settings.Same(Settings))return;
+            bool includePlayerRates=_sharePlayerRates&&Settings.HasCustomPlayerRates;
+            if(!newEpoch&&previous!=null&&previous.Settings.Same(Settings)&&_frameHasPlayerRates==includePlayerRates)return;
             string epoch=newEpoch||previous==null?Guid.NewGuid().ToString("N"):previous.Epoch;
             int revision=newEpoch||previous==null?1:previous.Revision+1;
             var frame=new SessionFrame(_host,epoch,revision,Settings);
-            Replica.Reset();Replica.Accept(frame,_host,true);_payload=frame.Encode();
+            Replica.Reset();Replica.Accept(frame,_host,true);
+            _frameHasPlayerRates=includePlayerRates;_payload=frame.Encode(includePlayerRates);
             if(previous==null||!previous.Settings.SameCapacity(Settings))
             {ApplyContainers();_refreshInventory=true;}
             _refreshUi=true;
@@ -155,6 +165,14 @@ namespace TE2_Qol
         internal static void SendSettings()
         {
             if(!_online||_guest||_payload==null)return;
+            // Heat is simulated on every client. A mixed room keeps the native rates
+            // and receives the existing frame shape, including expanded inventory settings.
+            bool sharePlayerRates=Settings.HasCustomPlayerRates&&QolPeers.AllSupportPlayerRates();
+            if(_sharePlayerRates!=sharePlayerRates)
+            {
+                _sharePlayerRates=sharePlayerRates;
+                SetHostFrame(false);
+            }
             foreach(var peer in PhotonNetwork.otherPlayers)
             {
                 string ack;
@@ -206,12 +224,14 @@ namespace TE2_Qol
             Plugin.BackpackSlots.SettingChanged-=LocalChanged;Plugin.DeskDrawerSlots.SettingChanged-=LocalChanged;
             Plugin.DeskHiddenSlots.SettingChanged-=LocalChanged;Plugin.PotatoReductionSeconds.SettingChanged-=LocalChanged;
             Plugin.DeskSearchRate.SettingChanged-=LocalChanged;Plugin.MovementRate.SettingChanged-=LocalChanged;
+            Plugin.TrainingMultiplier.SettingChanged-=LocalChanged;Plugin.HeatDecayMultiplier.SettingChanged-=LocalChanged;
             Plugin.SharePlayerDesks.SettingChanged-=LocalChanged;
             Plugin.DisableFriendlyFire.SettingChanged-=LocalChanged;
             Plugin.SleepAcceleration.SettingChanged-=LocalChanged;
             Sends.Clear();_receive=null;Replica.Reset();_context=false;_online=false;_guest=false;_localDirty=false;
             _active=new SessionSettings(6,12,6,10,1f,1f,false);_local=null;_payload=null;_room=null;_failure=null;
             _refreshUi=false;_refreshInventory=false;_stopping=true;_resumeHold=false;
+            _sharePlayerRates=false;_frameHasPlayerRates=false;
         }
         internal static bool MixedCapacityAllowed(int backpack,int drawer,int hidden)
         {return !QolPeers.Online||(QolPeers.HasUnsupported?(backpack==6&&drawer==12&&hidden==6):(QolPeers.AllSupported||(backpack<=6&&drawer<=12&&hidden<=6)));}
@@ -220,7 +240,8 @@ namespace TE2_Qol
             Ensure();if(_guest)return;
             var before=Settings;
             if(before.Backpack==6&&before.Drawer==12&&before.Hidden==6)return;
-            _active=new SessionSettings(6,12,6,before.Potato,before.Search,before.Movement,before.SharedDesks,before.DisableFriendlyFire,before.SleepAcceleration);
+            _active=new SessionSettings(6,12,6,before.Potato,before.Search,before.Movement,before.SharedDesks,before.DisableFriendlyFire,before.SleepAcceleration,
+                before.Training,before.HeatDecay);
             SetHostFrame(false);
             GamePause.Notify(QolText.T("Network.NativeCapacityApplied"));
             Plugin.Log.LogInfo("[capacity] A peer does not support QoL. Host capacity reset to native 6/12/6.");

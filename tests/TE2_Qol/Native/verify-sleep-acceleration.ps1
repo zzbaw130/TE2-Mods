@@ -1,5 +1,6 @@
 param(
-    [string]$GameDir = $(if ($env:TE2_GAME_DIR) { $env:TE2_GAME_DIR } else { 'D:\SteamLibrary\steamapps\common\The Escapists 2' })
+    [string]$GameDir = $(if ($env:TE2_GAME_DIR) { $env:TE2_GAME_DIR } else { 'D:\SteamLibrary\steamapps\common\The Escapists 2' }),
+    [switch]$PlayerRates
 )
 $ErrorActionPreference = 'Stop'
 $repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\..'))
@@ -12,5 +13,6 @@ $exe = Join-Path $work 'NativeCheck.exe'
 if ($LASTEXITCODE -ne 0) { throw 'Sleep native harness compilation failed' }
 Copy-Item -LiteralPath $harmony -Destination (Join-Path $work '0Harmony.dll')
 Set-Content -LiteralPath "$exe.config" -Encoding UTF8 -Value '<configuration><runtime><loadFromRemoteSources enabled="true" /></runtime></configuration>'
-& $exe $repo $GameDir sleep
-if ($LASTEXITCODE -ne 0) { throw 'Sleep native Harmony discovery/transpiler check failed' }
+$mode = if ($PlayerRates) { 'player-rates' } else { 'sleep' }
+& $exe $repo $GameDir $mode
+if ($LASTEXITCODE -ne 0) { throw "$mode native Harmony discovery/transpiler check failed" }

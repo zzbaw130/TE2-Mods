@@ -251,6 +251,42 @@
       "descriptionKey": "Settings.Movement.Description"
     },
     {
+      "section": "角色",
+      "key": "锻炼倍率",
+      "label": "锻炼倍率",
+      "type": "int",
+      "default": 1,
+      "recommended": 1,
+      "original": 1,
+      "min": 1,
+      "max": 5,
+      "step": 1,
+      "scope": "host",
+      "visible": true,
+      "order": 89,
+      "description": "每次成功阅读或锻炼时，获得的智力、力量或体质按此倍率增加。1 为原版。",
+      "labelKey": "Settings.Training.Label",
+      "descriptionKey": "Settings.Training.Description"
+    },
+    {
+      "section": "角色",
+      "key": "关注度下降速率",
+      "label": "关注度下降速率",
+      "type": "int",
+      "default": 1,
+      "recommended": 2,
+      "original": 1,
+      "min": 1,
+      "max": 5,
+      "step": 1,
+      "scope": "host",
+      "visible": true,
+      "order": 90,
+      "description": "玩家关注度自然下降的倍率。1 为原版速度。",
+      "labelKey": "Settings.HeatDecay.Label",
+      "descriptionKey": "Settings.HeatDecay.Description"
+    },
+    {
       "section": "地图",
       "key": "鼠标缩放量",
       "type": "float",
@@ -739,6 +775,26 @@
       "Settings.Movement.Description": {
         "zh-CN": "玩家最终移动速度的倍率，在原版属性、行走和冲刺等速度计算完成后相乘；1为原版速度，按0.25调整。不影响NPC，应用后实时生效。",
         "en": "Multiplies player movement speed after native stat, walk and sprint calculations. 1 is the original speed, adjustable in steps of 0.25. NPCs are unaffected. Takes effect when applied."
+      },
+      "Settings.Training.Label": {
+        "zh-CN": "锻炼倍率",
+        "en": "Training gain multiplier"
+      },
+      "Settings.Training.Description": {
+        "zh-CN": "每次成功阅读或锻炼时，获得的智力、力量或体质按此倍率增加。1 为原版。",
+        "en": "Multiplies Intellect, Strength and Fitness gains for successful reading and exercise. 1 is the original amount."
+      },
+      "Settings.HeatDecay.Label": {
+        "zh-CN": "关注度下降速率",
+        "en": "Heat decay multiplier"
+      },
+      "Settings.HeatDecay.Description": {
+        "zh-CN": "玩家关注度自然下降的倍率。1 为原版速度。",
+        "en": "Multiplies the rate at which player heat falls naturally. 1 is the original rate."
+      },
+      "Network.NativePlayerRates": {
+        "zh-CN": "锻炼和关注度下降暂按原版倍率。联机时需全员支持这两项设置。",
+        "en": "Training and heat decay use the original rates until every player supports these settings."
       },
       "Actions.Pause": {
         "zh-CN": "游戏暂停",

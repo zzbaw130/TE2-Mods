@@ -20,24 +20,33 @@ class FriendlyFireNativeCheck
    var asm=Assembly.LoadFrom(Path.Combine(repo,"src","TE2_Qol","bin","Release","TE2_Qol.dll"));
    if(args.Length>2&&args[2]=="ui-performance")return VerifyUiFields(asm);
    bool sleep=args.Length>2&&args[2]=="sleep";
+   bool rates=args.Length>2&&args[2]=="player-rates";
    bool marks=args.Length>2&&args[2]=="desk-marks";
    bool bags=args.Length>2&&args[2]=="swag-bags";
-   var type=asm.GetType(bags?"TE2_Qol.SwagBagPatches":marks?"TE2_Qol.DeskSearchMarkPatches":sleep?"TE2_Qol.SleepAccelerationPatches":"TE2_Qol.FriendlyFirePatches",true);
+   var type=asm.GetType(bags?"TE2_Qol.SwagBagPatches":marks?"TE2_Qol.DeskSearchMarkPatches":sleep?"TE2_Qol.SleepAccelerationPatches":
+    rates?"TE2_Qol.PlayerStatRatePatches":"TE2_Qol.FriendlyFirePatches",true);
    var harmony=new Harmony("TE2_Qol.offline-friendly-fire-check");
    var processor=harmony.CreateClassProcessor(type,true);
    var patches=(System.Collections.ICollection)processor.GetType().GetField("patchMethods",BindingFlags.NonPublic|BindingFlags.Instance).GetValue(processor);
-   int expected=bags?3:sleep?17:7;
+   int expected=bags||rates?3:sleep?17:7;
    if(patches.Count!=expected)throw new Exception("Unexpected discovered patch count: "+patches.Count);
    var native=Assembly.LoadFrom(Path.Combine(game,"TheEscapists2_Data","Managed","Assembly-CSharp.dll"));
-   string[][] pairs=marks||bags?new string[0][]:sleep?new[]{new[]{"Character","RoutineChanged","RoutinePenalty","4"},new[]{"Player","OwnerUpdate","JobOfficer","1"},new[]{"RoutineManager","GetFastForwardFactor","FactorFlag","0"},new[]{"RoutineManager","IsTimeSpedUp","SpeedFlag","0"}}
+   string[][] pairs=marks||bags?new string[0][]:rates?new[]{new[]{"StudyInteraction","UpdateInteraction","Reading","0","1"},new[]{"GymInteraction","UpdateInteraction","Gym","0","2"},new[]{"CharacterStats","ControlledUpdate","Heat","2","1"}}
+    :sleep?new[]{new[]{"Character","RoutineChanged","RoutinePenalty","4"},new[]{"Player","OwnerUpdate","JobOfficer","1"},new[]{"RoutineManager","GetFastForwardFactor","FactorFlag","0"},new[]{"RoutineManager","IsTimeSpedUp","SpeedFlag","0"}}
     :new[]{new[]{"Player","OwnerFixedUpdate","TargetCandidates","4"},new[]{"Character","AttackAnimationDoDamageEvent","HitCandidates","1"}};
    foreach(var pair in pairs)
    {
     var method=native.GetType(pair[0],true).GetMethod(pair[1],BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.Instance);
     var instructions=PatchProcessor.GetOriginalInstructions(method);
     var output=(System.Collections.Generic.IEnumerable<CodeInstruction>)type.GetMethod(pair[2],BindingFlags.NonPublic|BindingFlags.Static).Invoke(null,new object[]{instructions});
-    int count=0;foreach(var instruction in output)count++;
+    int count=0,wrappers=0;foreach(var instruction in output)
+    {
+     count++;
+     var replacement=instruction.operand as MethodInfo;
+     if(rates&&replacement!=null&&replacement.DeclaringType==type)wrappers++;
+    }
     if(count!=instructions.Count+int.Parse(pair[3]))throw new Exception("Native transpiler instruction count mismatch");
+    if(rates&&wrappers!=int.Parse(pair[4]))throw new Exception("Native stat rate call count mismatch");
     Console.WriteLine(pair[0]+"."+pair[1]+": "+instructions.Count+" -> "+count+" instructions");
    }
    Console.WriteLine("PASS actual game/Harmony discovery: "+expected+" patches"+(marks||bags?".":", "+pairs.Length+" production transpilers accepted native IL.")+" No Unity detours or gameplay executed.");return 0;

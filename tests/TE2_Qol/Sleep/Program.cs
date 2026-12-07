@@ -119,6 +119,40 @@ static partial class Program
         ledger.Record(key,start,end);Check(ledger.Contains(key,86400+7*3600)&&!ledger.Contains(key,2*86400+3*3600),"ledger allows boundary delivery but never another day's same routine");
         ledger.Clear();Check(!ledger.Contains(key,end),"clearing session state removes exemptions");
     }
+    static void PlayerRates()
+    {
+        var custom=new SessionSettings(12,18,12,10,1,1,true,true,true,5,2);
+        var frame=new SessionFrame(1,Guid.NewGuid().ToString("N"),1,custom);
+        string payload=frame.Encode();
+        Check(SessionFrame.TryDecode(payload,out var decoded)&&decoded.Settings.Same(custom),"current rates round-trip with the host frame");
+        var legacy=frame.Encode(false);
+        Check(legacy.StartsWith("4|")&&legacy.Split('|').Length==14,"mixed versions can receive the original wire shape");
+        Check(SessionFrame.TryDecode(legacy,out var old)&&old.Settings.Training==1&&old.Settings.HeatDecay==1
+            &&old.Settings.SameCapacity(custom)&&old.Settings.SleepAcceleration,"legacy rooms keep the prior settings with native player rates");
+        Check(SessionFrame.TryDecode(legacy,out var saved,true)&&!saved.Settings.HasCustomPlayerRates,"old saves default both player rates to one");
+        for(int field=14;field<=15;field++)foreach(var value in new[]{"0","6","1.5",""}){
+            var parts=payload.Split('|');parts[field]=value;
+            Check(!SessionFrame.TryDecode(string.Join("|",parts),out _),"invalid configured player rate is rejected");
+        }
+        Check(!SessionFrame.SupportsPlayerRates("1.44.0")&&SessionFrame.SupportsPlayerRates("1.45.0")
+            &&SessionFrame.SupportsPlayerRates("1.46.0")&&!SessionFrame.SupportsPlayerRates("unknown"),"room compatibility checks advertised version");
+        Check(!HostProfilePolicy.Native.HasCustomPlayerRates&&HostProfilePolicy.Effective(custom,false,true,false).Training==5,
+            "shutdown uses native rates while preserving the host's preference in a mixed room");
+        var settingsBefore=MultiplayerSession.Settings;
+        MultiplayerSession.Settings=custom;
+        var player=new CharacterStats();var npc=new CharacterStats{m_bIsPlayer=false};
+        PlayerStatRatePatches.AwardIntellect(player,1);PlayerStatRatePatches.AwardStrength(player,2);PlayerStatRatePatches.AwardCardio(player,1.5f);
+        Check(player.Intellect==5&&player.Strength==10&&player.Cardio==7.5f,"training multiplies the equipment's actual native reward");
+        PlayerStatRatePatches.AwardIntellect(npc,1);PlayerStatRatePatches.AwardStrength(npc,2);PlayerStatRatePatches.AwardCardio(npc,1.5f);
+        Check(npc.Intellect==1&&npc.Strength==2&&npc.Cardio==1.5f,"training leaves NPC rewards native");
+        Check(PlayerStatRatePatches.ScaleHeatDecay(.5f,player)==1f&&PlayerStatRatePatches.ScaleHeatDecay(.25f,npc)==.25f,
+            "passive heat scaling is relative to the level's rate and only affects players");
+        MultiplayerSession.PlayerRatesAvailable=false;
+        PlayerStatRatePatches.AwardIntellect(player,1);
+        Check(player.Intellect==6&&PlayerStatRatePatches.ScaleHeatDecay(.5f,player)==.5f,"when compatibility is unresolved both actions stay native");
+        MultiplayerSession.PlayerRatesAvailable=true;
+        MultiplayerSession.Settings=settingsBefore;
+    }
     static List<CodeInstruction> Instructions(MethodDefinition native)
     {
         var codes=typeof(OpCodes).GetFields(BindingFlags.Public|BindingFlags.Static).Where(f=>f.FieldType==typeof(OpCode)).Select(f=>(OpCode)f.GetValue(null)).ToDictionary(c=>c.Value);
@@ -168,6 +202,16 @@ static partial class Program
         var setting=json.RootElement.GetProperty("settings").EnumerateArray().Single(s=>s.GetProperty("key").GetString()=="睡觉加速");
         Check(setting.GetProperty("scope").GetString()=="host"&&!setting.GetProperty("default").GetBoolean()&&setting.GetProperty("recommended").GetBoolean(),"menu declares host-controlled sleep default off and recommended on");
         var strings=json.RootElement.GetProperty("localization").GetProperty("strings");
+        foreach(var rate in new[]{(Name:"锻炼倍率",Recommended:1),(Name:"关注度下降速率",Recommended:2)})
+        {
+            var option=json.RootElement.GetProperty("settings").EnumerateArray().Single(s=>s.GetProperty("key").GetString()==rate.Name);
+            Check(option.GetProperty("scope").GetString()=="host"&&option.GetProperty("type").GetString()=="int"
+                &&option.GetProperty("min").GetInt32()==1&&option.GetProperty("max").GetInt32()==5&&option.GetProperty("step").GetInt32()==1
+                &&option.GetProperty("default").GetInt32()==1&&option.GetProperty("recommended").GetInt32()==rate.Recommended,"menu metadata matches "+rate.Name);
+        }
+        Check(start.Body.Instructions.Any(i=>i.Operand is TypeReference t&&t.Name=="PlayerStatRatePatches")
+            &&Mod("MultiplayerSession").Methods.Single(m=>m.Name=="SendSettings").Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.Name=="AllSupportPlayerRates"),
+            "stat patches are registered and host transmission checks room compatibility");
         foreach(string key in new[]{"Sleep.ConfirmTitle","Sleep.ConfirmMessage"})foreach(string language in new[]{"zh-CN","en"})
             Check(!string.IsNullOrEmpty(strings.GetProperty(key).GetProperty(language).GetString()),"solo native prompt has localized text: "+key+"/"+language);
         var confirm=Game("T17DialogBox").Methods.Single(m=>m.Name=="Confirm").Body.Instructions;
@@ -178,5 +222,5 @@ static partial class Program
         Check(release.Any(i=>i.Operand is MethodReference m&&m.Name=="RemoveAt"),"actual native ReleaseMe removes pending dialog queue entries");
         Check(Game("Player").Fields.Any(f=>f.Name=="m_StopInteractionTimePressed"&&f.FieldType.FullName=="System.Single"),"modal stop-input guard binds the real native hold timer");
     }
-    static void Main(){Runtime();Boundaries();Guards();SettingsChecks();SoloConfirmation();Native();Console.WriteLine(checks+" sleep/runtime/session/native checks passed (engine/Harmony boundary stubs; no Unity gameplay).");}
+    static void Main(){Runtime();Boundaries();Guards();SettingsChecks();PlayerRates();SoloConfirmation();Native();Console.WriteLine(checks+" sleep/player rates/session/native checks passed (engine/Harmony boundary stubs; no Unity gameplay).");}
 }

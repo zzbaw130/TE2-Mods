@@ -26,6 +26,13 @@ namespace TE2_Qol
         }
         internal static bool HostSupported{get{return !Online||PhotonNetwork.isMasterClient||Supports(PhotonNetwork.masterClient);}}
         internal static bool AllSupported{get{if(!Online)return true;foreach(var peer in PhotonNetwork.otherPlayers)if(!Supports(peer))return false;return true;}}
+        internal static bool AllSupportPlayerRates()
+        {
+            foreach(var peer in PhotonNetwork.otherPlayers)
+                if(!Array.Exists(NetworkApi.GetMods(peer.ID),mod=>mod.Id==Id&&mod.Protocol==Protocol&&SessionFrame.SupportsPlayerRates(mod.Version)))
+                    return false;
+            return true;
+        }
         internal static bool HasUnsupported{get{if(!Online)return false;foreach(var peer in PhotonNetwork.otherPlayers)if(Status(peer)==PeerSupport.Unsupported)return true;return false;}}
         internal static void Initialize(Plugin owner){_channel=NetworkApi.Register(owner,Protocol,Receive);}
         internal static void Shutdown(){if(_channel!=null){_channel.Dispose();_channel=null;}_generation=-1;_next=0;Tokens.Clear();Acknowledged.Clear();}

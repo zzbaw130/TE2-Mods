@@ -17,8 +17,12 @@ namespace TE2_Qol
             get
             {
                 string status=MultiplayerSession.Status;
-                return MultiplayerSession.Settings.SleepAcceleration&&QolPeers.Online&&!QolPeers.AllSupported
-                    ?status+"\n"+QolText.T("Sleep.UnsupportedRoom"):status;
+                var settings=MultiplayerSession.Settings;
+                if(settings.SleepAcceleration&&QolPeers.Online&&!QolPeers.AllSupported)
+                    status+="\n"+QolText.T("Sleep.UnsupportedRoom");
+                if(settings.HasCustomPlayerRates&&QolPeers.Online&&!MultiplayerSession.PlayerRatesAvailable)
+                    status+="\n"+QolText.T("Network.NativePlayerRates");
+                return status;
             }
         }
         public override double? Maximum(ConfigEntryBase entry)

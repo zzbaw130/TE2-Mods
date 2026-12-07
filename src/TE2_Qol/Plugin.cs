@@ -27,7 +27,7 @@ namespace TE2_Qol
         private TE2_ModMenu.MenuConfig _menu;
         private static Harmony _harmony;
         private bool _running,_cleanupNeeded;
-        internal static ConfigEntry<int> PotatoReductionSeconds;
+        internal static ConfigEntry<int> PotatoReductionSeconds,TrainingMultiplier,HeatDecayMultiplier;
         internal static ConfigEntry<float> DeskSearchRate,MovementRate;
         internal static int BackpackCapacity(){return MultiplayerSession.Settings.Backpack;}
         internal static int HiddenCapacity(){return MultiplayerSession.Settings.Hidden;}
@@ -55,6 +55,8 @@ namespace TE2_Qol
             PotatoReductionSeconds=menu.Get<int>("交互","削土豆时间减少");
             DeskSearchRate=menu.Get<float>("工作台","工作台搜索速率");
             MovementRate=menu.Get<float>("角色","移动速率");
+            TrainingMultiplier=menu.Get<int>("角色","锻炼倍率");
+            HeatDecayMultiplier=menu.Get<int>("角色","关注度下降速率");
 bool save=Cfg.SaveOnConfigSet;Cfg.SaveOnConfigSet=false;
             int old=BackpackSlots.Value;
             BackpackSlots.Value=CapacityPolicy.Normalize(BackpackSlots.Value,6,18);
@@ -63,6 +65,8 @@ bool save=Cfg.SaveOnConfigSet;Cfg.SaveOnConfigSet=false;
             PotatoReductionSeconds.Value=InteractionTimingPolicy.PotatoSeconds(PotatoReductionSeconds.Value);
             DeskSearchRate.Value=InteractionTimingPolicy.NormalizeDeskRate(DeskSearchRate.Value);
             MovementRate.Value=InteractionTimingPolicy.NormalizeMovementRate(MovementRate.Value);
+            TrainingMultiplier.Value=SessionSettings.NormalizePlayerRate(TrainingMultiplier.Value);
+            HeatDecayMultiplier.Value=SessionSettings.NormalizePlayerRate(HeatDecayMultiplier.Value);
             Cfg.SaveOnConfigSet=save;Cfg.Save();
             if(old!=BackpackSlots.Value)Log.LogInfo("[migration] backpack setting "+old+" -> "+BackpackSlots.Value);
             menu.SetProvider(new QoLSettingsProvider());
@@ -100,6 +104,7 @@ bool save=Cfg.SaveOnConfigSet;Cfg.SaveOnConfigSet=false;
             ApplyPatches(typeof(TrackingJournalPatches));
             ApplyPatches(typeof(ItemTooltipPatches));
             ApplyPatches(typeof(InteractionTimingPatches));
+            ApplyPatches(typeof(PlayerStatRatePatches));
             ApplyPatches(typeof(FriendlyFirePatches));
             ApplyPatches(typeof(SleepAccelerationPatches));
             ApplyPatches(typeof(DeskSearchMarkPatches));DeskSearchMarks.Initialize();

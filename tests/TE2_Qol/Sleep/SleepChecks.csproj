@@ -7,6 +7,7 @@
     <Compile Include="$(RepoRoot)src/TE2_Qol/SoloSleepConfirmation.cs" />
     <Compile Include="$(RepoRoot)src/TE2_Qol/SessionSettings.cs" />
     <Compile Include="$(RepoRoot)src/TE2_Qol/HostProfilePolicy.cs" />
+    <Compile Include="$(RepoRoot)src/TE2_Qol/PlayerStatRatePatches.cs" />
     <Compile Include="../Combat/HarmonyStubs.cs" Link="HarmonyStubs.cs" />
     <Reference Include="Mono.Cecil"><HintPath>$(GameDir)/BepInEx/core/Mono.Cecil.dll</HintPath></Reference>
   </ItemGroup>

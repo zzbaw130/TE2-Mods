@@ -54,6 +54,18 @@ public class RoutineManager
     }
 }
 public class Character {public int GraceResets;public virtual void ResetGetToRoutineTimer(bool force){GraceResets++;}}
+public class StudyInteraction {}
+public class GymInteraction {}
+public struct HiddenFloat {public float Value;public static implicit operator float(HiddenFloat value)=>value.Value;}
+public class CharacterStats
+{
+    public bool m_bIsPlayer=true;
+    public HiddenFloat m_HeatDecayRate=new(){Value=.5f};
+    public float Intellect,Strength,Cardio;
+    public void IncreaseIntellectRPC(float amount){Intellect+=amount;}
+    public void IncreaseStrengthRPC(float amount){Strength+=amount;}
+    public void IncreaseCardioRPC(float amount){Cardio+=amount;}
+}
 public class Gamer
 {
     public enum CharacterSelectionStage {Loading,EnabledInGame}
@@ -103,7 +115,7 @@ namespace TE2_Qol
     internal static class QolText {internal static string T(string key)=>key;}
     internal static class Plugin {internal static TestLog Log=new();}
     internal class TestLog {internal int Warnings;internal void LogWarning(string text){Warnings++;}}
-    internal static class MultiplayerSession {internal static bool Ready=true;internal static SessionSettings Settings=new(6,12,6,10,1,1,false,false,true);}
+    internal static class MultiplayerSession {internal static bool Ready=true,PlayerRatesAvailable=true;internal static SessionSettings Settings=new(6,12,6,10,1,1,false,false,true);}
     internal static class QolPeers {internal static bool Online,AllSupported=true;}
     internal static class CoordinatedStop {internal static bool Active;}
     internal static class HostProfileResume {internal static bool Active;}
