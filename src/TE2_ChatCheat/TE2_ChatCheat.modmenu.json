@@ -1,11 +1,13 @@
 {
   "schemaVersion": 1,
   "pluginId": "TE2_ChatCheat",
-  "name": "TE2_ChatCheat",
+  "name": "ChatCheat",
+  "nameKey": "Mod.Name",
   "configFile": "TE2_ChatCheat.cfg",
   "localization": {
     "defaultLanguage": "en",
     "strings": {
+      "Mod.Name": {"en": "ChatCheat", "zh-CN": "聊天作弊"},
       "Candidates.Items": {"en": "Item suggestions", "zh-CN": "物品候选"},
       "Candidates.Players": {"en": "Player suggestions", "zh-CN": "玩家候选"},
       "Candidates.ItemHelp": {"en": "↑↓ Select / Tab Choose player / Enter Send now", "zh-CN": "↑↓选择 / Tab选择玩家 / 回车直接发送"},

@@ -958,3 +958,10 @@ Release构建0警告0错误；Tooltip57项直接执行生产浏览器/输入隔�
 - ModMenuPage.CreateGroup 按现有组 ID 查询 BepInEx Chainloader.PluginInfos，对 Instance 非空的已加载插件，将 Metadata.Version 直接追加到本地化名称后，格式如“自定义联机 v1.4.0”。只在创建标题时取值，不添加声明／配置／缓存版本字段，不改变模组身份、排序、折叠与启停逻辑；停用但仍已加载的插件仍显示实际版本。沿用标题原有宽度、换行和自动缩字。ModMenu 升级 1.15.0，启动日志也改为读取自身元数据，避免重复硬编码日志版本。SDK 说明及 Update VDF 累计更新，保留未上传的首次菜单列表缩窄修复。
 - 正式 net35 Release 与现有菜单检查项目均零警告零错误。布局核心 41 项、手柄设置与弹窗 40 项通过；该低影响标题显示变更未新增镜像测试，尚未观察 Unity 实际文字渲染。
 - 确认无游戏进程后，从 release/steam/TE2_ModMenu 安装 DLL、声明和更新的 SDK README，并逐字节核对一致。未改个人配置／日志／存档，未启动或关闭游戏，未上传工坊或推送远端。
+
+## 2026-12-08 QoL 1.45.0／ChatCheat 1.5.0 显示名称本地化
+
+- 用户指定 QoL 中文显示“更好的游戏体验”、英文“QoL”，ChatCheat 中文显示“聊天作弊”、英文“ChatCheat”，要求模组 ID 不变。基线 main e642154；个人 release/upload_steam.py 保留，未读取或暂存。
+- 两份 modmenu.json 增加 nameKey=Mod.Name 及对应中英文词条，name 采用指定英文作为回退。QoL 的 pluginId 继续为 com.trisoil.esc2tweaks，ChatCheat 继续为 TE2_ChatCheat；不更改配置文件名、设置键、动作或插件元数据。仅补充本轮名称显示，沿用 QoL 1.45.0 和 ChatCheat 1.5.0，不增加版本字段或升级版本。README 与各自 Update changenote 已累计更新，QoL 保留此前全部待上传改动。
+- JSON 解析及与 Git 基线的结构比较通过，确认除了 name、nameKey 和新增 Mod.Name 词条之外其余声明完全相同；两项正式 Release 构建零警告零错误，已刷新各自 release/steam 包。尚未在 Unity 内切换语言观察标题。
+- 安装前检测到 TheEscapists2 仍运行（进程 41192），依项目规则等待用户退出，已通过交互问题请求退出后回复。本轮截至记录时尚未向游戏目录复制名称更新，未启动／结束游戏、未上传／推送。待退出后安装两项模组的 DLL、声明及 README，并逐字节核对，再补记安装结果。

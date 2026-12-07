@@ -1,7 +1,8 @@
 {
   "schemaVersion": 1,
   "pluginId": "com.trisoil.esc2tweaks",
-  "name": "TE2_QoL",
+  "name": "QoL",
+  "nameKey": "Mod.Name",
   "configFile": "te2qol.cfg",
   "settings": [
     {
@@ -423,6 +424,7 @@
   "localization": {
     "defaultLanguage": "en",
     "strings": {
+      "Mod.Name": {"en": "QoL", "zh-CN": "更好的游戏体验"},
       "Actions.EnterTooltip": {"zh-CN": "进入tooltip", "en": "Enter tooltip"},
       "Lifecycle.ClientLocked": {
         "en": "Only the host may enable or disable QoL inside a room. Clients keep local QoL enabled and automatically use the host's shared parameters.",
