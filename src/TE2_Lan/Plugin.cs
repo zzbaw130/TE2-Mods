@@ -13,7 +13,7 @@ namespace TE2_Lan
     [BepInDependency("TE2_Network", BepInDependency.DependencyFlags.SoftDependency)]
     public sealed class Plugin : BaseUnityPlugin, IModLifecycle
     {
-        public const string Id = "TE2_Lan", Version = "1.3.4";
+        public const string Id = "TE2_Lan", Version = "1.4.0";
         internal static Plugin Instance;
         internal MenuConfig Menu;
         internal ConfigEntry<string> Address;
@@ -59,7 +59,7 @@ namespace TE2_Lan
                 harmony = new Harmony(Id);
                 RegionIntegration.Install();
                 int count = 0;
-                foreach (var type in new[] { typeof(RegionPatches), typeof(ConnectionPatches) })
+                foreach (var type in new[] { typeof(RegionPatches), typeof(ConnectionPatches), typeof(SteamSessionPatches) })
                 {
                     var methods = harmony.CreateClassProcessor(type, true).Patch();
                     if (methods == null || methods.Count == 0) throw new InvalidOperationException("Missing hooks: " + type.Name);

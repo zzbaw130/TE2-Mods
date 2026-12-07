@@ -59,7 +59,13 @@ namespace BepInEx.Logging
 }
 namespace HarmonyLib
 {
- [AttributeUsage(AttributeTargets.Method,AllowMultiple=true)] public class HarmonyPatch:Attribute {public HarmonyPatch(Type t,string m){} }
+ [AttributeUsage(AttributeTargets.Method,AllowMultiple=true)] public class HarmonyPatch:Attribute {public HarmonyPatch(Type t,string m){} public HarmonyPatch(Type t,string m,Type[] args){} }
+ public class HarmonyTranspiler:Attribute{}
+ public class CodeInstruction
+ {
+  public System.Reflection.Emit.OpCode opcode;public object operand;
+  public CodeInstruction(System.Reflection.Emit.OpCode code,object value=null){opcode=code;operand=value;}
+ }
  public class HarmonyPrefix:Attribute{} public class HarmonyPostfix:Attribute{} public class HarmonyFinalizer:Attribute{}
  public class Harmony
  {
@@ -127,6 +133,18 @@ public static class NetConnectAndJoinRoom
 }
 public class T17NetConnectAndJoinRoom {public static T17NetConnectAndJoinRoom Instance=new T17NetConnectAndJoinRoom();public string AppVersion="native-version";}
 public class T17NetConnectAgent{}
+public class PauseMenu{}
+public class Platform
+{
+ public enum OnlineAccessErrorCode {OnlineAccessOK,NotConnectedToNet}
+ public delegate void OnlineAreaEntryResponderCallback(OnlineAccessErrorCode code,bool show);
+ public delegate void OnlineAreaEntryCheckCallback(bool allowed,OnlineAccessErrorCode code,bool handled);
+ public bool Online;public int AccessCalls,OnlineCalls;
+ public virtual bool OnlineCheck(){OnlineCalls++;return Online;}
+ public virtual void GetOnlineAccessCode(OnlineAreaEntryResponderCallback callback,bool show)
+ {AccessCalls++;callback(Online?OnlineAccessErrorCode.OnlineAccessOK:OnlineAccessErrorCode.NotConnectedToNet,show);}
+}
+public class SteamPlatform:Platform{}
 public static class T17NetInvites {public static CloudRegionCode Region=CloudRegionCode.none;}
 namespace TES2.LanMod
 {

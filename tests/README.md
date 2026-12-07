@@ -19,7 +19,8 @@
 | TE2_Qol/Native | verify-*.ps1 | NPC页签、提示布局、只读追踪原生接口；verify-friendly-fire.ps1和verify-sleep-acceleration.ps1使用隔离x86 .NET Framework进程和实际游戏/Harmony DLL，分别检查7/17个补丁的发现及2/4段生产transpiler处理真实原生IL。共用Native检查宿主，不执行Unity detour或游戏方法 |
 | TE2_Qol/Vendors | VendorRecoveryChecks.csproj | 商人恢复控制器的房主补齐、原生限制、客机延迟恢复及过期取消 |
 | TE2_Qol/Resize | QolResizeChecks.csproj | 初次显示/隐藏失效调度、分辨率往返的背包/工作台边界、刷新依赖顺序和纯界面入口检查；--storage-layout 仅检查双面板等宽/留白左2中1右2/窄屏回退、原生工作台格子外观及恢复、原生标签/分区留白、18/12格背景切换、格子间距缩放及条件对齐；--map-footer 检查地图提示溢出缩字、位图字体先设置组件字号再测量、图标同比例缩放及恢复、原生文本解析边界与清理；--inventory-controller 检查首次四向入口、格子导航/循环、长短返回手势、跨面板最近行列、各页面右摇杆背包/手持位往返与制作材料详情追踪入口、确认/丢弃后退出、鼠标与确认共用智能存储及原生输入消费 |
-| TE2_Lan/Client | LanChecks.csproj | 客户端生命周期、离线配置锁、连接诊断 |
+| TE2_Lan/Client | LanChecks.csproj | 客户端生命周期、离线配置锁、连接诊断、自定义模式 Steam 检查范围及恢复 |
+| TE2_Lan/Native | verify-steam-session.ps1 | 实际游戏／Harmony 目标与参数、两段生产联机入口改写，不执行 Unity 方法或 Steam API |
 | TE2_Lan/Transport | PhotonLanChecks.csproj | 源码归属LAN的共享Photon后端；不是另一份后端实现 |
 | TE2_LanServer | LanServerChecks.csproj | 独立服务器入口、自定义类型、初始化与真实UDP |
 | CrossMod/Release | test_release.py，无csproj | 发布脚本离线模拟（HTTP/外部进程全部mock） |
@@ -74,6 +75,7 @@ dotnet run --project tests/TE2_ChatCheat -c Release --no-build -- "D:/SteamLibra
 ```
 
 Sources的3个参数与fixture来源见TE2_Qol/Sources/README.txt。Lan/Client传仓库根目录，可加--room-lock或--advertise（对外端点菜单/校验/重连/默认自动）；CrossMod/Lifecycle传仓库根目录和游戏目录。
+Lan/Client 的 --steam-session 直接运行生产自定义平台访问逻辑，覆盖官方／自定义、同屏入场、票据等待、Steam 断线、排行榜与其他平台保留、切回官方和启停恢复。实际原版入口验证：powershell -NoProfile -ExecutionPolicy Bypass -File tests/TE2_Lan/Native/verify-steam-session.ps1；它使用隔离 x86 .NET Framework 宿主发现七个补丁，并把两段生产 transpiler 应用于真实游戏 IL，不启动游戏或调用 Steam。
 ModMenu的--migration-core使用真实BepInEx配置读取器和隔离cfg，覆盖迁移链、目标优先、失败/降级保护、未知项与手柄档案保留，以及声明动作/提示SDK；Input套件另含逐玩家统一输入、轴阈值/连续值、焦点/对话框/捕获隔离和原生默认映射。QoL的--input-prompts验证地图键鼠/手柄分支共用模板与动态动作标记，无需来源fixture参数。
 ModMenu的--controller-ui检查三按钮布局、设置草稿的左右步进和原生弹窗/导航契约；Input套件执行生产焦点组件、按动作匹配设备切换焦点、固定左摇杆及键鼠/手柄原生动作继承。QoL的--input-prompts同时检查地图标记短按/长按/切换取消，以及地图中心定位、当前NPC动作和统一继承入口，无需真实手柄或启动游戏。
 Input还包含原生Cancel/Decline回调后只关闭一次、返回B释放保护，以及Xbox/PS/Switch不同编号的语义肩键/右摇杆/十字键默认映射、垂直方向、旧缩放备用槽清理及显式改键/解绑保留。--controller-ui核对实际编辑器使用相同关闭路径和返回焦点入口；QoL的--input-prompts覆盖手柄直接使用原生GetButton持按、键盘连续缩放与鼠标滚轮步进的独立路径、原版速度/范围未改，检查选定NPC仅走一个统一动作入口。另直接编译生产MapLegendPatches，执行Unity已销毁对象仍有托管引用、原生CheckMarkup提前返回、主菜单标签、地图两设备分支和共享页恢复的生命周期回归；使用引擎边界替身，不启动游戏。

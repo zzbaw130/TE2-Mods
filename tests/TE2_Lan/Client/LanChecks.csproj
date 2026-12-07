@@ -5,6 +5,7 @@
   <Compile Include="$(RepoRoot)src/TE2_Lan/RegionIntegration.cs" />
   <Compile Include="$(RepoRoot)src/TE2_Lan/LanRuntime.cs" />
   <Compile Include="$(RepoRoot)src/TE2_Lan/Plugin.cs" />
+  <Compile Include="$(RepoRoot)src/TE2_Lan/SteamSessionPatches.cs" />
   <Compile Include="$(RepoRoot)src/TE2_Lan/Diagnostics/ConnectionDiagnostics.cs" />
   <Compile Include="$(RepoRoot)src/TE2_Lan/Diagnostics/FailureHistory.cs" />
   <Compile Include="$(RepoRoot)src/TE2_Lan/Diagnostics/JoinFailurePolicy.cs" />

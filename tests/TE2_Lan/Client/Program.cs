@@ -12,6 +12,7 @@ class Program
  static void Main(string[] args)
  {
   var root=args[0];
+  if(args.Contains("--steam-session")){SteamSessionChecks.Run(root,Check);Console.WriteLine(checks+" Steam session checks passed. No game or Steam API was launched.");return;}
   if(args.Contains("--advertise")){CheckAdvertise(root);Console.WriteLine(checks+" advertise checks passed. No game was launched.");return;}
   if(args.Contains("--room-lock")){CheckRoomLock(root);Console.WriteLine(checks+" room-lock checks passed. No game was launched.");return;}
   var plugin=new Plugin();Invoke(plugin,"Awake");

@@ -1,4 +1,4 @@
-TE2_Lan 1.3.4 — upstream attribution / 上游说明
+TE2_Lan 1.4.0 — upstream attribution / 上游说明
 
 Project: TES2-LanMod
 Repository: https://github.com/fenzirong/TES2-LanMod
@@ -11,6 +11,11 @@ Included source:
   src/Log.cs                         -> src/TE2_Lan/Upstream/Log.cs
 
 Changes:
+  Version 1.4.0 bypasses Steam multiplayer access/ticket readiness checks only
+  while custom mode is active, including room visibility and local-player entry.
+  Steam login failure notifications do not interrupt custom Photon connections;
+  native Steam friends/leaderboards status and real Photon failures are retained.
+  This is a client adaptation; the shared backend and wire protocol are unchanged.
   Version 1.3.4 restores local embedded-server advertised address/port options
   in ModMenu, defaulting to automatic interface/route selection and listen port.
   These reuse the existing backend Start parameters; no wire protocol changes.
