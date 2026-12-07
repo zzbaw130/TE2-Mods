@@ -54,8 +54,9 @@ class FriendlyFireNativeCheck
   System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(hud.TypeHandle);
   System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(map.TypeHandle);
   System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(navigation.TypeHandle);
-  foreach(var entry in new[]{new { Type=hud, Count=4 },new { Type=asm.GetType("TE2_Qol.UiPatches",true), Count=13 },
-    new { Type=asm.GetType("TE2_Qol.PagingPatches",true), Count=8 },new { Type=asm.GetType("TE2_Qol.NpcInspectionPatches",true), Count=16 }})
+  foreach(var entry in new[]{new { Type=hud, Count=4 },new { Type=asm.GetType("TE2_Qol.UiPatches",true), Count=12 },
+    new { Type=asm.GetType("TE2_Qol.PagingPatches",true), Count=8 },new { Type=asm.GetType("TE2_Qol.NpcInspectionPatches",true), Count=16 },
+    new { Type=asm.GetType("TE2_Qol.InventorySlotNavigation",true), Count=5 }})
   {
    var processor=harmony.CreateClassProcessor(entry.Type,true);
    var patches=(System.Collections.ICollection)processor.GetType().GetField("patchMethods",BindingFlags.NonPublic|BindingFlags.Instance).GetValue(processor);

@@ -87,7 +87,7 @@ bool save=Cfg.SaveOnConfigSet;Cfg.SaveOnConfigSet=false;
             ApplyPatches(typeof(MultiplayerPatches));ApplyPatches(typeof(GamePausePatches));ApplyPatches(typeof(PausedMapPatches));
 
             ApplyPatches(typeof(ReplicatedInventoryPatches));
-            ApplyPatches(typeof(CapacityPatches));ApplyPatches(typeof(UiPatches));ApplyPatches(typeof(PagingPatches));
+            ApplyPatches(typeof(CapacityPatches));ApplyPatches(typeof(UiPatches));ApplyPatches(typeof(PagingPatches));ApplyPatches(typeof(InventorySlotNavigation));
             ApplyPatches(typeof(SplitScreenInventoryPatches));
             ApplyPatches(typeof(SwagBagPatches));
             ApplyPatches(typeof(InventoryDiscardPatches));
@@ -256,8 +256,6 @@ bool save=Cfg.SaveOnConfigSet;Cfg.SaveOnConfigSet=false;
             if(DeskLayout.IsOwn(__instance)&&container!=null)container.m_MaxSize=Plugin.DrawerCapacity();
             DeskLayout.Prepare(__instance);
         }
-        [HarmonyPostfix,HarmonyPatch(typeof(DeskMenu),"PopulateDrawerWithItemContainer")]
-        private static void DrawerAfter(DeskMenu __instance){StorageNavigation.Mark(__instance);}
         [HarmonyPrefix,HarmonyPatch(typeof(DeskMenu),"PopulateHiddenCompartementWithItemContainer")]
         private static void Hidden(DeskMenu __instance,ref ItemContainer container)
         {

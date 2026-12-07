@@ -20,6 +20,7 @@ namespace TE2_Qol
         internal static void Restore()
         {
             VendorRecovery.Reset();
+            InventorySlotNavigation.Restore();
             // Called after unpatching, so native repopulation cannot re-install mod UI.
             foreach(var tracker in LiveCapacity.SceneObjects<DeskItemTracker>())tracker.Cancel(true);
             foreach(var view in LiveCapacity.SceneObjects<TrackingJournalView>())view.Stop();
@@ -38,7 +39,11 @@ namespace TE2_Qol
             foreach(var menu in LiveCapacity.SceneObjects<PlayerInventoryMenu>())
                 if(menu.HasPerformedFirstTimeInitialise()){InventoryPaging.RestoreNative(menu);menu.RefreshAllSlotsWithCurrentContainer();}
             foreach(var hud in LiveCapacity.SceneObjects<PlayerInventoryHUD>())
-                if(hud.HasPerformedFirstTimeInitialise()){NativeInventoryState.Restore(hud,"m_ExpandItemList");hud.PopulateWithItemContainer(false);}
+            {
+                if(!hud.HasPerformedFirstTimeInitialise())continue;
+                BackpackHud.InvalidateNavigation(hud);
+                NativeInventoryState.Restore(hud,"m_ExpandItemList");hud.PopulateWithItemContainer(false);
+            }
             foreach(var desk in LiveCapacity.SceneObjects<DeskMenu>())
                 if(desk.HasPerformedFirstTimeInitialise()){DeskLayout.Restore(desk);DeskTitleText.Restore(desk);desk.RefreshAllSlotsWithCurrentContainer();}
             HudVisibilityPatches.Restore();ItemKnowledgeCatalog.Stop();TrackingTopology.DesksChanged();

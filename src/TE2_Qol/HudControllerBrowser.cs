@@ -56,7 +56,7 @@ namespace TE2_Qol
                 &&!T17DialogBoxManager.HasDialogsForGamer(_player.m_Gamer);
         }
         private bool Valid(int index)
-        {var slot=Slot(index);return slot!=null&&slot.gameObject.activeInHierarchy&&(index==HudBrowseMath.Hand||HudItemUse.Owned(_player,slot.GetLinkedItem()));}
+        {return InventorySlotNavigation.CanFocus(Slot(index));}
         private InventoryItem Slot(int index){return index==HudBrowseMath.Hand?_hand:_items!=null&&index>=0&&index<_items.Length?_items[index]:null;}
         private void Tick()
         {
@@ -83,17 +83,19 @@ namespace TE2_Qol
             if(!Valid(_index)){int next=HudBrowseMath.WithHand(_items.Length,columns,HudBrowseMath.Outside,BrowseDirection.Right,false,Valid(HudBrowseMath.Hand),Valid);if(!Valid(next)){Exit();return;}Select(next);}
             Interacted.SetValue(_hud,true);Elapsed.SetValue(_hud,_hud.m_AutoHideTime);
             if(input.GetButtonDown("UI_Submit")){
-                _consumed=Time.frameCount;_releaseSubmit=true;
+                _consumed=Time.frameCount;
+                if(!HudItemUse.Owned(_player,Slot(_index).GetLinkedItem()))return;
+                _releaseSubmit=true;
                 Traverse.Create(_hud).Method("OnItemClicked",_index,true).GetValue();
                 Exit();return;
             }
             if(_releaseCancel)return;
-            bool cancelDown=input.GetButtonDown("UI_Cancel"),dropDown=input.GetButtonDown("UI_Drop");
+            bool cancelDown=input.GetButtonDown("UI_Cancel"),dropDown=input.GetButtonDown("UI_Drop")&&HudItemUse.Owned(_player,Slot(_index).GetLinkedItem());
             bool began=!_cancel.Pressed&&(cancelDown||dropDown);
             if(began){_returnGesture=cancelDown;_cancelItem=Slot(_index).GetLinkedItem();}
             string action=_returnGesture?"UI_Cancel":"UI_Drop";
             var result=_cancel.Step(began,input.GetButton(action),input.GetButtonUp(action),Time.unscaledDeltaTime,_player.m_DropItemHoldTime);
-            if(_cancel.Held&&_cancelItem==Slot(_index).GetLinkedItem()){
+            if(_cancel.Held&&_cancelItem!=null&&_cancelItem==Slot(_index).GetLinkedItem()){
                 var ui=_player.GetMyTrackedUIElements();if(ui!=null){ui.SetPressAndHoldPercentage(Mathf.Clamp01(_cancel.Elapsed/Mathf.Max(.001f,_player.m_DropItemHoldTime)),_player.transform.position);_progress=true;}
             }else HideProgress();
             if(result==BrowseCancel.Exit&&_returnGesture){_consumed=Time.frameCount;Exit();}

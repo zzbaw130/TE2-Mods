@@ -66,13 +66,11 @@ namespace TE2_Qol
             bool changed=PrepareSlots(menu.m_PocketsParent.transform,count);
             for(int i=0;i<_visible.Length;i++)
             {
-                var slot=_visible[i];var button=slot.InteractableElement;
-                bool selectable=button!=null&&button.IsInteractable();
+                var slot=_visible[i];
                 var item=i<_items.Count?_items[i]:null;
                 slot.SetItemContentImage(item!=null&&item.m_ItemData!=null?item.m_ItemData.m_ItemUIImage:null,true,true,false,false,true);
                 if(item!=null)slot.SetItem(item);
                 slot.SetIndexOfRepresentation(i);slot.StopSmoke();
-                changed|=button!=null&&selectable!=button.IsInteractable();
             }
             if(changed)StorageNavigation.Mark(menu);
         }

@@ -68,6 +68,7 @@ namespace TE2_Qol
         [HarmonyPrefix,HarmonyPatch(typeof(T17Button),"OnSubmit")]
         private static bool Submit(T17Button __instance)
         {
+            if(InventorySlotNavigation.IsEmptyButton(__instance))return false;
             if(__instance==null||!Plugin.Focused||!T17RewiredStandaloneInputModule.ShouldSelectableAcceptSubmit(__instance))return true;
             StorageTransferFocus.Arm(__instance);
             return DeskLeftClick.Activate(__instance,Plugin.SmartStorage.Value,null);

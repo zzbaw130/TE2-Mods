@@ -141,6 +141,7 @@ namespace TE2_Qol
         }
         private static void PrepareSlots(DeskMenu desk,State state,int drawer,int hidden)
         {
+            if(state.DrawerCount==drawer&&state.HiddenCount==hidden)return;
             if(state.DrawerCount!=drawer)
             {
                 state.VisibleDrawer=Resize(desk.m_DrawerParent,drawer);
@@ -156,6 +157,7 @@ namespace TE2_Qol
                 state.HiddenCount=hidden;
                 state.LaidOutHidden=-1;
             }
+            StorageNavigation.Mark(desk);
         }
         internal static void Prepare(DeskMenu desk)
         {
@@ -184,16 +186,17 @@ namespace TE2_Qol
                 foreach(var item in s.Navigation)if(item.Key!=null)item.Key.navigation=item.Value;
                 s.Modified=false;
                 s.LaidOutDrawer=s.LaidOutHidden=-1;
+                StorageNavigation.Mark(desk);
             }
             PrepareSlots(desk,s,s.Drawer.Length,s.Hidden.Length);
-            SetVisible(desk.m_DrawerParent,true);
-            SetVisible(desk.m_HiddenCompartementParent,IsOwn(desk));
+            bool visibilityChanged=SetVisible(desk.m_DrawerParent,true);
+            visibilityChanged|=SetVisible(desk.m_HiddenCompartementParent,IsOwn(desk));
+            if(visibilityChanged)StorageNavigation.Mark(desk);
             desk.m_TopSelectable=s.Top;desk.m_LeftSelectable=s.Left;desk.m_RightSelectable=s.Right;desk.m_BottomSelectable=s.Bottom;
             var splitter=desk.transform.Find("TabSplitter");if(splitter!=null)splitter.GetComponent<T17Image>().sprite=s.Splitter;
         }
         internal static void Apply(DeskMenu desk,string reason)
         {
-            StorageNavigation.Mark(desk);
             if(desk==null)return;Capture(desk);State s;if(!States.TryGetValue(desk,out s))return;
             UpdateMaximum(desk,s);
             if(!Customized(desk)){Restore(desk);DeskTitleText.Restore(desk);return;}
@@ -215,6 +218,7 @@ namespace TE2_Qol
                 if(shownDrawer>0)LayoutSection(desk,desk.m_DrawerParent,s,layout.DrawerHeader,layout.DrawerGrid,layout.Cell,layout.Gap);
                 if(shownHidden>0)LayoutSection(desk,desk.m_HiddenCompartementParent,s,layout.HiddenHeader,layout.HiddenGrid,layout.Cell,layout.Gap);
                 s.Layout=layout;s.LaidOutDrawer=shownDrawer;s.LaidOutHidden=shownHidden;
+                StorageNavigation.Mark(desk);
             }
             SetNavigationEdges(desk,s,shownDrawer,shownHidden);
             var split=desk.transform.Find("TabSplitter");
@@ -235,8 +239,11 @@ namespace TE2_Qol
             }
             else if(desk.m_MenuBody!=null)DeskTitleText.Apply(desk,desk.MenuName);
         }
-        private static void SetVisible(GameObject section,bool visible)
-        {if(section.activeSelf!=visible)section.SetActive(visible);}
+        private static bool SetVisible(GameObject section,bool visible)
+        {
+            if(section.activeSelf==visible)return false;
+            section.SetActive(visible);return true;
+        }
         private static void SetNavigationEdges(DeskMenu desk,State state,int drawer,int hidden)
         {
             var first=drawer>0?state.VisibleDrawer:state.VisibleHidden;

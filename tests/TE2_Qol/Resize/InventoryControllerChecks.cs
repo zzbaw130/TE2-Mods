@@ -12,20 +12,22 @@ static partial class Program
             Check(HudBrowseMath.Entry(capacity,columns,BrowseDirection.Right,Valid)==0&&HudBrowseMath.Entry(capacity,columns,BrowseDirection.Down,Valid)==0,"right/down enter at the first slot "+capacity);
             Check(HudBrowseMath.Entry(capacity,columns,BrowseDirection.Up,Valid)==(capacity-1)/columns*columns,"up enters at the first slot of the bottom row "+capacity);
         }
-        var occupied=new HashSet<int>{0,4,7,10};bool HasItem(int index)=>occupied.Contains(index);
-        Check(HudBrowseMath.Entry(12,6,BrowseDirection.Left,HasItem)==10&&HudBrowseMath.Entry(12,6,BrowseDirection.Up,HasItem)==7,"corner selection uses occupied cells and skips empty trailing slots");
-        Check(HudBrowseMath.Entry(12,6,BrowseDirection.Right,_=>false)==-1,"an empty backpack cannot steal focus");
+        Check(HudBrowseMath.Move(12,6,0,BrowseDirection.Right,_=>true)==1&&HudBrowseMath.Move(12,6,1,BrowseDirection.Down,_=>true)==7,"visible empty cells have the same grid routes as occupied cells");
+        Check(HudBrowseMath.Cycle(12,11,false,_=>true)==0,"an entirely empty backpack can still be browsed and cycled");
+        var visible=new HashSet<int>{0,4,7,10};bool IsVisible(int index)=>visible.Contains(index);
+        Check(HudBrowseMath.Entry(12,6,BrowseDirection.Left,IsVisible)==10&&HudBrowseMath.Entry(12,6,BrowseDirection.Up,IsVisible)==7,"corner selection skips hidden or missing cells");
+        Check(HudBrowseMath.Entry(12,6,BrowseDirection.Right,_=>false)==-1,"a grid without visible cells cannot steal focus");
         Check(HudBrowseMath.Move(12,6,5,BrowseDirection.Right,_=>true)==5&&HudBrowseMath.Move(12,6,6,BrowseDirection.Left,_=>true)==6,"grid edges do not wrap into the next row");
-        Check(HudBrowseMath.Move(12,6,4,BrowseDirection.Down,HasItem)==10&&HudBrowseMath.Move(12,6,0,BrowseDirection.Right,HasItem)==4,"right stick follows the current row/column and skips empty cells");
-        Check(HudBrowseMath.Cycle(12,10,false,HasItem)==0&&HudBrowseMath.Cycle(12,0,true,HasItem)==10,"optional previous/next buttons retain linear cyclic selection");
-        Check(HudBrowseMath.Move(12,6,-1,BrowseDirection.Left,HasItem)==10&&HudBrowseMath.Move(12,6,-1,BrowseDirection.Up,HasItem)==7,"workbench focus enters backpack at the same directional occupied corners");
-        Check(HudBrowseMath.Move(12,6,0,BrowseDirection.Left,HasItem)==0&&HudBrowseMath.Move(12,6,10,BrowseDirection.Down,HasItem)==10,"right-stick panel navigation stays in the backpack at its outer edges");
-        Check(HudBrowseMath.WithHand(12,6,0,BrowseDirection.Left,false,true,HasItem)==HudBrowseMath.Hand&&HudBrowseMath.WithHand(12,6,7,BrowseDirection.Left,false,true,HasItem)==HudBrowseMath.Hand,"each HUD row's leftmost occupied item can enter the hand");
-        Check(HudBrowseMath.WithHand(12,6,4,BrowseDirection.Up,true,true,HasItem)==HudBrowseMath.Hand&&HudBrowseMath.WithHand(12,6,7,BrowseDirection.Up,true,true,HasItem)==7,"only the backpack's top row moves up into the hand");
-        Check(HudBrowseMath.WithHand(12,6,HudBrowseMath.Hand,BrowseDirection.Right,false,true,HasItem)==0&&HudBrowseMath.WithHand(12,6,HudBrowseMath.Hand,BrowseDirection.Down,true,true,HasItem)==0,"hand selection returns right to HUD items or down to panel items");
-        Check(HudBrowseMath.WithHand(12,6,HudBrowseMath.Outside,BrowseDirection.Left,false,true,HasItem)==10&&HudBrowseMath.WithHand(12,6,HudBrowseMath.Outside,BrowseDirection.Up,true,true,HasItem)==7,"initial directional entry remains unchanged after adding a hand node");
-        Check(HudBrowseMath.WithHand(12,6,HudBrowseMath.Outside,BrowseDirection.Right,false,true,_=>false)==HudBrowseMath.Hand&&HudBrowseMath.WithHand(12,6,HudBrowseMath.Outside,BrowseDirection.Right,false,false,_=>false)==HudBrowseMath.Outside,"an empty bag can still focus an available hand without inventing a missing node");
-        Check(HudBrowseMath.Cycle(12,HudBrowseMath.Hand,true,HasItem)==10&&HudBrowseMath.Cycle(12,HudBrowseMath.Hand,false,HasItem)==0,"optional cycle controls leave the hand at the correct occupied corner");
+        Check(HudBrowseMath.Move(12,6,4,BrowseDirection.Down,IsVisible)==10&&HudBrowseMath.Move(12,6,0,BrowseDirection.Right,IsVisible)==4,"right stick follows the current row/column and skips hidden cells");
+        Check(HudBrowseMath.Cycle(12,10,false,IsVisible)==0&&HudBrowseMath.Cycle(12,0,true,IsVisible)==10,"optional previous/next buttons retain linear cyclic selection");
+        Check(HudBrowseMath.Move(12,6,-1,BrowseDirection.Left,IsVisible)==10&&HudBrowseMath.Move(12,6,-1,BrowseDirection.Up,IsVisible)==7,"workbench focus enters backpack at the same directional visible corners");
+        Check(HudBrowseMath.Move(12,6,0,BrowseDirection.Left,IsVisible)==0&&HudBrowseMath.Move(12,6,10,BrowseDirection.Down,IsVisible)==10,"right-stick panel navigation stays in the backpack at its outer edges");
+        Check(HudBrowseMath.WithHand(12,6,0,BrowseDirection.Left,false,true,IsVisible)==HudBrowseMath.Hand&&HudBrowseMath.WithHand(12,6,7,BrowseDirection.Left,false,true,IsVisible)==HudBrowseMath.Hand,"each HUD row's leftmost visible slot can enter the hand");
+        Check(HudBrowseMath.WithHand(12,6,4,BrowseDirection.Up,true,true,IsVisible)==HudBrowseMath.Hand&&HudBrowseMath.WithHand(12,6,7,BrowseDirection.Up,true,true,IsVisible)==7,"only the backpack's top row moves up into the hand");
+        Check(HudBrowseMath.WithHand(12,6,HudBrowseMath.Hand,BrowseDirection.Right,false,true,IsVisible)==0&&HudBrowseMath.WithHand(12,6,HudBrowseMath.Hand,BrowseDirection.Down,true,true,IsVisible)==0,"hand selection returns right to HUD slots or down to panel slots");
+        Check(HudBrowseMath.WithHand(12,6,HudBrowseMath.Outside,BrowseDirection.Left,false,true,IsVisible)==10&&HudBrowseMath.WithHand(12,6,HudBrowseMath.Outside,BrowseDirection.Up,true,true,IsVisible)==7,"initial directional entry uses visible slots");
+        Check(HudBrowseMath.WithHand(12,6,HudBrowseMath.Outside,BrowseDirection.Right,false,true,_=>false)==HudBrowseMath.Hand&&HudBrowseMath.WithHand(12,6,HudBrowseMath.Outside,BrowseDirection.Right,false,false,_=>false)==HudBrowseMath.Outside,"a grid without visible cells can still focus an available hand");
+        Check(HudBrowseMath.Cycle(12,HudBrowseMath.Hand,true,IsVisible)==10&&HudBrowseMath.Cycle(12,HudBrowseMath.Hand,false,IsVisible)==0,"optional cycle controls leave the hand at the correct visible corner");
         var stick=new HudStickRepeat();
         Check(stick.Step(-1,0,0)==BrowseDirection.Left,"the first actual stick push immediately activates browsing");
         Check(stick.Step(-1,0,.1f)==BrowseDirection.None&&stick.Step(-1,0,.31f)==BrowseDirection.Left,"held navigation uses a deliberate initial repeat delay");
@@ -102,11 +104,17 @@ static partial class Program
         var preparation=Method("StorageNavigation","Advance").Body.Instructions.Where(i=>i.Operand is MethodReference).Select(i=>(MethodReference)i.Operand).ToList();
         Check(preparation.FindIndex(m=>m.Name=="LateUpdate")>=0&&preparation.FindIndex(m=>m.Name=="LateUpdate")<preparation.FindIndex(m=>m.Name=="Browse"),"invalidated links rebuild before native UI navigation can read them");
         Check(Calls("InventoryPaging","Apply","RefreshContents")&&Calls("InventoryPaging","RefreshContents","WireNavigation")
-            &&Calls("InventoryPaging","WireNavigation","set_selectOnUp"),"backpack content refresh retains layout-aware hand routing when the layout or selectable slots change");
+            &&Calls("InventoryPaging","WireNavigation","set_selectOnUp"),"backpack content refresh retains layout-aware hand routing when the grid geometry changes");
         Check(!Calls("InventoryPaging","RefreshContents","Bind")&&!Calls("InventoryPaging","RefreshContents","Expand")
             &&Calls("PagingPatches","ClearContents","ClearExpandedContents"),"expanded backpack contents can clear and refill without losing the existing slot callbacks");
         Check(!Calls("NativePocketPreview","Shown","Paint")&&Calls("NpcInspectionPatches","ProjectPockets","Paint")
             &&Calls("NativePocketPreview","Paint","PrepareSlots")&&!Calls("NativePocketPreview","Paint","WireNavigation"),"read-only pocket contents are filled once and reuse their slot layout");
+        Check(Calls("HudControllerBrowser","Valid","CanFocus")&&Calls("StorageNavigation","Valid","CanFocus")&&Calls("StorageNavigation","Collect","CanFocus")
+            &&!Calls("InventorySlotNavigation","CanFocus","GetLinkedItem"),"HUD and storage focus depend on visible buttons, independent of slot contents");
+        Check(Calls("StorageSubmitPatches","Submit","IsEmptyButton")&&Calls("InventorySlotNavigation","Click","IsEmptyButton")
+            &&Calls("InventoryDiscardInput","HiddenButtonDown","EmptySelection")&&Calls("HudControllerBrowser","Tick","Owned"),"empty slots can be selected without dispatching item actions");
+        Check(!Calls("InventoryPaging","Fill","IsInteractable")&&Calls("BackpackHud","Adjust","SameSlots")
+            &&!Calls("NativePocketPreview","Paint","IsInteractable"),"content changes do not request grid navigation rewiring");
         Check(Calls("PagingPatches","Populate","Capture")&&Calls("PagingPatches","RestoreFocus","Restore"),"native and expanded population both preserve focus and normalize unselected hand visuals");
         var markMenu=assembly.MainModule.Types.Single(t=>t.Name=="StorageNavigation").Methods.Single(m=>m.Name=="Mark"&&m.Parameters[0].ParameterType.Name=="GameMenuBehaviour");
         Check(markMenu.Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.Name=="Register")&&Calls("StorageNavigation","OnEnable","Register"),"cloned navigation components register their own menu rather than retaining an unregistered shell");

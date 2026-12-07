@@ -110,8 +110,8 @@ namespace TE2_Qol
                 if(player!=null)player.OnEquipedItemChanged+=panel.Menu.RefreshAllSlotsWithCurrentContainer;
             }
             panel.Shell.BindHud(player);
-            for(int i=0;i<panel.Items.Length;i++)rebuildNavigation|=Fill(panel.Items[i],container.GetItem(i));
-            rebuildNavigation|=Fill(panel.Hand,player!=null?player.GetEquippedItem():null);
+            for(int i=0;i<panel.Items.Length;i++)Fill(panel.Items[i],container.GetItem(i));
+            Fill(panel.Hand,player!=null?player.GetEquippedItem():null);
             // LayoutBackpack also restores the adaptive placement after the native menu was hidden.
             if(!Reflow(panel)&&rebuildNavigation)
             {
@@ -145,7 +145,7 @@ namespace TE2_Qol
                     var points=new Vector2[panel.Items.Length];var buttons=new List<int>();
                     for(int i=0;i<points.Length;i++){
                         points[i]=NativeInventoryPanels.BoundsIn(panel.Menu.transform as RectTransform,panel.Items[i].transform as RectTransform).center;
-                        var button=panel.Items[i].InteractableElement;if(button!=null&&button.IsInteractable())buttons.Add(i);
+                        if(panel.Items[i].InteractableElement!=null)buttons.Add(i);
                     }
                     var edge=PanelNavigationMath.Edge(points,true,true);
                     foreach(int i in edge){var button=panel.Items[i].InteractableElement;if(button==null)continue;var side=button.navigation;side.selectOnRight=hand.InteractableElement;button.navigation=side;}
@@ -165,12 +165,10 @@ namespace TE2_Qol
             panel.OriginalAppearance[slot]=new DeskSlotAppearance(slot);
             panel.DeskAppearance.ApplyTo(slot);
         }
-        private static bool Fill(InventoryItem slot,Item item)
+        private static void Fill(InventoryItem slot,Item item)
         {
-            var button=slot.InteractableElement;bool selectable=button!=null&&button.IsInteractable();
             if(item!=null && item.m_ItemData!=null){slot.SetItemContentImage(item.m_ItemData.m_ItemUIImage,true,true,false,false,true);slot.SetItem(item);}
             else{slot.SetItemContentImage(null,true,true,false,false,true);slot.StopSmoke();}
-            return button!=null&&selectable!=button.IsInteractable();
         }
         private static void Bind(Panel p,InventoryItem slot,int representation,int index)
         {

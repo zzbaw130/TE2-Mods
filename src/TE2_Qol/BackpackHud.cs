@@ -17,6 +17,7 @@ namespace TE2_Qol
         {
             internal RectState First,Second;
             internal Vector2 Origin,Pivot,Size;internal Vector3 Scale;internal float Step;
+            internal InventoryItem[] WiredSlots;
         }
         private static readonly Dictionary<int,Geometry> Geometries=new Dictionary<int,Geometry>();
         private static bool Flat {get{return HudDisplayPolicy.Flat(Plugin.BackpackCapacity());}}
@@ -28,7 +29,7 @@ namespace TE2_Qol
         }
         internal static void Prepare(PlayerInventoryHUD hud)
         {
-            if(Plugin.BackpackCapacity()==6){NativeInventoryState.Restore(hud,"m_ExpandItemList");return;}
+            if(Plugin.BackpackCapacity()==6){InvalidateNavigation(hud);NativeInventoryState.Restore(hud,"m_ExpandItemList");return;}
             var root=Traverse.Create(hud).Field("m_ExpandParent").GetValue<GameObject>();if(root==null)return;
             var old=root.GetComponentsInChildren<InventoryItem>(true);
             if(old.Length==0)return;
@@ -110,10 +111,24 @@ namespace TE2_Qol
                 LogParents(items[0].transform);
             }
 
-            Layout(id, items);
             Refill(hud, items, container);
-            UiFactory.WireNavigation(items, HudDisplayPolicy.Columns(container.m_MaxSize));
+            Geometry geometry;
+            if(!Geometries.TryGetValue(id,out geometry)||!SameSlots(geometry.WiredSlots,items))
+            {
+                Layout(id,items);
+                UiFactory.WireNavigation(items,HudDisplayPolicy.Columns(container.m_MaxSize));
+                if(geometry!=null)geometry.WiredSlots=items;
+            }
         }
+
+        private static bool SameSlots(InventoryItem[] previous,InventoryItem[] current)
+        {
+            if(previous==null||previous.Length!=current.Length)return false;
+            for(int i=0;i<current.Length;i++)if(previous[i]!=current[i])return false;
+            return true;
+        }
+        internal static void InvalidateNavigation(PlayerInventoryHUD hud)
+        {Geometry geometry;if(Geometries.TryGetValue(hud.GetInstanceID(),out geometry))geometry.WiredSlots=null;}
 
         internal static void RefreshGeometry(PlayerInventoryHUD hud)
         {

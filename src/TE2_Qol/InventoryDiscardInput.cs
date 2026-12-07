@@ -42,9 +42,9 @@ namespace TE2_Qol
             if(action=="UI_PutIntoHidden"&&States.TryGetValue(menu,out state)&&state!=null&&state._suppress)
             {
                 if(input.GetButtonDown(action))state._hideOnShortRelease=true;
-                return state._shortRelease&&state._hideOnShortRelease;
+                return state._shortRelease&&state._hideOnShortRelease&&!InventorySlotNavigation.EmptySelection(menu,input);
             }
-            return input.GetButtonDown(action);
+            return input.GetButtonDown(action)&&(action!="UI_PutIntoHidden"||!InventorySlotNavigation.EmptySelection(menu,input));
         }
         internal static void CancelHudHold(Player player)
         {

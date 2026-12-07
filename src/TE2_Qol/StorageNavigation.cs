@@ -97,8 +97,7 @@ namespace TE2_Qol
         private bool Valid(int index)
         {
             var slot=index>=HudBrowseMath.Hand&&_bag!=null&&index+1<_bag.Length?_bag[index+1]:null;
-            return slot!=null&&slot.gameObject.activeInHierarchy&&slot.InteractableElement!=null&&slot.InteractableElement.IsInteractable()
-                &&(index==HudBrowseMath.Hand||HudItemUse.Owned(_player,slot.GetLinkedItem()));
+            return InventorySlotNavigation.CanFocus(slot);
         }
         private void OnEnable(){Register(GetComponent<GameMenuBehaviour>());_dirty=true;_stick.Reset(true);}
         private void LateUpdate()
@@ -172,8 +171,7 @@ namespace TE2_Qol
         {
             if(root==null||!root.activeInHierarchy)return;
             foreach(var item in root.GetComponentsInChildren<InventoryItem>(true)){
-                if(item.GetComponentInParent<BaseTooltip>()!=null||!item.gameObject.activeInHierarchy)continue;
-                var button=item.InteractableElement;if(button!=null&&button.IsInteractable())result.Add(button);
+                if(InventorySlotNavigation.CanFocus(item)&&item.GetComponentInParent<BaseTooltip>()==null)result.Add(item.InteractableElement);
             }
         }
         private static Vector2[] Points(List<Selectable> items,Transform space)
