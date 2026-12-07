@@ -81,10 +81,10 @@ static partial class Program
         Check(Calls("StorageNavigation","Browse","ReadRightStick")&&Calls("StorageNavigation","Browse","WithHand")&&Calls("StorageNavigation","Browse","FocusUi"),"all inventory pages use calibrated stick and hand-aware grid math to focus the owning backpack");
         Check(Calls("StorageNavigationPatches","Shown","Mark")&&Calls("StorageNavigationPatches","Recipes","Mark")&&Calls("QolLayoutRefresh","Reflow","Mark"),"generic game-page show, crafting filter and layout changes invalidate shared navigation");
         Check(Calls("HudControllerBrowser","Tick","WithHand")&&Calls("HudControllerBrowser","Select","Slot"),"HUD hand navigation selects the native separate hand slot");
-        Check(Calls("HudControllerBrowser","Tick","TryStow")&&Calls("StorageSubmitPatches","Submit","HandleHandSubmit")
-            &&Calls("InventoryPaging","HandleHandSubmit","TryStow")&&Calls("HeldItemStow","TryStow","SetEquippedItem"),"HUD and expanded panel confirm use the native equip path to stow the hand");
+        Check(Calls("HudControllerBrowser","Tick","TryStow")&&Calls("ItemPointerFilter","Click","TryStow")
+            &&Calls("HeldItemStow","TryStow","SetEquippedItem"),"gamepad and mouse use the native equip path to stow the HUD hand");
         Check(Calls("StorageSubmitPatches","Submit","Activate")&&Calls("StorageUiAccess","Primary","PointerClick")
-            &&!Calls("DeskLeftClick","PointerClick","HandleHandSubmit"),
+            &&!Calls("StorageSubmitPatches","Submit","HandleHandSubmit")&&!Calls("StorageSubmitPatches","Submit","TryStow"),
             "normal storage confirmation and mouse click retain the existing routes");
         Check(Calls("ItemTrackingInput","TryResolve","get_TrackingItem")&&Calls("ItemTrackingInput","TryResolve","TrackingItemAt"),"topmost item-detail surfaces and crafting ingredient slots both supply tracking targets");
         Check(!Calls("StorageNavigation","Browse","Write")&&!Calls("StorageNavigation","Browse","Connect"),"right-stick browsing does not rewrite left-stick cross-panel navigation");

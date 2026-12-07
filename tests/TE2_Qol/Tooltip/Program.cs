@@ -1,6 +1,7 @@
 using TE2_Qol;
 using TE2_ModMenu;
 using UnityEngine;
+using UnityEngine.EventSystems;
 int count=0;
 void Check(bool value,string message){if(!value)throw new Exception(message);count++;}
 T Node<T>() where T:Component,new()=>new GameObject().AddComponent<T>();
@@ -75,6 +76,27 @@ var worn=new Item{OutfitData=new object()};
 stowOwner.Outfit=worn;nextHeld.OutfitData=new object();
 Check(HeldItemStow.TryStow(stowOwner,nextHeld)&&stowOwner.Equipped==worn&&stowOwner.Outfit==nextHeld
     &&stowOwner.m_ItemContainer.Items.SetEquals(new[]{12}),"a held outfit with a full backpack follows the native profile swap");
+var pointerOwner=Node<Player>();pointerOwner.m_Gamer=new(){m_RewiredPlayer=new Rewired.Player{Controller=false}};
+var hud=Node<PlayerInventoryHUD>();hud.CurrentGamePlayer=pointerOwner;
+var pointerHand=Node<InventoryItem>();pointerHand.transform.parent=hud.transform;hud.m_CurrentEquippedItem=pointerHand;
+var handButton=pointerHand.gameObject.AddComponent<T17Button>();pointerHand.InteractableElement=handButton;
+var clickedItem=new Item();clickedItem.m_NetView.viewID=25;pointerOwner.Equipped=pointerHand.Linked=clickedItem;
+var leftClick=new PointerEventData(hud.CachedEventSystem){button=PointerEventData.InputButton.Left};
+var rightClick=new PointerEventData(hud.CachedEventSystem){button=PointerEventData.InputButton.Right};
+Check(!ItemPointerFilter.Click(handButton,rightClick)&&pointerOwner.Equipped==clickedItem,"HUD right click never stows the hand");
+handButton.PointerAccepted=false;
+Check(!ItemPointerFilter.Click(handButton,leftClick)&&pointerOwner.Equipped==clickedItem,"a different split-screen pointer domain cannot stow the hand");
+handButton.PointerAccepted=true;InGameMenuFlow.Instance.Open=true;
+Check(!ItemPointerFilter.Click(handButton,leftClick)&&pointerOwner.Equipped==clickedItem,"HUD click cannot stow through an open menu");
+var menuBackpack=Node<PlayerInventoryMenu>();var menuHand=Node<InventoryItem>();menuHand.transform.parent=menuBackpack.transform;
+var menuHandButton=menuHand.gameObject.AddComponent<T17Button>();menuHand.InteractableElement=menuHandButton;menuHand.Linked=clickedItem;
+Check(ItemPointerFilter.Click(menuHandButton,leftClick)&&pointerOwner.Equipped==clickedItem,"menu hand left click still goes through the normal inventory path");
+InGameMenuFlow.Instance.Open=false;
+var ordinarySlot=Node<InventoryItem>();ordinarySlot.transform.parent=hud.transform;
+var ordinaryButton=ordinarySlot.gameObject.AddComponent<T17Button>();ordinarySlot.InteractableElement=ordinaryButton;
+Check(ItemPointerFilter.Click(ordinaryButton,leftClick)&&pointerOwner.Equipped==clickedItem,"ordinary HUD grid clicks keep native equipment handling");
+Check(!ItemPointerFilter.Click(handButton,leftClick)&&pointerOwner.Equipped==null
+    &&pointerOwner.m_ItemContainer.Items.SetEquals(new[]{25}),"left click on the HUD hand stows once and consumes the native click");
 var hintRect=new RectTransform();ItemPromptLayout.PlaceLabel(hintRect,240,20,50);
 Check(hintRect.pivot.x==.5f&&hintRect.pivot.y==.5f&&hintRect.anchoredPosition.x==120&&hintRect.anchoredPosition.y==-60,"hint text retains a centered native glyph origin while rows stack from the top left");
 Check((.5f-hintRect.pivot.x)*hintRect.sizeDelta.x==0&&(.5f-hintRect.pivot.y)*hintRect.sizeDelta.y==0,"native center-anchored inline icons receive no extra half-row offset");

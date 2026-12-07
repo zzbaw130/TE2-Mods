@@ -81,7 +81,7 @@ namespace TE2_Qol {
  }
 }
 
-public class T17Button:UnityEngine.UI.Selectable {public bool m_bCanInteractWithMouse=true;}
+public class T17Button:UnityEngine.UI.Selectable {public bool m_bCanInteractWithMouse=true,PointerAccepted=true;}
 public class PlayerInventoryMenu:UnityEngine.MonoBehaviour {public Gamer CurrentGamer;public T17EventSystem CachedEventSystem;public InventoryItem[] m_InventoryItems;}
 public class DeskMenu:BaseMenuBehaviour {public DeskInfo Info;public bool Split,Hidden;public List<InventoryItem> Slots=new();public InventoryItem[] GetComponentsInChildren<T>(bool all)=>Slots.ToArray();}
 public class DeskInfo {public Player m_Player;public ItemContainer m_MenuRepresentativeContainer;}
@@ -98,13 +98,13 @@ namespace TE2_Qol {
 namespace Rewired {public class Controllers {public Mouse Mouse=new();public List<Joystick> Joysticks=new();}public class Element {public string name;public int id;}public class Joystick {public string name="pad";public List<Element> ButtonElementIdentifiers=new();public HashSet<int> Down=new(),Up=new(),Held=new();public bool GetButtonDownById(int id)=>Down.Contains(id);public bool GetButtonUpById(int id)=>Up.Contains(id);public bool GetButtonById(int id)=>Held.Contains(id);}public class Mouse {public UnityEngine.Vector2 screenPosition;}}
 namespace UnityEngine.EventSystems {
  public struct RaycastResult {public GameObject gameObject;}
- public class PointerEventData {public PointerEventData(T17EventSystem events){}public Vector2 position;}
+ public class PointerEventData {public enum InputButton {Left,Right,Middle} public PointerEventData(T17EventSystem events){}public Vector2 position;public InputButton button;}
 }
 public class T17EventSystem {public static List<T17EventSystem> All=new();public T17EventSystem(){All.Add(this);}public Rewired.Player Input;public GameObject currentSelectedGameObject;public static string GetStateForRewiredPlayer(Rewired.Player p)=>p.Page.ToString();public GameObject Hit;public void RaycastAll(UnityEngine.EventSystems.PointerEventData data,List<UnityEngine.EventSystems.RaycastResult> hits){if(Hit!=null)hits.Add(new(){gameObject=Hit});}}
-public class PlayerInventoryHUD:UnityEngine.MonoBehaviour {public T17EventSystem CachedEventSystem=new();}
+public class PlayerInventoryHUD:UnityEngine.MonoBehaviour {public T17EventSystem CachedEventSystem=new();public Player CurrentGamePlayer;public InventoryItem m_CurrentEquippedItem;}
 public class InGameMenuFlow {public static InGameMenuFlow Instance=new();public bool Open;public bool AnyMenusOpen(int id)=>Open;}
 public class TrackedUI {public void SetPressAndHoldPercentage(float value,Vector3 position){}public void HidePressAndHold(){}}
-public class T17RewiredStandaloneInputModule {public static bool ShouldSelectableAcceptPointer(T17Button b)=>true;}
+public class T17RewiredStandaloneInputModule {public static bool ShouldSelectableAcceptPointer(T17Button b)=>b.PointerAccepted;}
 namespace TE2_Qol {internal static class InventoryDiscardInput {internal static void CancelHudHold(Player p){}}}
 
 public struct TextGenerationSettings {

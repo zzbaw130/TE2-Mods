@@ -70,7 +70,6 @@ namespace TE2_Qol
         {
             if(InventorySlotNavigation.IsEmptyButton(__instance))return false;
             if(__instance==null||!Plugin.Focused||!T17RewiredStandaloneInputModule.ShouldSelectableAcceptSubmit(__instance))return true;
-            if(InventoryPaging.HandleHandSubmit(__instance))return false;
             StorageTransferFocus.Arm(__instance);
             return DeskLeftClick.Activate(__instance,Plugin.SmartStorage.Value,null);
         }
