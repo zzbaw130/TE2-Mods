@@ -12,6 +12,7 @@
       "type": "int",
       "default": 0,
       "original": 0,
+      "recommended": 80,
       "description": "按玩家颜色标记当天搜过的工作台，自己的工作台除外。仅自己可见，次日刷新清空。0关闭，数值越大越明显。",
       "scope": "local",
       "visible": true,

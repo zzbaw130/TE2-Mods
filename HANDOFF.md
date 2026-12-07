@@ -970,3 +970,9 @@ Release构建0警告0错误；Tooltip57项直接执行生产浏览器/输入隔�
 
 - 用户回复“已退出”后再次确认 TheEscapists2 进程已结束，已从对应 release/steam 目录安装 QoL 与 ChatCheat 的 DLL、modmenu.json、README 共六份文件，并逐字节比较一致。额外核对游戏目录中两份声明的 Mod.Name 中英文词条及原 pluginId，均符合用户要求。
 - 未改个人配置、日志、存档或无关模组，未启动游戏，未上传／推送。下次启动游戏后按当前语言显示名称，尚未实机观察渲染。
+
+## 2026-12-08 保留用户手改文件并恢复工作台标记推荐值80
+
+- 用户指出其已手改“已搜索工作台标记强度”推荐值为80，要求后续更新不得回退。排查发现源码、发行包和游戏声明均缺少 recommended，ModMenu Manifest.Parse 在缺省时取 default=0，因此推荐预设显示0；个人 te2qol.cfg 中实际“工作台/标记强度”仍为80，未被改为0。上轮名称更新直接将整份发行声明复制到游戏，只对比了发行与安装结果，未先核对／合并用户在发行或游戏目录中的编辑，这一流程不能证明保留了用户修改。
+- 在正式 QoL 声明增加 recommended=80，default/original继续为0，个人cfg不写入。README及Update changenote同步，沿用QoL 1.45.0。AGENTS.md新增明确规则：构建／安装前先比较源码、已有发行物和游戏文件，保留并合并用户手改内容，不能只凭git status忽略未跟踪运行目录；固定记录本项推荐值80，后续不可擅自回退。
+- Release构建零警告零错误；JSON结构比较确认仅增加本项recommended，其他声明完全未变；发行包确认recommended=80且default/original=0，git diff --check通过。当前游戏仍运行（40504），尚未替换游戏目录声明，未启动或关闭游戏，未上传或推送。退出后应重新读取目标声明，只补此recommended字段，保留其他用户编辑，不以整份发行JSON覆盖；安装说明按需要同步，不写个人cfg。
