@@ -965,3 +965,8 @@ Release构建0警告0错误；Tooltip57项直接执行生产浏览器/输入隔�
 - 两份 modmenu.json 增加 nameKey=Mod.Name 及对应中英文词条，name 采用指定英文作为回退。QoL 的 pluginId 继续为 com.trisoil.esc2tweaks，ChatCheat 继续为 TE2_ChatCheat；不更改配置文件名、设置键、动作或插件元数据。仅补充本轮名称显示，沿用 QoL 1.45.0 和 ChatCheat 1.5.0，不增加版本字段或升级版本。README 与各自 Update changenote 已累计更新，QoL 保留此前全部待上传改动。
 - JSON 解析及与 Git 基线的结构比较通过，确认除了 name、nameKey 和新增 Mod.Name 词条之外其余声明完全相同；两项正式 Release 构建零警告零错误，已刷新各自 release/steam 包。尚未在 Unity 内切换语言观察标题。
 - 安装前检测到 TheEscapists2 仍运行（进程 41192），依项目规则等待用户退出，已通过交互问题请求退出后回复。本轮截至记录时尚未向游戏目录复制名称更新，未启动／结束游戏、未上传／推送。待退出后安装两项模组的 DLL、声明及 README，并逐字节核对，再补记安装结果。
+
+### 名称本地化测试安装完成
+
+- 用户回复“已退出”后再次确认 TheEscapists2 进程已结束，已从对应 release/steam 目录安装 QoL 与 ChatCheat 的 DLL、modmenu.json、README 共六份文件，并逐字节比较一致。额外核对游戏目录中两份声明的 Mod.Name 中英文词条及原 pluginId，均符合用户要求。
+- 未改个人配置、日志、存档或无关模组，未启动游戏，未上传／推送。下次启动游戏后按当前语言显示名称，尚未实机观察渲染。
