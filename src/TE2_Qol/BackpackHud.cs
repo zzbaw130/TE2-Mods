@@ -21,6 +21,11 @@ namespace TE2_Qol
         private static readonly Dictionary<int,Geometry> Geometries=new Dictionary<int,Geometry>();
         private static bool Flat {get{return HudDisplayPolicy.Flat(Plugin.BackpackCapacity());}}
         internal static int VisibleSlots {get{return Plugin.BackpackCapacity();}}
+        internal static void ExpandSlots(Transform root,string tag)
+        {
+            // Native hotkeys select fixed indices. Only the cloned number label needs replacing.
+            SlotExpander.Expand(root,VisibleSlots,tag,slotNumberLabel:"-");
+        }
         internal static void Prepare(PlayerInventoryHUD hud)
         {
             if(Plugin.BackpackCapacity()==6){NativeInventoryState.Restore(hud,"m_ExpandItemList");return;}
@@ -36,7 +41,7 @@ namespace TE2_Qol
                 Geometries[id]=new Geometry{Origin=first.anchoredPosition,Pivot=first.pivot,Size=first.rect.size,Scale=first.localScale,Step=step,
                     First=new RectState(first),Second=old.Length>1?new RectState(old[1].transform as RectTransform):null};
             }
-            SlotExpander.Expand(root.transform,VisibleSlots,"HUD.live");
+            ExpandSlots(root.transform,"HUD.live");
             var all=root.GetComponentsInChildren<InventoryItem>(true);
             if(hud.HasPerformedFirstTimeInitialise())
                 for(int i=old.Length;i<all.Length;i++)

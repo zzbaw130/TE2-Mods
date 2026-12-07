@@ -242,7 +242,7 @@ bool save=Cfg.SaveOnConfigSet;Cfg.SaveOnConfigSet=false;
         private static void HudInit(PlayerInventoryHUD __instance)
         {
             var parent=Traverse.Create(__instance).Field("m_ExpandParent").GetValue<GameObject>();
-            if(parent!=null){NativeInventoryState.Capture(__instance,parent.transform);if(Plugin.BackpackCapacity()>6)SlotExpander.Expand(parent.transform,BackpackHud.VisibleSlots,"HUD");}
+            if(parent!=null){NativeInventoryState.Capture(__instance,parent.transform);if(Plugin.BackpackCapacity()>6)BackpackHud.ExpandSlots(parent.transform,"HUD");}
         }
         [HarmonyPrefix,HarmonyPatch(typeof(DeskMenu),"SingleTimeInitialize")]
         private static void DeskInit(DeskMenu __instance){DeskLayout.Capture(__instance);}

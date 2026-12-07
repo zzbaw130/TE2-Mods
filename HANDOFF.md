@@ -886,3 +886,9 @@ Release构建0警告0错误；Tooltip57项直接执行生产浏览器/输入隔�
 - 按玩家对象及原版工作台归属判断，自己的工作台打开后不写入搜索记录。如果此前作为访客搜索过的桌子后来分给当前玩家，也在其画面中隐藏标记。其他玩家在能够打开这张桌子时，仍按各自颜色和自己的搜索记录显示。保持1.41.0，基线f285302。
 - Release构建零警告零错误，DeskMarks 77项与配置迁移/SDK 72项通过，实际游戏/Harmony发现7个标记补丁。补充中英文菜单描述、README与累计changenote。未启动游戏验证实机效果。
 - 游戏关闭后按长期授权安装DLL、声明及README三文件，逐字节核对构建、发行和安装结果。个人release/upload_steam.py原修改未暂存。未上传或推送。
+
+
+## 2026-12-07 QoL 1.41.0 扩容背包HUD快捷键标签
+- 用户要求新增HUD格子没有数字快捷键并显示“-”。原版资源含五个普通格（InventoryItem_HUD_0至4）及独立手持格，读取实际HUD资源确认最后普通格的Number文本为“6”，手持格为“1”。原版PlayerInventoryHUD.Update通过五个HUD_HotKeySlot动作直接选普通格固定索引0–4，不读取Number标签，克隆格没有复制绑定。保留原版直接按键、循环、鼠标点击及手柄导航。
+- 初次初始化与运行中扩容均走BackpackHud.ExpandSlots，通过SlotExpander仅将新克隆格的m_SlotNumberLabel写为非本地化的“-”。其他扩容界面使用默认行为。基线183c528，作为已有HUD修复继续使用1.41.0，README与Create/Update累计changenote已同步。
+- Release构建零警告零错误，库存控制114项及分屏1155项离线检查通过。Cecil核对实际HUD五个动作、标签不参与快捷键分发，以及两个生产扩容入口。未启动游戏检查排版。游戏关闭后安装DLL、声明及README三文件，构建、发行及安装逐字节一致。个人release/upload_steam.py原修改未暂存，未上传或推送。

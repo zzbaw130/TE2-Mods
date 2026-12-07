@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -10,7 +9,8 @@ namespace TE2_Qol
     /// </summary>
     internal static class SlotExpander
     {
-        public static int Expand(Transform root, int desired, string tag, InventoryItem template = null)
+        public static int Expand(Transform root, int desired, string tag, InventoryItem template = null,
+            string slotNumberLabel = null)
         {
             if (root == null || desired <= 0)
             {
@@ -56,6 +56,15 @@ namespace TE2_Qol
                 clone.name = template.gameObject.name + "_mod" + i;
                 clone.transform.SetParent(parent, false);
                 clone.transform.localScale = template.transform.localScale;
+
+                if (slotNumberLabel != null)
+                {
+                    var numberLabel = clone.GetComponent<InventoryItem>().m_SlotNumberLabel;
+                    if (numberLabel != null)
+                    {
+                        numberLabel.SetNonLocalizedText(slotNumberLabel);
+                    }
+                }
 
                 var rect = clone.transform as RectTransform;
                 if (rect != null)
