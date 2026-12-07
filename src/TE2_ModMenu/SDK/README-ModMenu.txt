@@ -1,10 +1,11 @@
-TE2_ModMenu 1.14.1 —— 模组配置、统一输入、动态提示、配置迁移与生命周期 SDK
+TE2_ModMenu 1.15.0 —— 模组配置、统一输入、动态提示、配置迁移与生命周期 SDK
 
 接入与构建
 需要 BepInEx 5.4.21 x86、游戏原版程序集；目标 net35 / C# 7.3 / Unity 5.5。
 业务模组依赖 [BepInDependency(MenuApi.PluginId,"1.14.0")]，自己的 DLL 和 名称.modmenu.json 放在同一目录；每个模组独立声明。
 Awake 中调用 var menu=MenuApi.Load(this,"ExampleMod.modmenu.json")；menu.Get<float>("Gameplay","Rate") 返回菜单使用的同一个 ConfigEntry<float>。
 统一声明负责配置、绑定与显示；游戏业务、玩家归属、房主权限、物品状态仍由模组检查。
+菜单模组标题显示“本地化名称 v版本号”，版本直接读取 BepInEx 已加载插件的 Metadata.Version；无需在声明或配置中重复填写，停用但仍已加载的模组也显示其实际版本。
 完整可编译示例在 SDK/ExampleMod：Plugin.cs、ExampleMod.modmenu.json，以及独立展示复杂转换的 MigrationExample.cs。
 示例在仓库内引用 ModMenu 项目，在发行 SDK 中引用上两级的 TE2_ModMenu.dll；所有游戏依赖 Private=false。
 修改 ExampleMod.csproj 的 GameDir 或传 -p:GameDir=游戏目录，然后 dotnet build ExampleMod.csproj -c Release。不要把个人 cfg 随插件分发。

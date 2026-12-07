@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using BepInEx;
+using BepInEx.Bootstrap;
 using BepInEx.Configuration;
 using UnityEngine;
 using UnityEngine.Events;
@@ -464,7 +466,11 @@ namespace TE2_ModMenu
             group.Button=UiFactory.Button(go,image,null);
             go.AddComponent<MenuFocusTarget>().Configure(_focusMemory,group.Rect,CachedEventSystem,true);
             var title=UiFactory.Node("Title",go.transform);
-            var text=UiFactory.Text(title,_font,settings.Name,28,_textColor,TextAnchor.MiddleLeft);
+            string name=settings.Name;
+            PluginInfo loaded;
+            if(Chainloader.PluginInfos.TryGetValue(group.Id,out loaded)&&loaded.Instance!=null)
+                name+=" v"+loaded.Metadata.Version;
+            var text=UiFactory.Text(title,_font,name,28,_textColor,TextAnchor.MiddleLeft);
             var rect=title.transform as RectTransform;rect.anchorMin=Vector2.zero;rect.anchorMax=Vector2.one;rect.offsetMin=new Vector2(gap,0);rect.offsetMax=new Vector2(-height*4,0);
             text.horizontalOverflow=HorizontalWrapMode.Wrap;text.resizeTextForBestFit=true;text.resizeTextMinSize=text.fontSize/2;text.resizeTextMaxSize=text.fontSize;
             var arrow=UiFactory.Node("Expand",go.transform);group.Arrow=UiFactory.Text(arrow,_font,string.Empty,text.fontSize,_textColor);
