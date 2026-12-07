@@ -9,6 +9,7 @@
   <Compile Include="$(RepoRoot)src/TE2_Qol/StorageTransferFocus.cs" />
   <Compile Include="$(RepoRoot)src/TE2_Qol/HudItemActions.cs" />
   <Compile Include="$(RepoRoot)src/TE2_Qol/HudItemUse.cs" />
+  <Compile Include="$(RepoRoot)src/TE2_Qol/HeldItemStow.cs" />
   <Compile Include="$(RepoRoot)src/TE2_Qol/HudUseTrace.cs" />
   <Compile Include="$(RepoRoot)src/TE2_Qol/GameplayInputContext.cs" />
   <Compile Include="$(RepoRoot)src/TE2_Qol/InventoryRefreshFocus.cs" />

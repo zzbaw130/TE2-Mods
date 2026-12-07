@@ -84,9 +84,15 @@ namespace TE2_Qol
             Interacted.SetValue(_hud,true);Elapsed.SetValue(_hud,_hud.m_AutoHideTime);
             if(input.GetButtonDown("UI_Submit")){
                 _consumed=Time.frameCount;
-                if(!HudItemUse.Owned(_player,Slot(_index).GetLinkedItem()))return;
+                var item=Slot(_index).GetLinkedItem();
+                bool hand=_index==HudBrowseMath.Hand;
+                if(hand)
+                {
+                    if(!HeldItemStow.TryStow(_player,item))return;
+                }
+                else if(!HudItemUse.Owned(_player,item))return;
                 _releaseSubmit=true;
-                Traverse.Create(_hud).Method("OnItemClicked",_index,true).GetValue();
+                if(!hand)Traverse.Create(_hud).Method("OnItemClicked",_index,true).GetValue();
                 Exit();return;
             }
             if(_releaseCancel)return;

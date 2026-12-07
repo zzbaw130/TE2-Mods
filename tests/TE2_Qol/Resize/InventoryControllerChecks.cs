@@ -81,6 +81,11 @@ static partial class Program
         Check(Calls("StorageNavigation","Browse","ReadRightStick")&&Calls("StorageNavigation","Browse","WithHand")&&Calls("StorageNavigation","Browse","FocusUi"),"all inventory pages use calibrated stick and hand-aware grid math to focus the owning backpack");
         Check(Calls("StorageNavigationPatches","Shown","Mark")&&Calls("StorageNavigationPatches","Recipes","Mark")&&Calls("QolLayoutRefresh","Reflow","Mark"),"generic game-page show, crafting filter and layout changes invalidate shared navigation");
         Check(Calls("HudControllerBrowser","Tick","WithHand")&&Calls("HudControllerBrowser","Select","Slot"),"HUD hand navigation selects the native separate hand slot");
+        Check(Calls("HudControllerBrowser","Tick","TryStow")&&Calls("StorageSubmitPatches","Submit","HandleHandSubmit")
+            &&Calls("InventoryPaging","HandleHandSubmit","TryStow")&&Calls("HeldItemStow","TryStow","SetEquippedItem"),"HUD and expanded panel confirm use the native equip path to stow the hand");
+        Check(Calls("StorageSubmitPatches","Submit","Activate")&&Calls("StorageUiAccess","Primary","PointerClick")
+            &&!Calls("DeskLeftClick","PointerClick","HandleHandSubmit"),
+            "normal storage confirmation and mouse click retain the existing routes");
         Check(Calls("ItemTrackingInput","TryResolve","get_TrackingItem")&&Calls("ItemTrackingInput","TryResolve","TrackingItemAt"),"topmost item-detail surfaces and crafting ingredient slots both supply tracking targets");
         Check(!Calls("StorageNavigation","Browse","Write")&&!Calls("StorageNavigation","Browse","Connect"),"right-stick browsing does not rewrite left-stick cross-panel navigation");
         Check(Calls("HudControllerPatches","Prepare","Advance")&&Method("HudControllerPatches","Prepare").Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.DeclaringType.Name=="StorageNavigation"&&m.Name=="Advance"),"workbench navigation prepares before native UI movement and submission");
@@ -95,7 +100,8 @@ static partial class Program
         Check(Calls("DeskLeftClick","Activate","Owned")&&Calls("DeskLeftClick","Activate","DoesPlayerOwnQuestItem")&&Calls("DeskLeftClick","Activate","Calculate"),"shared smart transfer retains ownership, quest and destination routing checks");
         Check(Calls("StorageSubmitPatches","Submit","Arm")&&Calls("StorageTransferFocus","LateUpdate","HasSpecificItem")&&Calls("StorageTransferFocus","LateUpdate","GetHiddenItemByViewID")&&Calls("StorageTransferFocus","LateUpdate","FocusUi"),"smart and native submissions share authoritative exact-item focus recovery");
         Check(Calls("ItemTooltipFooter","Measure","Measure")&&Calls("CraftIngredientNames","SetRecipe","Measure"),"item and crafting footers both measure appended hints instead of overwriting native text");
-        Check(Calls("ItemActionHints","Measure","Action")&&Calls("ItemActionHints","Measure","SetText")&&Calls("ItemActionHints","Measure","Height")&&Calls("ItemPromptLayout","Height","GetPreferredHeight"),"additional hints use current bindings, native markup and wrapped text measurement");
+        Check(Calls("ItemActionHints","Measure","Action")&&Calls("ItemActionHints","Measure","SetText")&&Calls("ItemActionHints","Measure","Height")
+            &&Calls("ItemPromptLayout","Height","Measure")&&Calls("TooltipTextMeasurements","Measure","GetPreferredHeight"),"additional hints use current bindings, native markup and cached wrapped text measurement");
         Check(Calls("ItemTooltipFooter","Restore","Hide")&&Calls("ItemTooltipDetails","Stop","Destroy")&&Calls("CraftIngredientNames","Stop","Destroy"),"added hint objects hide on pooled release and are removed when QoL stops");
         Check(Calls("ItemTooltipDetails","LateUpdate","DeviceChanged")&&Calls("CraftIngredientNames","LateUpdate","DeviceChanged"),"both tooltip types reflow appended rows when switching device");
         foreach(string method in new[]{"Use","Drop","Block","Interaction"})Check(Calls("HudActionPatches",method,"Reserved"),"scene processing respects native menu shortcut priority: "+method);

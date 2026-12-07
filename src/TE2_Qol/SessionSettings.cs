@@ -28,7 +28,7 @@ namespace TE2_Qol
 
     internal sealed class SessionFrame
     {
-        internal const string Version="1.42.0";
+        internal const string Version="1.43.0";
         internal const string Property="TE2_Qol.session.v1";
         internal const string Acknowledgement="TE2_Qol.ready.v1";
         internal readonly int Host, Revision;

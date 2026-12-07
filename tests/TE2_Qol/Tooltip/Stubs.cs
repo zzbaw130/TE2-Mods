@@ -29,12 +29,22 @@ public class Player:MonoBehaviour {
  public bool CheckInputEnabled(PlayerInputs p)=>true;public void DropEquipedItem(Vector3 p){Dropped++;}public void DropInventoryItem(Item i){Dropped++;}
  public TrackedUI GetMyTrackedUIElements()=>null;public void CombatBlock(bool value){}private bool ReturnFalseAndCheckInteractionInputProcessed()=>false;
  public Gamer m_Gamer;public bool m_bInventoryRequested,m_bPendingRequest,IsBrowsingPauseMenu,IsBrowsingMainMap;public ItemContainer m_ItemContainer=new();public Item Equipped;public Item GetEquippedItem()=>Equipped;
+ public bool KnockedOut;public Item Outfit;public Item GetOutFit()=>Outfit;public bool GetIsKnockedOut()=>KnockedOut;
+ public bool CanEquipItem(Item item)=>item!=Equipped&&(Equipped==null||!Equipped.Busy)&&(item==null||item.m_ItemData.m_CanBeEquiped);
+ public bool SetEquippedItem(Item item,bool tellOthers,bool addOldToInventory,RPC_CallContexts context)
+ {
+  if(!CanEquipItem(item))return false;
+  if(addOldToInventory&&Equipped!=null)m_ItemContainer.Items.Add(Equipped.m_NetView.viewID);
+  Equipped=item;return true;
+ }
+ public bool SetOutFit(Item item,bool tellOthers,bool addOldToInventory,RPC_CallContexts context){Outfit=item;return true;}
  public bool ProcessShowSelfMenu()=>true;public bool ProcessShowMap()=>true;public bool ProcessShowPauseMenu()=>true;public bool ProcessAttack()=>true;public bool ProcessPickUpItem()=>true;public bool ProcessTransition()=>true;public bool ProcessPickUpTileCover()=>true;public bool ProcessStopInteraction()=>true;public bool ProcessCharacterTargetting()=>true;public bool ProcessTagTile()=>true;public bool ProcessShowNamePlates()=>true;public bool ProcessCloseContainer()=>true;
 }
 public class Gamer {public enum CharacterSelectionStage {EnabledInGame}public CharacterSelectionStage m_eCharacterSelectionStage;public bool m_bIsInPlayerSelectMenu;public Rewired.Player m_RewiredPlayer;public bool IsLocal()=>true;}
 public class ContentImage {public object sprite;public GameObject gameObject=new();}
 public class InventoryItem:MonoBehaviour {public ContentImage m_ContentObject;public ItemData Item;public int LinkedItemDataID=-1;public T17Button InteractableElement;public Item Linked;public Item GetLinkedItem()=>Linked;public ItemData GetItemDataForItem()=>Item;}
-public class ItemData {public int m_ItemDataID;public bool Consumable=true;public bool IsConsumable()=>Consumable;public string Name;}
+public enum RPC_CallContexts {Unknown}
+public class ItemData {public int m_ItemDataID;public bool Consumable=true,m_CanBeEquiped=true;public bool IsConsumable()=>Consumable;public string Name;}
 public class ItemManager {public static ItemManager Instance=new();public Dictionary<int,ItemData> Items=new();public static ItemManager GetInstance()=>Instance;public ItemData GetItemDataWithID(int id)=>Items.GetValueOrDefault(id);}
 public class CraftingMenu {public Player CurrentGamePlayer;}
 public class CraftingTooltip {public class Bar {public float value;}public Bar m_HoldToCraftBar;}
@@ -75,9 +85,9 @@ public class T17Button:UnityEngine.UI.Selectable {public bool m_bCanInteractWith
 public class PlayerInventoryMenu:UnityEngine.MonoBehaviour {public Gamer CurrentGamer;public T17EventSystem CachedEventSystem;public InventoryItem[] m_InventoryItems;}
 public class DeskMenu:BaseMenuBehaviour {public DeskInfo Info;public bool Split,Hidden;public List<InventoryItem> Slots=new();public InventoryItem[] GetComponentsInChildren<T>(bool all)=>Slots.ToArray();}
 public class DeskInfo {public Player m_Player;public ItemContainer m_MenuRepresentativeContainer;}
-public class Item {public ItemData m_ItemData=new();public int ItemDataID=>m_ItemData.m_ItemDataID;public bool Busy,Immediate=true,Usable=true;public int Used;private Player owner;public bool IsInUse()=>Busy;public bool IsImmediateUse()=>Immediate;public Player GetOwner()=>owner;public void SetOwner(Player p){owner=p;}public bool CanUse()=>Usable;public void Use(){Used++;}public NetView m_NetView=new();}
+public class Item {public ItemData m_ItemData=new();public object OutfitData;public int ItemDataID=>m_ItemData.m_ItemDataID;public bool Busy,Immediate=true,Usable=true;public int Used;private Player owner;public bool IsInUse()=>Busy;public bool IsImmediateUse()=>Immediate;public Player GetOwner()=>owner;public void SetOwner(Player p){owner=p;}public bool CanUse()=>Usable;public void Use(){Used++;}public NetView m_NetView=new();}
 public class NetView {public int viewID;}
-public class ItemContainer {public HashSet<int> Items=new(),Hidden=new();public bool HasSpecificItem(int id)=>Items.Contains(id);public Item GetHiddenItemByViewID(int id)=>Hidden.Contains(id)?new():null;}
+public class ItemContainer {public HashSet<int> Items=new(),Hidden=new();public int Capacity=6;public int GetFreeSpaceCount()=>Capacity-Items.Count;public bool HasSpecificItem(int id)=>Items.Contains(id);public Item GetHiddenItemByViewID(int id)=>Hidden.Contains(id)?new():null;}
 public class TabPanel {public InGameRootMenu Root;public DeskMenu Target;public void SetTabIndex(int index,object data,bool silent){Root.Page=Target;}}
 namespace TE2_Qol {
  internal static class DeskLayout {internal static DeskInfo Information(DeskMenu desk)=>desk.Info;internal static bool Split(DeskMenu desk)=>desk.Split;}

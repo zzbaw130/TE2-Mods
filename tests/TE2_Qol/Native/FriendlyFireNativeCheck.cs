@@ -58,7 +58,9 @@ class FriendlyFireNativeCheck
     new { Type=asm.GetType("TE2_Qol.PagingPatches",true), Count=8 },new { Type=asm.GetType("TE2_Qol.NpcInspectionPatches",true), Count=16 },
     new { Type=asm.GetType("TE2_Qol.InventorySlotNavigation",true), Count=5 },
     new { Type=asm.GetType("TE2_Qol.ItemTooltipPatches",true), Count=20 },
-    new { Type=asm.GetType("TE2_Qol.TrackingTopologyPatches",true), Count=6 }})
+    new { Type=asm.GetType("TE2_Qol.TrackingTopologyPatches",true), Count=6 },
+    new { Type=asm.GetType("TE2_Qol.HudControllerPatches",true), Count=4 },
+    new { Type=asm.GetType("TE2_Qol.StorageSubmitPatches",true), Count=1 }})
   {
    var processor=harmony.CreateClassProcessor(entry.Type,true);
    var patches=(System.Collections.ICollection)processor.GetType().GetField("patchMethods",BindingFlags.NonPublic|BindingFlags.Instance).GetValue(processor);

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using HarmonyLib;
+using TE2_ModMenu;
 using UnityEngine;
 using UnityEngine.UI;
 namespace TE2_Qol
@@ -34,6 +35,21 @@ namespace TE2_Qol
             return Plugin.BackpackCapacity()==CapacityPolicy.Columns;
         }
         internal static bool Custom(PlayerInventoryMenu menu){return menu!=null&&Panels.ContainsKey(menu);}
+        internal static bool HandleHandSubmit(T17Button button)
+        {
+            var slot=button.GetComponentInParent<InventoryItem>();
+            var menu=slot!=null?slot.GetComponentInParent<PlayerInventoryMenu>():null;
+            Panel panel;
+            if(menu==null||!Panels.TryGetValue(menu,out panel)||panel.Hand!=slot||slot.InteractableElement!=button
+                ||!InventorySlotNavigation.CanFocus(slot))return false;
+
+            var gamer=menu.CurrentGamer;
+            if(gamer==null||!gamer.IsLocal()||!InputApi.IsController(gamer.m_RewiredPlayer))return false;
+            var player=menu.CurrentGamePlayer;
+            if(player==panel.Player&&!T17DialogBoxManager.HasDialogsForGamer(gamer))
+                HeldItemStow.TryStow(player,slot.GetLinkedItem());
+            return true;
+        }
         internal static void RestoreNative(PlayerInventoryMenu menu)
         {
             StorageNavigation.Mark(menu);
