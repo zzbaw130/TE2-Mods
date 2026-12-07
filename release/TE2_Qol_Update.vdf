@@ -3,5 +3,50 @@
   "appid" "641990"
   "publishedfileid" "3850262117"
   "contentfolder" "D:/Escapists2Mod/release/steam/TE2_Qol"
+  "description" "[h1]Description[/h1]
+Spend less time fighting menus and more time planning your escape. QoL improves inventory, crafting, item hunting, and map controls in The Escapists 2.
+
+[h1]Features[/h1]
+[list]
+[*]Remap keyboard, mouse, and controller controls by screen with TE2 - ModMenu. Reuse bindings across screens or leave actions unbound.
+[*]Adjust mouse-wheel zoom, show NPC and landmark names, and place multiple markers directly on the map. Hold the mark button to clear your markers.
+[*]Adjust backpack, desk, and hidden compartment capacity, with desk tabs, smart storage, and adaptive local split-screen layouts.
+[*]Keep the backpack HUD open, use consumables directly, and browse inventory and nested recipe tooltips with the right stick.
+[*]See item stats, recipes, and possible sources. Adjust recipe icon opacity and highlight craftable recipes.
+[*]Track the items and quantities you need, preview NPC pockets, and recover missing traders.
+[*]Tint desks you have searched in your player color, with adjustable strength. Only you see your marks, which clear at the daily refresh. Your own desk is excluded.
+[*]In supported untimed prisons, fast-forward when everyone sleeps in their own bed. Solo daytime sleep asks for confirmation. Morning roll call runs at normal speed, and skipped routines and shifts are protected.
+[*]Hosts can pause the game, enable instant access to teammates' desks and hidden compartments, and disable friendly targeting and hits.
+[*]Move with your profile, crafting, or journal open, skip the intro, and adjust movement speed, desk search time, and the time saved by peeling potatoes.
+[/list]
+The host controls shared gameplay settings. Some features fall back to vanilla behavior in mixed rooms. Online sleep acceleration, pause, and full friendly-fire protection require compatible QoL for everyone.
+
+[h1]Installation and Uninstallation[/h1]
+Follow the TE2 - AutoLoad Workshop instructions to manually install BepInEx first. Subscribe to TE2 - ModMenu and TE2 - QoL, then launch the game after downloads finish and choose your options in the mod menu.
+For each save with expanded storage, disable QoL in that save's mod menu, wait for item reorganization to finish, then save and exit. Unsubscribe and launch the game once to complete removal.
+
+
+
+[h1]说明[/h1]
+少和菜单较劲，多花点时间琢磨怎么越狱。QoL 改善《逃脱者 2》的物品整理、制作、物资搜索和地图操作。
+
+[h1]特性[/h1]
+[list]
+[*]通过 TE2 - ModMenu 按界面调整键鼠和手柄按键，支持跨界面复用按键或解绑。
+[*]调节滚轮缩放速度，切换 NPC 和地标名称显示，在地图上直接放置多个标记。长按标记键清除自己的标记。
+[*]调整背包、工作台和隐藏隔间容量，支持工作台分页、智能存放和本地分屏自适应布局。
+[*]背包 HUD 始终展开，消耗品可直接使用，手柄右摇杆可浏览物品栏和多级配方提示。
+[*]查看物品属性、配方和可能来源，可调制作图标不透明度，高亮可制作配方。
+[*]按数量追踪所需物品，查看 NPC 口袋，恢复缺失的商人。
+[*]用玩家颜色标记今日搜过的工作台，强度可调，仅自己可见，次日刷新清空。自己的工作台除外。
+[*]支持加速的非限时关卡中，全员睡在各自床上即可加速。单人白天先确认，晨间点名恢复正常流速，跳过的日程和班次免除缺席与工作惩罚。
+[*]房主可暂停游戏、开启队友工作台秒开和隐藏隔间共享，并关闭队友之间的锁定和友伤。
+[*]打开档案、制作或日志时仍可移动，可跳过开场动画，并调整移动速度、搜桌耗时和削土豆减少的禁闭时间。
+[/list]
+联机共享玩法由房主设置，与原版玩家同玩时部分功能会回落到原版行为。在线睡觉加速、暂停和完整的友伤保护需全员使用兼容 QoL。
+
+[h1]安装与卸载[/h1]
+先按 TE2 - AutoLoad 的工坊说明手动安装 BepInEx 前置，再订阅 TE2 - ModMenu 和 TE2 - QoL。下载完成后启动游戏，在模组菜单里按需设置。
+如果存档用了扩容，先在对应存档的模组菜单里停用 QoL，等物品整理完成后保存并退出。再取消订阅，启动一次游戏完成卸载。"
   "changenote" "1.41.0：扩容背包HUD新增格子显示无快捷键；减少背包界面、小地图、输入和工作台标记的重复处理；新增可调0–100强度的玩家颜色工作台搜索标记，排除自己的工作台，每人独立记录、次日刷新清空，改善蓝色标记偏暗并精简设置说明；修复返还物品包裹的可见状态同步；新增睡觉加速，多人全员上床自动加速，单人非熄灯睡眠需确认，晨间点名暂停并保护跳过时段的缺席与工作结算；新增关闭友伤选项，合作玩家不能互相锁定或误伤，支持本地同屏并由房主统一设置；修复本地同屏加入选人中断、容量同步及界面越界；优化物品提示；扩容背包自动上下或左右排列并适配导航，恢复左右面板间距与前两行对齐，6格保持原版；小地图保持原版大小，开关界面不跳动。"
 }

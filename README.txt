@@ -9,6 +9,7 @@ release/  steam/：构建生成的发布目录；upload_steam.py：仅Steam上�
           <模组名>_Create.vdf、<模组名>_Update.vdf：手动维护的公开发布信息
           TE2-All-in-One.zip：此前保留的整合包，不由上传脚本生成或更新
 docs/    各业务模组使用说明、独立服务端部署说明
+          README-QoL-Features.md 记录当前 QoL 相比原版的功能、操作和兼容条件
 tests/   按六个模组归并的检查；跨模组在CrossMod，入口见tests/README.md
 tools/   dnSpy、unity-assets原版资源解析工具
 cache/   可重建缓存、固定环境依赖及原游戏归档，不入Git
