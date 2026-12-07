@@ -13,7 +13,8 @@ namespace TE2_Qol
             // measures the raw [IN=...] template instead.
             string rendered=Markup.GetValue(text) as string??text.text;
             var settings=text.GetGenerationSettings(new Vector2(width,0));settings.resizeTextForBestFit=false;
-            return Mathf.Max(text.fontSize*text.lineSpacing,text.cachedTextGeneratorForLayout.GetPreferredHeight(rendered,settings)/text.pixelsPerUnit);
+            return Mathf.Max(text.fontSize*text.lineSpacing,
+                TooltipTextMeasurements.Measure(text.cachedTextGeneratorForLayout,rendered,settings,text.pixelsPerUnit,true));
         }
         internal static void PlaceLabel(RectTransform rect,float width,float height,float top)
         {

@@ -19,8 +19,14 @@ namespace TE2_Qol
         private static void DeskReady(){TrackingTopology.DesksChanged();}
         [HarmonyPostfix,HarmonyPatch(typeof(DeskInteraction),"OnDestroy")]
         private static void DeskRemoved(){TrackingTopology.DesksChanged();}
+        [HarmonyPrefix,HarmonyPatch(typeof(DeskInteraction),"SetOwner")]
+        private static void BeforeDeskOwner(DeskInteraction __instance,out Character __state){__state=__instance.GetOwner();}
         [HarmonyPostfix,HarmonyPatch(typeof(DeskInteraction),"SetOwner")]
-        private static void DeskOwner(){TrackingTopology.PeopleChanged();ItemKnowledgeCatalog.Invalidate();}
+        private static void DeskOwner(DeskInteraction __instance,Character __state)
+        {
+            TrackingTopology.PeopleChanged();
+            if(__state!=__instance.GetOwner())ItemKnowledgeCatalog.Invalidate();
+        }
         [HarmonyPostfix,HarmonyPatch(typeof(VendorManager),"OnVendorUpdated")]
         private static void VendorChanged(){TrackingTopology.PeopleChanged();}
         [HarmonyPostfix,HarmonyPatch(typeof(NPCManager),"Init")]

@@ -155,8 +155,7 @@ namespace TE2_Qol
                     if(string.IsNullOrEmpty(name)||name==item.m_ItemLocalizationTag)name=item.name;
                 }
                 text.font=_reference.font;text.text=name;
-                var settings=text.GetGenerationSettings(new Vector2(_icons[i].width,_frame.height));
-                float measured=text.cachedTextGeneratorForLayout.GetPreferredHeight(name,settings)/text.pixelsPerUnit;
+                float measured=TooltipTextMeasurements.Height(text,_icons[i].width,_frame.height);
                 height=Mathf.Max(height,measured);
             }
             var layout=CraftTooltipLayout.Calculate(_frame,_icons,_footerBounds,height);

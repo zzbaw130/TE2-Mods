@@ -20,6 +20,28 @@ static class TooltipFirstLayoutChecks
         gate.Open(owner,item);check(gate.Reconcile(()=>passes++)&&passes==3,"pooled reuse of the same owner/item still gets its first-display pass");
         var second=new TooltipLayoutGate();second.Open(owner,item);gate.Reset();
         check(second.Reconcile(()=>passes++)&&passes==4,"other local player's tooltip lifecycle is independent");
+        var layout=new TooltipLayoutGeometry{
+            Parent=new object(),Scope=new object(),Player=owner,RecipeSlot=new object(),Font=new object(),
+            Version=1,FontSize=16,RootWidth=300,LineSpacing=1,ParentRect=new Rect(0,0,990,565),
+            SafeBounds=new Rect(0,0,960,540),RecipeRect=new Rect(0,0,55,55),
+            ParentScale=new Vector3(.68f,.68f,1),ScopeScale=new Vector3(1,1,1),RecipeScale=new Vector3(1,1,1),
+            RecipeGap=new Vector2(5,5),Language="zh-CN",Primary="OK",Secondary="Move",Cancel="Back",Craft=false
+        };
+        check(gate.NeedsLayout(layout,layout),"a new pooled view still measures the native layout on first display");
+        gate.RememberLayout(layout);gate.Reset();
+        check(!gate.NeedsLayout(layout,layout),"same pooled geometry skips the second full bind after reopening");
+        var translated=layout;translated.SafeBounds=new Rect(50,18,960,540);
+        check(!gate.NeedsLayout(layout,translated),"safe-zone translation only needs repositioning");
+        var resized=layout;resized.SafeBounds=new Rect(0,0,480,540);
+        check(gate.NeedsLayout(layout,resized),"a split viewport resize before first rendering still triggers full correction");
+        var nextPlayer=layout;nextPlayer.Player=new object();
+        check(gate.NeedsLayout(nextPlayer,nextPlayer),"recycling into a different player requires a fresh correction");
+        var spaced=layout;spaced.RecipeGap=new Vector2(12,5);
+        check(gate.NeedsLayout(layout,spaced),"settled recipe slot spacing participates in first-display correction");
+        var rescaled=layout;rescaled.ParentScale=new Vector3(.4f,.4f,1);
+        check(gate.NeedsLayout(layout,rescaled),"first display still corrects a late native menu scale change");
+        var remapped=layout;remapped.Primary="Confirm";
+        check(gate.NeedsLayout(remapped,remapped),"a different native prompt can change the footer geometry");
 
         // Counterexample: the native display parent is still the menu, whereas
         // the final tooltip overlay has a different inherited scale.

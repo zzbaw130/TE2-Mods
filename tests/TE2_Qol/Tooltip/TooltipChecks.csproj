@@ -17,6 +17,7 @@
   <Compile Include="$(RepoRoot)src/TE2_Qol/InventoryDiscardPolicy.cs" />
   <Compile Include="$(RepoRoot)src/TE2_Qol/PointerTools.cs" />
   <Compile Include="$(RepoRoot)src/TE2_Qol/ItemPromptLayout.cs" />
+  <Compile Include="$(RepoRoot)src/TE2_Qol/TooltipTextMeasurements.cs" />
   <Compile Include="$(RepoRoot)src/TE2_Qol/HudBrowseMath.cs" />
   <Compile Include="$(RepoRoot)src/TE2_ModMenu/Input/InputActionState.cs" />
  </ItemGroup>

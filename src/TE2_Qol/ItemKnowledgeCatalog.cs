@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Reflection;
 using HarmonyLib;
 
@@ -16,6 +17,7 @@ namespace TE2_Qol
     // 只索引原生生成配置，不读取当前背包/工作台物品，不在悬停时扫描场景。
     internal static class ItemKnowledgeCatalog
     {
+        private const int WarmStepsPerFrame=24;
         private static readonly FieldInfo Containers=AccessTools.Field(typeof(ItemContainerManager),"m_AllItemContainers");
         private static readonly FieldInfo Interactions=AccessTools.Field(typeof(InteractiveObjectManager),"m_InteractiveObjects");
         private static ItemContainerManager _containers;
@@ -31,18 +33,48 @@ namespace TE2_Qol
         private static readonly Dictionary<int,ItemData> Data=new Dictionary<int,ItemData>();
         private static readonly Dictionary<int,ItemKnowledgeDetails> Details=new Dictionary<int,ItemKnowledgeDetails>();
         private static readonly Dictionary<int,List<ItemData>> OutfitItems=new Dictionary<int,List<ItemData>>();
-        internal static void Invalidate(){_dirty=true;}
-        internal static void ClearText(){Details.Clear();}
-        internal static void Stop(){if(_listening){Localization.OnLanguageChanged-=(Localization.LocalizationEvent)ClearText;_listening=false;}Invalidate();ClearText();}
-        internal static string[] OutfitUses(int id)
+        private static readonly Dictionary<ItemData,ItemSpecificDetails.Data> PropertiesByItem=new Dictionary<ItemData,ItemSpecificDetails.Data>();
+        private static IEnumerator<object> _build;
+        private static IEnumerator<int> _warmDetails;
+        private static bool _warmPending=true,_warmFailed;
+
+        internal static void Invalidate(){_dirty=true;_warmFailed=false;}
+        internal static void ClearText()
         {
-            Ensure();List<ItemData> items;if(!OutfitItems.TryGetValue(id,out items))return new string[0];
+            Details.Clear();PropertiesByItem.Clear();
+            if(_warmDetails!=null)_warmDetails.Dispose();
+            _warmDetails=null;_warmPending=true;_warmFailed=false;
+        }
+        internal static void Stop()
+        {
+            if(_listening){Localization.OnLanguageChanged-=(Localization.LocalizationEvent)ClearText;_listening=false;}
+            if(_build!=null)_build.Dispose();
+            _build=null;_index=null;_dirty=true;
+            _containers=null;_craft=null;_vendors=null;_interactions=null;_items=null;_rooms=null;_roomReady=false;
+            Available.Clear();Data.Clear();OutfitItems.Clear();ClearText();
+        }
+        private static string[] OutfitUses(int id)
+        {
+            List<ItemData> items;if(!OutfitItems.TryGetValue(id,out items))return null;
             var names=new List<string>();foreach(var item in items)if(item!=null){string name=Name(item);if(!names.Contains(name))names.Add(name);}
             return new[]{names.Count>0?QolText.F("Outfit.Combine",QolText.List(names.ToArray())):QolText.T("Outfit.Disguise")};
         }
         internal static ItemKnowledgeDetails Get(int id)
         {
-            Ensure();ItemKnowledgeDetails result;if(Details.TryGetValue(id,out result))return result;
+            Ensure();return ReadDetails(id);
+        }
+        // The details view has already brought the catalog up to date before binding its properties.
+        internal static ItemSpecificDetails.Data Properties(ItemData item)
+        {
+            ItemSpecificDetails.Data data;
+            if(PropertiesByItem.TryGetValue(item,out data))return data;
+            data=ItemSpecificDetails.Read(item,item.IsOutfit()?OutfitUses(item.m_ItemDataID):null);
+            PropertiesByItem[item]=data;
+            return data;
+        }
+        private static ItemKnowledgeDetails ReadDetails(int id)
+        {
+            ItemKnowledgeDetails result;if(Details.TryGetValue(id,out result))return result;
             var entry=_index.Get(id);var products=new List<ItemData>();var names=new List<string>();
             foreach(int product in entry.Products)
             {
@@ -74,6 +106,50 @@ namespace TE2_Qol
         }
         private static void Ensure()
         {
+            Prepare();
+            // Early interaction still gets complete, current information.
+            while(_build!=null)StepBuild();
+            _warmFailed=false;
+        }
+        internal static void Tick()
+        {
+            if(_warmFailed||(!_dirty&&_build==null&&_warmDetails==null&&!_warmPending))return;
+            var craft=CraftManager.GetInstance();var rooms=RoomManager.GetInstance();
+            if(craft==null||craft.GetCurrentRecipes()==null||rooms==null||!rooms.IsInited()
+                ||ItemContainerManager.GetInstance()==null||ItemManager.GetInstance()==null)return;
+            try{WarmBatch();}
+            catch
+            {
+                // Let the game report the error once. A later change or an explicit lookup can retry.
+                _dirty=true;_warmFailed=true;throw;
+            }
+        }
+        private static void WarmBatch()
+        {
+            Prepare();
+            long started=Stopwatch.GetTimestamp();
+            for(int step=0;step<WarmStepsPerFrame;step++)
+            {
+                if(_build!=null)StepBuild();
+                else
+                {
+                    if(_warmPending){_warmDetails=Data.Keys.GetEnumerator();_warmPending=false;}
+                    if(_warmDetails==null)return;
+                    if(!_warmDetails.MoveNext()){_warmDetails.Dispose();_warmDetails=null;return;}
+                    int id=_warmDetails.Current;
+                    ReadDetails(id);Properties(Data[id]);
+                }
+                if(Stopwatch.GetTimestamp()-started>=Stopwatch.Frequency/1000)return;
+            }
+        }
+        private static void StepBuild()
+        {
+            try{if(_build.MoveNext())return;}
+            catch{_dirty=true;throw;}
+            _build.Dispose();_build=null;
+        }
+        private static void Prepare()
+        {
             string language=QolText.Language;if(_language!=language){ClearText();_language=language;}
             var rooms=RoomManager.GetInstance();bool roomReady=rooms!=null&&rooms.IsInited();
             var containers=ItemContainerManager.GetInstance();var craft=CraftManager.GetInstance();var vendors=VendorManager.GetInstance();
@@ -82,9 +158,14 @@ namespace TE2_Qol
                 &&interactions==_interactions&&items==_items&&rooms==_rooms&&roomReady==_roomReady)return;
             _containers=containers;_craft=craft;_vendors=vendors;
             _interactions=interactions;_items=items;_rooms=rooms;_roomReady=roomReady;Available.Clear();
-            _index=new ItemKnowledgeIndex();Data.Clear();Details.Clear();OutfitItems.Clear();
+            if(_build!=null)_build.Dispose();
+            ClearText();_index=new ItemKnowledgeIndex();Data.Clear();OutfitItems.Clear();
             if(!_listening){Localization.OnLanguageChanged+=(Localization.LocalizationEvent)ClearText;_listening=true;}
-            var recipes=craft!=null?craft.GetCurrentRecipes():null;
+            _dirty=false;_build=Build().GetEnumerator();
+        }
+        private static IEnumerable<object> Build()
+        {
+            var recipes=_craft!=null?_craft.GetCurrentRecipes():null;
             if(recipes!=null)foreach(var recipe in recipes)
             {
                 if(recipe==null||recipe.m_Product==null)continue;Remember(recipe.m_Product);
@@ -92,25 +173,27 @@ namespace TE2_Qol
                 if(recipe.m_Ingredients!=null)foreach(var item in recipe.m_Ingredients)
                     if(item!=null){Remember(item);ingredients.Add(item.m_ItemDataID);}
                 _index.AddRecipe(recipe.m_Product.m_ItemDataID,ingredients);
+                yield return null;
             }
             var guaranteed=new List<int>();var blocked=new HashSet<int>();
-            var limits=containers!=null?containers.m_SpawnItemLimits:null;
+            var limits=_containers!=null?_containers.m_SpawnItemLimits:null;
             if(limits!=null&&limits.m_ItemLimits!=null)foreach(var limit in limits.m_ItemLimits)
             {
                 if(limit==null||limit.m_Item==null)continue;Remember(limit.m_Item);
                 if(limit.m_Min>0)guaranteed.Add(limit.m_Item.m_ItemDataID);
                 else if(limit.m_Max<=0)blocked.Add(limit.m_Item.m_ItemDataID);
             }
-            var registry=containers!=null?Containers.GetValue(containers) as Dictionary<ItemContainer.ItemContainerType,List<ItemContainer>>:null;
+            var registry=_containers!=null?Containers.GetValue(_containers) as Dictionary<ItemContainer.ItemContainerType,List<ItemContainer>>:null;
+            // Registrations excluded from the source index can still change the live lists during warmup.
+            var registered=new List<ItemContainer>();
+            if(registry!=null)foreach(var list in registry.Values)registered.AddRange(list);
             var seen=new HashSet<ItemContainer>();
-            if(registry!=null)foreach(var pair in registry)foreach(var container in pair.Value)
+            foreach(var container in registered)
             {
                 if(container==null||!seen.Add(container)||!container.gameObject.activeInHierarchy)continue;
-                if(container.GetCharacterOwner() is Player)continue;
+                DeskInteraction desk;if(!SourceContainer(container,out desk))continue;
                 var type=container.m_ContainerType;
-                bool isDesk=type==ItemContainer.ItemContainerType.Desk||type==ItemContainer.ItemContainerType.DeskInmate||type==ItemContainer.ItemContainerType.DeskGuard;
-                var desk=isDesk?container.GetComponent<DeskInteraction>():null;
-                if(isDesk&&(desk==null||desk.GetOwner() is Player))continue;
+                bool isDesk=desk!=null;
                 ItemSource source=isDesk?DeskSourceClassifier.Resolve(container,desk):Source(type);
                 bool refresh=container.m_bShouldConsiderItemRefresh&&type!=ItemContainer.ItemContainerType.Level;
                 if(isDesk)refresh&=desk.AllowRefresh();
@@ -120,17 +203,19 @@ namespace TE2_Qol
                 if(isDesk)_index.AddDesk(source,possible);
                 else foreach(int id in possible)_index.AddSource(id,source);
                 AddProcessingSources(container);
+                yield return null;
             }
-            if(vendors!=null&&vendors.m_MaxItems>0&&vendors.m_PossibleItemSets!=null)
+            if(_vendors!=null&&_vendors.m_MaxItems>0&&_vendors.m_PossibleItemSets!=null)
             {
                 var groups=new List<LootGroupDefinition>();
-                foreach(var weighted in vendors.m_PossibleItemSets)
+                foreach(var weighted in _vendors.m_PossibleItemSets)
                     if(weighted!=null)groups.Add(new LootGroupDefinition{Weight=weighted.chance,Items=Ids(weighted.itemGroup!=null?weighted.itemGroup.m_Items:null)});
-                foreach(int id in SpawnSourcePolicy.Possible(null,null,groups,vendors.m_MaxItems,vendors.m_MaxItems,true,CanSpawn,null,null))_index.AddSource(id,ItemSource.Vendor);
+                foreach(int id in SpawnSourcePolicy.Possible(null,null,groups,_vendors.m_MaxItems,_vendors.m_MaxItems,true,CanSpawn,null,null))_index.AddSource(id,ItemSource.Vendor);
+                yield return null;
             }
             // 钓鱼交互没有加工器容器，直接读取原生交互注册表中的固定奖励类型。
-            var interactiveObjects=interactions!=null?Interactions.GetValue(interactions) as List<InteractiveObject>:null;
-            if(interactiveObjects!=null)foreach(var interactive in interactiveObjects)
+            var interactiveObjects=_interactions!=null?Interactions.GetValue(_interactions) as List<InteractiveObject>:null;
+            if(interactiveObjects!=null)foreach(var interactive in interactiveObjects.ToArray())
             {
                 var fishing=interactive as FishingInteraction;
                 if(fishing!=null)AddItem(fishing.m_FishRewardItem,ItemSource.Fishing);
@@ -144,19 +229,39 @@ namespace TE2_Qol
                     if(escape.m_Stages!=null)foreach(var stage in escape.m_Stages)
                         if(stage!=null&&stage.m_ItemRequired!=null&&!required.Contains(stage.m_ItemRequired))required.Add(stage.m_ItemRequired);
                 }
+                if(fishing!=null||escape!=null)yield return null;
             }
             // 打磨是物品功能定义中的转换，读取原型定义而不是背包里的实例。
-            var allowed=items!=null?items.GetAllowedList():null;
+            var allowed=_items!=null?_items.GetAllowedList():null;
             if(allowed!=null)foreach(var item in allowed)
             {
-                if(item==null||item.m_ItemFunctionalities==null)continue;
-                foreach(var data in item.m_ItemFunctionalities)
+                if(item==null)continue;
+                if(!Data.ContainsKey(item.m_ItemDataID))Remember(item);
+                if(item.m_ItemFunctionalities!=null)foreach(var data in item.m_ItemFunctionalities)
                 {
                     var sharpening=data!=null?data.m_Functionality as SharpeningFunctionality:null;
                     if(sharpening!=null)AddItem(sharpening.m_SharpenedItemData,ItemSource.Sharpening);
                 }
+                yield return null;
             }
-            _dirty=false;
+        }
+        internal static void ContainerChanged(ItemContainer container)
+        {
+            DeskInteraction desk;if(SourceContainer(container,out desk))Invalidate();
+        }
+        private static bool SourceContainer(ItemContainer container,out DeskInteraction desk)
+        {
+            desk=null;
+            if(container==null||container.GetCharacterOwner() is Player)return false;
+            switch(container.m_ContainerType)
+            {
+                case ItemContainer.ItemContainerType.Desk:
+                case ItemContainer.ItemContainerType.DeskInmate:
+                case ItemContainer.ItemContainerType.DeskGuard:
+                    desk=container.GetComponent<DeskInteraction>();
+                    return desk!=null&&!(desk.GetOwner() is Player);
+                default:return true;
+            }
         }
         private static void AddProcessingSources(ItemContainer container)
         {

@@ -13,7 +13,14 @@ public class GameObject {public bool activeInHierarchy=true;}
 public enum CharacterRole {Inmate,Guard,Medic}
 public class Character {public CharacterRole m_CharacterRole;}
 public class Player:Character{}
-public class ItemData {public int m_ItemDataID;public string m_ItemLocalizationTag,name;public List<FunctionalityData> m_ItemFunctionalities;}
+public class ItemData {public int m_ItemDataID;public string m_ItemLocalizationTag,name;public List<FunctionalityData> m_ItemFunctionalities;public bool IsOutfit()=>false;}
+namespace TE2_Qol {
+ internal static class ItemSpecificDetails {
+  internal class Data {}
+  internal static readonly HashSet<ItemData> ReadItems=new();
+  internal static Data Read(ItemData item,IEnumerable<string> outfitUses){ReadItems.Add(item);return new();}
+ }
+}
 public class FunctionalityData {public object m_Functionality;}
 public class SharpeningFunctionality {public ItemData m_SharpenedItemData;}
 public class RandomItemGroup {public List<ItemData> m_Items=new();}

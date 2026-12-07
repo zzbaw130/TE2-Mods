@@ -32,14 +32,13 @@ namespace TE2_Qol
         {
             var settings=_reference.GetGenerationSettings(Vector2.zero);
             settings.resizeTextForBestFit=false;settings.horizontalOverflow=HorizontalWrapMode.Overflow;settings.verticalOverflow=VerticalWrapMode.Overflow;
-            return (height?_reference.cachedTextGeneratorForLayout.GetPreferredHeight(text,settings)
-                :_reference.cachedTextGeneratorForLayout.GetPreferredWidth(text,settings))/_reference.pixelsPerUnit;
+            return TooltipTextMeasurements.Measure(_reference.cachedTextGeneratorForLayout,text,settings,_reference.pixelsPerUnit,height);
         }
         private float Paragraph(ref Text text,string name,string value,float width,float top)
         {
             if(text==null)text=Label(name,_root);text.gameObject.SetActive(true);Style(text);text.text=value;
             text.alignment=TextAnchor.UpperLeft;text.horizontalOverflow=HorizontalWrapMode.Wrap;
-            float height=text.cachedTextGeneratorForLayout.GetPreferredHeight(value,text.GetGenerationSettings(new Vector2(width,0f)))/text.pixelsPerUnit;
+            float height=TooltipTextMeasurements.Height(text,width,0f);
             NativeInventoryPanels.Place(text.rectTransform,_root,new Rect(0,-top-height,width,height));return height;
         }
         private Table CreateTable(string name,int rows,int columns)
@@ -128,7 +127,7 @@ namespace TE2_Qol
             _unit=Measure("田",false);if(_unit<=0f)_unit=reference.fontSize;
             _lineHeight=Measure("田",true);if(_lineHeight<=0f)_lineHeight=_unit;
             _rule=_unit/Mathf.Max(1,reference.fontSize);
-            var data=ItemSpecificDetails.Read(item,item!=null&&item.IsOutfit()?ItemKnowledgeCatalog.OutfitUses(item.m_ItemDataID):null);float top=0f;
+            var data=ItemKnowledgeCatalog.Properties(item);float top=0f;
             if(_weapon!=null)_weapon.Root.gameObject.SetActive(false);
             if(_tool!=null)_tool.Root.gameObject.SetActive(false);
             if(_consumable!=null)_consumable.Root.gameObject.SetActive(false);

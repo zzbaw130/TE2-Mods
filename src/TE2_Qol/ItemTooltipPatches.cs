@@ -67,15 +67,15 @@ namespace TE2_Qol
         {if(tooltip!=null){var view=tooltip.GetComponent<ItemTooltipDetails>();if(view!=null)view.Release();}}
 
         [HarmonyPostfix,HarmonyPatch(typeof(ItemContainerManager),"AddItemContainer")]
-        private static void ContainerAdded(){ItemKnowledgeCatalog.Invalidate();}
+        private static void ContainerAdded(ItemContainer itemContainer){ItemKnowledgeCatalog.ContainerChanged(itemContainer);}
         [HarmonyPostfix,HarmonyPatch(typeof(ItemContainerManager),"RemoveItemContainer")]
-        private static void ContainerRemoved(){ItemKnowledgeCatalog.Invalidate();}
+        private static void ContainerRemoved(ItemContainer itemContainer){ItemKnowledgeCatalog.ContainerChanged(itemContainer);}
         [HarmonyPostfix,HarmonyPatch(typeof(ItemContainer),"ApplyContainerConfig")]
-        private static void ContainerConfigured(){ItemKnowledgeCatalog.Invalidate();}
+        private static void ContainerConfigured(ItemContainer __instance){ItemKnowledgeCatalog.ContainerChanged(__instance);}
         [HarmonyPostfix,HarmonyPatch(typeof(CraftManager),"CreateLiveList")]
         private static void RecipesCreated(){ItemKnowledgeCatalog.Invalidate();}
         [HarmonyPostfix,HarmonyPatch(typeof(CraftManager),"DestroyLiveList")]
-        private static void RecipesDestroyed(){ItemKnowledgeCatalog.Invalidate();}
+        private static void RecipesDestroyed(){ItemKnowledgeCatalog.Stop();TooltipTextMeasurements.Clear();}
         [HarmonyPostfix,HarmonyPatch(typeof(VendorManager),"ApplyConfigData")]
         private static void VendorsConfigured(){ItemKnowledgeCatalog.Invalidate();}
         [HarmonyPostfix,HarmonyPatch(typeof(ItemProcessorBase),"SetInputOutputItemTypes")]
@@ -85,7 +85,11 @@ namespace TE2_Qol
         [HarmonyPostfix,HarmonyPatch(typeof(CookingJob),"Init")]
         private static void CookingConfigured(){ItemKnowledgeCatalog.Invalidate();}
         [HarmonyPostfix,HarmonyPatch(typeof(InteractiveObjectManager),"AddInteracteractiveObject")]
-        private static void InteractionAdded(){ItemKnowledgeCatalog.Invalidate();}
+        private static void InteractionAdded(InteractiveObject interactiveObject)
+        {
+            if(interactiveObject is FishingInteraction||interactiveObject is MultiStageTransferInteraction)
+                ItemKnowledgeCatalog.Invalidate();
+        }
         [HarmonyPostfix,HarmonyPatch(typeof(ItemManager),"SpecialInit")]
         private static void ItemDataInitialized(){ItemKnowledgeCatalog.Invalidate();}
         [HarmonyPostfix,HarmonyPatch(typeof(ItemManager),"BuildCreatePool")]

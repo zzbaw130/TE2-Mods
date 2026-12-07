@@ -56,13 +56,23 @@ class FriendlyFireNativeCheck
   System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(navigation.TypeHandle);
   foreach(var entry in new[]{new { Type=hud, Count=4 },new { Type=asm.GetType("TE2_Qol.UiPatches",true), Count=12 },
     new { Type=asm.GetType("TE2_Qol.PagingPatches",true), Count=8 },new { Type=asm.GetType("TE2_Qol.NpcInspectionPatches",true), Count=16 },
-    new { Type=asm.GetType("TE2_Qol.InventorySlotNavigation",true), Count=5 }})
+    new { Type=asm.GetType("TE2_Qol.InventorySlotNavigation",true), Count=5 },
+    new { Type=asm.GetType("TE2_Qol.ItemTooltipPatches",true), Count=20 },
+    new { Type=asm.GetType("TE2_Qol.TrackingTopologyPatches",true), Count=6 }})
   {
    var processor=harmony.CreateClassProcessor(entry.Type,true);
    var patches=(System.Collections.ICollection)processor.GetType().GetField("patchMethods",BindingFlags.NonPublic|BindingFlags.Instance).GetValue(processor);
    if(patches.Count!=entry.Count)throw new Exception("Unexpected "+entry.Type.Name+" patch count: "+patches.Count);
   }
-  Console.WriteLine("PASS actual game/Harmony HUD, map and navigation field bindings and UI patch discovery. No Unity detours or gameplay executed.");
+  var native=Assembly.LoadFrom(Path.Combine(game,"TheEscapists2_Data","Managed","Assembly-CSharp.dll"));
+  foreach(var entry in new[]{new[]{"ItemContainerManager","AddItemContainer","itemContainer"},
+    new[]{"ItemContainerManager","RemoveItemContainer","itemContainer"},new[]{"InteractiveObjectManager","AddInteracteractiveObject","interactiveObject"}})
+  {
+   var method=native.GetType(entry[0],true).GetMethod(entry[1]);
+   if(method==null||method.GetParameters()[0].Name!=entry[2])
+    throw new Exception("Unexpected tooltip hook signature for "+entry[0]+"."+entry[1]);
+  }
+  Console.WriteLine("PASS actual game/Harmony HUD, map, navigation and tooltip UI patch discovery. No Unity detours or gameplay executed.");
   return 0;
  }
 }

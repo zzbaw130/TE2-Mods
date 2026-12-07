@@ -97,9 +97,25 @@ public class TrackedUI {public void SetPressAndHoldPercentage(float value,Vector
 public class T17RewiredStandaloneInputModule {public static bool ShouldSelectableAcceptPointer(T17Button b)=>true;}
 namespace TE2_Qol {internal static class InventoryDiscardInput {internal static void CancelHudHold(Player p){}}}
 
-public struct TextGenerationSettings {public bool resizeTextForBestFit;public Vector2 Size;}
-public class PromptTextGenerator {public string Measured;public TextGenerationSettings Settings;public float Height=20;public float GetPreferredHeight(string text,TextGenerationSettings settings){Measured=text;Settings=settings;return Height;}}
-public class T17Text {private string m_MarkedUpString;public string text;public int fontSize=20;public float lineSpacing=1,pixelsPerUnit=1;public PromptTextGenerator cachedTextGeneratorForLayout=new();public void SetRendered(string raw,string rendered){text=raw;m_MarkedUpString=rendered;}public TextGenerationSettings GetGenerationSettings(Vector2 size)=>new(){Size=size};}
+public struct TextGenerationSettings {
+ public bool resizeTextForBestFit,richText,alignByGeometry,updateBounds;
+ public Vector2 generationExtents,pivot;
+ public int fontSize,fontStyle,textAnchor,horizontalOverflow,verticalOverflow,resizeTextMinSize,resizeTextMaxSize;
+ public object font;
+ public float scaleFactor,lineSpacing;
+}
+public class TextGenerator {
+ public string Measured;public TextGenerationSettings Settings;public float Height=20;public int Calls;
+ public float GetPreferredHeight(string text,TextGenerationSettings settings){Calls++;Measured=text;Settings=settings;return Height;}
+ public float GetPreferredWidth(string text,TextGenerationSettings settings){Calls++;return 100;}
+}
+namespace UnityEngine.UI {
+ public class Text {
+  public string text;public float pixelsPerUnit=1;public TextGenerator cachedTextGeneratorForLayout=new();
+  public TextGenerationSettings GetGenerationSettings(Vector2 size)=>new(){generationExtents=size};
+ }
+}
+public class T17Text {private string m_MarkedUpString;public string text;public int fontSize=20;public float lineSpacing=1,pixelsPerUnit=1;public TextGenerator cachedTextGeneratorForLayout=new();public void SetRendered(string raw,string rendered){text=raw;m_MarkedUpString=rendered;}public TextGenerationSettings GetGenerationSettings(Vector2 size)=>new(){generationExtents=size,fontSize=fontSize,lineSpacing=lineSpacing};}
 
 namespace UnityEngine.UI {public class Selectable:MonoBehaviour {
   private bool m_CurrentSelectionState,hasSelection;public bool Interactable=true,Highlight;public int Cleared;

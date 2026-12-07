@@ -46,7 +46,7 @@ namespace TE2_Qol
             }
             foreach(var desk in LiveCapacity.SceneObjects<DeskMenu>())
                 if(desk.HasPerformedFirstTimeInitialise()){DeskLayout.Restore(desk);DeskTitleText.Restore(desk);desk.RefreshAllSlotsWithCurrentContainer();}
-            HudVisibilityPatches.Restore();ItemKnowledgeCatalog.Stop();TrackingTopology.DesksChanged();
+            HudVisibilityPatches.Restore();ItemKnowledgeCatalog.Stop();TooltipTextMeasurements.Clear();TrackingTopology.DesksChanged();
         }
     }
 }

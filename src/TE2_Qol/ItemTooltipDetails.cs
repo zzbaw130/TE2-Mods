@@ -23,6 +23,10 @@ namespace TE2_Qol
         private bool _typeWasActive;
         private readonly ItemTooltipTransition _transition=new ItemTooltipTransition();
         private readonly TooltipLayoutGate _initialLayout=new TooltipLayoutGate();
+        private TooltipLayoutGeometry _boundLayout;
+        private Rect _boundAnchor;
+        private Vector3 _nativeScale;
+        private NativeRecipeSlotStyle _recipeStyle;
         private T17Image _background;
         private CraftTooltipSurface _surface;
         private T17Text _reference;
@@ -159,7 +163,7 @@ namespace TE2_Qol
         private void Style(Text text)
         {text.font=_reference.font;text.fontSize=_reference.fontSize;text.fontStyle=_reference.fontStyle;text.lineSpacing=_reference.lineSpacing;text.color=_reference.color;}
         private float Height(Text text,float width)
-        {return text.cachedTextGeneratorForLayout.GetPreferredHeight(text.text,text.GetGenerationSettings(new Vector2(width,_frame.height)))/text.pixelsPerUnit;}
+        {return TooltipTextMeasurements.Height(text,width,_frame.height);}
         internal void Bind(T17ItemTooltip tooltip,InventoryItem owner,ItemData item,Gamer gamer)
         {
             BindCore(tooltip,owner,item,gamer,null,owner.transform as RectTransform);
@@ -221,6 +225,7 @@ namespace TE2_Qol
             Style(_heading);Style(_sources);Style(_materials);
             _heading.text=ItemSpecificDetails.CraftHeading(item.IsComponent(),info.Products.Length);_sources.text=QolText.T("Details.SourceHeading")+info.Sources;
             var style=NativeRecipeSlotStyle.Read(owner,gamer,_root,_gap);
+            _recipeStyle=style;
             float width=_typeArea.width,gapX=style!=null?style.Gap.x:_gap,gapY=style!=null?style.Gap.y:_gap;
             var size=style!=null?ItemTooltipLayout.ProductSize(style.Size,width,gapX)
                 :Vector2.one*((width-_gap*(ItemTooltipLayout.Columns-1))/ItemTooltipLayout.Columns);
@@ -266,6 +271,7 @@ namespace TE2_Qol
             for(int i=ingredientCount;i<_ingredients.Count;i++)_ingredients[i].Root.gameObject.SetActive(false);
             for(int i=info.Recipes.Length;i<_recipeLabels.Count;i++)_recipeLabels[i].gameObject.SetActive(false);
             var safe=Safe();Rect bounds=NativeInventoryPanels.ConvertRect(safe,_root,PlayerViewport.SafeBounds(safe,gamer));
+            if(parent==null)_boundLayout=CaptureLayout(safe);
             _footer.gameObject.SetActive(true);
             float footerHeight=_footerLayout.Measure(_footerArea.width,_gap*.5f,_footerArea.height,gamer,parent==null&&_craftOwner==null);
             float footerExtra=footerHeight-_footerArea.height;
@@ -299,6 +305,7 @@ namespace TE2_Qol
                 _surface.gameObject.SetActive(true);_surface.raycastTarget=true;_background.enabled=false;
             }
             Position(safe);
+            if(parent==null)_boundAnchor=PlayerViewport.InSpace(safe,_anchorRect);
         }
         private void RefreshNativeGeometry()
         {
@@ -321,17 +328,48 @@ namespace TE2_Qol
             Canvas.ForceUpdateCanvases();
             LayoutRebuilder.ForceRebuildLayoutImmediate(_root);
         }
+        private Transform NativeParent()
+        {
+            return _craftOwner!=null?_craftOwner.NativeTooltipParent:_owner.transform.parent;
+        }
         private void PrepareLayoutSpace()
         {
-            var nativeParent=_craftOwner!=null?_craftOwner.NativeTooltipParent:_owner.transform.parent;
-            TooltipNativeSpace.Place(_tooltip,nativeParent,_scope,_gamer!=null?_gamer.m_PlayerObject:null);
+            _nativeScale=TooltipNativeSpace.Place(_tooltip,NativeParent(),_scope,_gamer!=null?_gamer.m_PlayerObject:null);
+        }
+        private TooltipLayoutGeometry CaptureLayout(RectTransform safe)
+        {
+            var parent=NativeParent();var parentRect=parent as RectTransform;
+            var layout=new TooltipLayoutGeometry{
+                Parent=parent,Scope=safe,Player=_gamer,Version=QolLayoutRefresh.TooltipVersion,Font=_reference.font,
+                FontSize=_reference.fontSize,LineSpacing=_reference.lineSpacing,RootWidth=_root.rect.width,
+                ParentRect=parentRect!=null?parentRect.rect:new Rect(),ParentScale=parent!=null?parent.lossyScale:Vector3.one,
+                SafeBounds=PlayerViewport.SafeBounds(safe,_gamer),ScopeScale=safe.lossyScale,Language=QolText.Language,
+                Primary=PromptText(_tooltip.m_PrimaryInputLabel),Secondary=PromptText(_tooltip.m_SecondaryInputLabel),
+                Cancel=PromptText(_tooltip.m_CancelInputLabel),Craft=_craftOwner!=null
+            };
+            if(_recipeStyle!=null)_recipeStyle.CaptureGeometry(ref layout);
+            return layout;
+        }
+        private static string PromptText(T17Text label)
+        {
+            return label!=null&&label.gameObject.activeSelf?label.text:null;
         }
         private void SettleInitialLayout()
         {
-            // RefreshGeometry restores native rectangles before flushing layout;
-            // never measure the already expanded custom content as a baseline.
-            _layoutVersion=-1;
-            RefreshGeometry();
+            var safe=Safe();
+            var current=CaptureLayout(safe);
+            bool recipeBecameAvailable=_recipeStyle==null&&NativeRecipeSlotStyle.CanRead(NativeRecipeSlotStyle.Find(_owner,_gamer));
+            if(recipeBecameAvailable||_initialLayout.NeedsLayout(_boundLayout,current))
+            {
+                // A new layout still needs the original native measurement and correction.
+                _layoutVersion=-1;
+                RefreshGeometry();
+                return;
+            }
+            // Automatic placement still accounts for other visible slots that may have settled this frame.
+            if(_direction==ItemTooltipDirection.Automatic||!_boundAnchor.Equals(PlayerViewport.InSpace(safe,_anchorRect))
+                ||!_boundLayout.SafeBounds.Equals(current.SafeBounds))
+                Position(safe);
         }
         private sealed class OpenLevel{internal int Item,Index=-1;internal bool Ingredient;internal float Scroll,Products;}
         internal void RefreshGeometry()
@@ -349,7 +387,9 @@ namespace TE2_Qol
                 path.Add(level);
             }
             var owner=_owner;var item=_item;var gamer=_gamer;var craft=_craftOwner;var anchor=_anchorRect;
+            bool nativeLayoutChanged=_layoutVersion!=QolLayoutRefresh.TooltipVersion;
             if(craft==null)Bind(_tooltip,owner,item,gamer);else BindCore(_tooltip,owner,item,gamer,null,anchor,craft);
+            if(nativeLayoutChanged)_initialLayout.RememberLayout(_boundLayout);
             var current=this;
             for(int i=0;i<path.Count&&current!=null;i++)
             {
@@ -464,7 +504,7 @@ namespace TE2_Qol
             _tooltipCamera=EventCameraFor(_root);
             var element=_root.GetComponent<LayoutElement>();if(element!=null)element.ignoreLayout=true;
             _root.SetAsLastSibling();
-            PlayerViewport.FitTooltip(_root,safe,_gamer,_root.localScale);
+            PlayerViewport.FitTooltip(_root,safe,_gamer,_nativeScale);
             Rect safeBounds=PlayerViewport.SafeBounds(safe,_gamer);
             Rect tip=NativeInventoryPanels.BoundsIn(safe,_root),item=PlayerViewport.InSpace(safe,_anchorRect);
             _obstacles.Clear();
@@ -529,7 +569,7 @@ namespace TE2_Qol
             if(_craftOwner!=null)_craftOwner.IngredientClosed(this);
             if(_parent!=null&&_parent._child==this){_parent._child=null;_parent._childLink=null;}
             _parent=null;_scope=null;_anchorRect=null;_owner=null;_ownerRect=null;_ownerCamera=null;_anchorCamera=null;_tooltipCamera=null;_item=null;_gamer=null;_nativeItem=null;_obstacles.Clear();Suspended=false;
-            _craftOwner=null;ControllerPinned=false;
+            _craftOwner=null;_recipeStyle=null;ControllerPinned=false;
             InvalidateClaim();
         }
         internal void Stop()
