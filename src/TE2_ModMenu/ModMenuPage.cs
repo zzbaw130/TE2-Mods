@@ -157,7 +157,7 @@ namespace TE2_ModMenu
             _sourceSlider=sourceSlider;_sourceApply=apply;_sourceDefaults=defaults;
             var root = transform as RectTransform;
             var sourceRow = sourceSlider.transform.parent as RectTransform;
-            Rect rowBounds = ModTab.BoundsIn(root, sourceRow);
+            Rect rowBounds = SourceRowBounds(root, sourceRow);
             // A native row may be wider than the region that clips it. Keep our content
             // inside that visible region rather than copying the row's unclipped extent.
             var nativeScroll=sourceSlider.GetComponentInParent<T17ScrollView>();
@@ -204,6 +204,28 @@ namespace TE2_ModMenu
             PositionContent(root,rowBounds,nativeBounds,applyBounds,defaultsBounds);
         }
 
+        private static Rect SourceRowBounds(RectTransform root, RectTransform row)
+        {
+            // T17NavigableGrid.AddNewObject centers the row on the content origin
+            // until Unity lays out the original tab. A hidden tab cannot finish that pass.
+            if (Mathf.Abs(row.localPosition.x) < .01f && row.GetSiblingIndex() == 0)
+            {
+                var content = row.parent as RectTransform;
+                var layout = content != null ? content.GetComponent<VerticalLayoutGroup>() : null;
+                if (layout != null && layout.enabled && layout.childAlignment == TextAnchor.UpperLeft
+                    && layout.childControlWidth && layout.childForceExpandWidth && !layout.childControlHeight)
+                {
+                    var padding = layout.padding;
+                    Rect area = MenuContentLayout.FirstVerticalRow(content.rect, row.rect.height,
+                        padding.left, padding.right, padding.top);
+                    Vector3 min = root.InverseTransformPoint(content.TransformPoint(area.min));
+                    Vector3 max = root.InverseTransformPoint(content.TransformPoint(area.max));
+                    return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+                }
+            }
+            return ModTab.BoundsIn(root, row);
+        }
+
         private void PositionContent(RectTransform root,Rect row,Rect native,Rect apply,Rect defaults)
         {
             var layout=MenuContentLayout.Calculate(root.rect,native,row,apply,_rowHeight);
@@ -229,7 +251,7 @@ namespace TE2_ModMenu
                 root.localScale=source.localScale;root.localRotation=source.localRotation;
                 Canvas.ForceUpdateCanvases();
                 var row=_sourceSlider.transform.parent as RectTransform;
-                Rect rowBounds=ModTab.BoundsIn(root,row);
+                Rect rowBounds=SourceRowBounds(root,row);
                 var nativeScroll=_sourceSlider.GetComponentInParent<T17ScrollView>();
                 var unityScroll=_sourceSlider.GetComponentInParent<ScrollRect>();
                 var viewport=nativeScroll!=null&&nativeScroll.m_ViewPort!=null?nativeScroll.m_ViewPort:

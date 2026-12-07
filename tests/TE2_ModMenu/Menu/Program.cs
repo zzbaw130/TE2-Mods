@@ -71,6 +71,28 @@ partial class Program
  }
  static void CheckContentLayout()
  {
+  // The desktop prefab has a left-pivot content and a 1055.095-wide centered row.
+  // Native navigation can reset the row's position before the vertical layout runs.
+  var desktopPage = new Rect(0, 0, 1111, 527);
+  var desktopViewport = new Rect(0, 70, 1075.095f, 457);
+  var desktopContent = new Rect(0, -286, 1075.095f, 813);
+  var pendingRow = new Rect(-527.5475f, 495.5f, 1055.095f, 63);
+  var settledRow = new Rect(10, 454, 1055.095f, 63);
+  var desktopApply = new Rect(787, 11, 310, 58);
+  var beforeNativeLayout = MenuContentLayout.Calculate(desktopPage,desktopViewport,pendingRow,desktopApply,63);
+  Check(Math.Abs(beforeNativeLayout.Viewport.width - 527.5475f) < .01f,"native navigation's temporary position reproduces the half-width list");
+  var correctedRow = MenuContentLayout.FirstVerticalRow(desktopContent,pendingRow.height,10,10,10);
+  var firstOpen = MenuContentLayout.Calculate(desktopPage,desktopViewport,correctedRow,desktopApply,63);
+  var reopened = MenuContentLayout.Calculate(desktopPage,desktopViewport,settledRow,desktopApply,63);
+  Check(firstOpen.Viewport.Equals(reopened.Viewport),"first open matches settled list bounds");
+  Check(firstOpen.Status.Equals(reopened.Status),"first open matches settled status bounds");
+  var desktopDefaults = new Rect(450, 11, 310, 58);
+  MenuContentLayout.Buttons(desktopPage,beforeNativeLayout.Viewport.xMin,desktopApply,desktopDefaults,
+      out var originalBefore,out var recommendedBefore,out var applyBefore);
+  MenuContentLayout.Buttons(desktopPage,firstOpen.Viewport.xMin,desktopApply,desktopDefaults,
+      out var originalAfter,out var recommendedAfter,out var applyAfter);
+  Check(originalBefore.Equals(originalAfter)&&recommendedBefore.Equals(recommendedAfter)&&applyBefore.Equals(applyAfter),
+      "all desktop footer buttons keep their previous positions");
   foreach(float width in new[]{1280f,1920f,2560f,3840f})foreach(float pivot in new[]{0f,.5f})
   {
    float height=width*9f/16f;

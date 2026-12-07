@@ -3,5 +3,5 @@
   "appid" "641990"
   "publishedfileid" "3850261406"
   "contentfolder" "D:/Escapists2Mod/release/steam/TE2_ModMenu"
-  "changenote" "1.14.0：支持键鼠与手柄独立改键和统一按键提示；完善手柄导航、模组配置及改键弹窗，录入限时3秒；调整默认键位，修复焦点、图标和按键冲突，升级时整理旧配置并保留个人设置。"
+  "changenote" "1.14.1：修复首次进入模组菜单时配置列表偶尔缩窄的问题。"
 }

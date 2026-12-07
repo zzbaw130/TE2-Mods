@@ -6,6 +6,13 @@ namespace TE2_ModMenu
     internal struct MenuContentLayout
     {
         internal Rect Viewport,Status;
+
+        internal static Rect FirstVerticalRow(Rect content, float height, int left, int right, int top)
+        {
+            return new Rect(content.xMin + left, content.yMax - top - height,
+                Math.Max(0f, content.width - left - right), height);
+        }
+
         // All inputs are in the page's local coordinates, including native clipping bounds.
         internal static MenuContentLayout Calculate(Rect page,Rect native,Rect row,Rect apply,float rowHeight)
         {
