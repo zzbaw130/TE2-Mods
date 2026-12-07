@@ -23,8 +23,15 @@ namespace TE2_Qol
     }
     internal sealed class StorageNavigation:MonoBehaviour
     {
-        private sealed class Link {internal Selectable From,Before,Applied;internal bool Horizontal,Forward;internal Navigation.Mode Mode;}
+        private struct Link {internal Selectable From,Before,Applied;internal bool Horizontal,Forward;internal Navigation.Mode Mode;}
         private readonly List<Link> _links=new List<Link>();private GameMenuBehaviour _menu;private bool _dirty=true;
+        private readonly List<Selectable> _left=new List<Selectable>(),_backpack=new List<Selectable>(),_controls=new List<Selectable>();
+        private readonly List<Selectable> _previousLeft=new List<Selectable>(),_previousBackpack=new List<Selectable>();
+        private readonly List<Link> _destinations=new List<Link>();
+        private readonly HashSet<Selectable> _controlSet=new HashSet<Selectable>(),_backpackSet=new HashSet<Selectable>();
+        private Vector2[] _leftPoints,_backpackPoints;
+        private bool _horizontal;
+        private int _handIndex=-1;
         private readonly HudStickRepeat _stick=new HudStickRepeat();private int _frame=-1;
         private InventoryItem[] _bag;private Player _player;
         private static readonly System.Reflection.FieldInfo BackpackItems=AccessTools.Field(typeof(PlayerInventoryMenu),"m_InventoryItems");
@@ -38,14 +45,22 @@ namespace TE2_Qol
         private void Register(GameMenuBehaviour menu)
         {if(menu==null)return;_menu=menu;if(!Views.Contains(this))Views.Add(this);}
         internal static void BeforeRefresh()
-        {foreach(var view in new List<StorageNavigation>(Views))if(view!=null)view.Hidden();}
+        {
+            foreach(var view in new List<StorageNavigation>(Views))
+            {
+                if(view==null)continue;
+                view.Hidden();view._destinations.Clear();view._previousLeft.Clear();view._previousBackpack.Clear();
+                view._leftPoints=view._backpackPoints=null;
+            }
+        }
         internal static void AfterRefresh()
         {
             foreach(var view in new List<StorageNavigation>(Views))
                 if(view!=null){view._dirty=true;if(view.isActiveAndEnabled)view.LateUpdate();}
         }
-        private static GameMenuBehaviour.GameMenuInformation Information(GameMenuBehaviour menu)
-        {return Traverse.Create(menu).Field("m_GameMenuInformation").GetValue<GameMenuBehaviour.GameMenuInformation>();}
+        private static readonly AccessTools.FieldRef<GameMenuBehaviour,GameMenuBehaviour.GameMenuInformation> MenuInformation=
+            AccessTools.FieldRefAccess<GameMenuBehaviour,GameMenuBehaviour.GameMenuInformation>("m_GameMenuInformation");
+        private static GameMenuBehaviour.GameMenuInformation Information(GameMenuBehaviour menu){return MenuInformation(menu);}
         internal static void Mark(PlayerInventoryMenu menu)
         {foreach(var view in Views)if(view!=null&&view._menu!=null){var info=Information(view._menu);if(info.m_PlayerInventoryMenu==menu)view._dirty=true;}}
         internal static void Advance(Player player)
@@ -91,35 +106,62 @@ namespace TE2_Qol
             if(!_dirty||_menu==null||!_menu.HasPerformedFirstTimeInitialise())return;
             var info=Information(_menu);if(info.m_PlayerInventoryMenu==null)return;
             var root=_menu.GetComponentInParent<InGameRootMenu>();if(root==null||root.GetCurrentOpenMenu()!=_menu)return;
-            Restore();var left=new List<Selectable>();var bag=new List<Selectable>();
             var desk=_menu as DeskMenu;var craft=_menu as CraftingMenu;
-            if(desk!=null){Collect(desk.m_DrawerParent,left);Collect(desk.m_HiddenCompartementParent,left);}
-            else if(craft!=null)Collect(craft.m_RecipeSlotsParent,left);
-            else{Collect(_menu.gameObject,left);if(left.Count==0)CollectControls(_menu.gameObject,left);}
-            left.RemoveAll(item=>item.GetComponentInParent<PlayerInventoryMenu>()!=null);
             // Six slots retain the native below-panel links outside the customized desk.
-            if(Plugin.BackpackCapacity()==CapacityPolicy.Columns&&desk==null){_dirty=false;return;}
-            Collect(info.m_PlayerInventoryMenu.gameObject,bag);
-            if(bag.Count==0){_dirty=false;return;}
-            var allLeft=new List<Selectable>();CollectControls(_menu.gameObject,allLeft);
-            ClearBetween(allLeft,new HashSet<Selectable>(bag));ClearBetween(bag,new HashSet<Selectable>(allLeft));
-            Canvas.ForceUpdateCanvases();var lp=Points(left,_menu.transform);var bp=Points(bag,_menu.transform);bool horizontal=InventoryPaging.Horizontal(info.m_PlayerInventoryMenu);
+            if(Plugin.BackpackCapacity()==CapacityPolicy.Columns&&desk==null){Restore();_dirty=false;return;}
+            _left.Clear();_backpack.Clear();_controls.Clear();
+            if(desk!=null){Collect(desk.m_DrawerParent,_left);Collect(desk.m_HiddenCompartementParent,_left);}
+            else if(craft!=null)Collect(craft.m_RecipeSlotsParent,_left);
+            else
+            {
+                Collect(_menu.gameObject,_left);
+                if(_left.Count==0)CollectControls(_menu.gameObject,_left);
+            }
+            _left.RemoveAll(item=>item.GetComponentInParent<PlayerInventoryMenu>()!=null);
+            Collect(info.m_PlayerInventoryMenu.gameObject,_backpack);
+            Restore();
+            if(_backpack.Count==0){_dirty=false;return;}
+            CollectControls(_menu.gameObject,_controls);
+            _backpackSet.Clear();_backpackSet.UnionWith(_backpack);_controlSet.Clear();_controlSet.UnionWith(_controls);
+            ClearBetween(_controls,_backpackSet);ClearBetween(_backpack,_controlSet);
+            bool horizontal=InventoryPaging.Horizontal(info.m_PlayerInventoryMenu);
             var slots=BackpackItems.GetValue(info.m_PlayerInventoryMenu) as InventoryItem[];
             var hand=slots!=null&&slots.Length>0&&slots[0]!=null?slots[0].InteractableElement:null;
-            int handIndex=hand!=null?bag.IndexOf(hand):-1;
+            int handIndex=hand!=null?_backpack.IndexOf(hand):-1;
+            var space=_menu.transform;
+            // Shared backpack buttons have to be unlinked on close, but the
+            // destinations can survive until a button or its position changes.
+            if(_horizontal!=horizontal||_handIndex!=handIndex||!SameTargets(_left,_previousLeft,_leftPoints,space)
+                ||!SameTargets(_backpack,_previousBackpack,_backpackPoints,space))
+            {
+                Canvas.ForceUpdateCanvases();
+                _leftPoints=Points(_left,space);_backpackPoints=Points(_backpack,space);
+                _previousLeft.Clear();_previousLeft.AddRange(_left);
+                _previousBackpack.Clear();_previousBackpack.AddRange(_backpack);
+                _horizontal=horizontal;_handIndex=handIndex;
+                BuildDestinations(hand);
+            }
+            foreach(var link in _destinations)Connect(link.From,link.Applied,link.Horizontal,link.Forward);
+            _dirty=false;
+        }
+        private void BuildDestinations(Selectable hand)
+        {
+            _destinations.Clear();
+            var lp=_leftPoints;var bp=_backpackPoints;bool horizontal=_horizontal;int handIndex=_handIndex;
             var le=PanelNavigationMath.Edge(lp,horizontal,horizontal);var be=PanelNavigationMath.Entrance(bp,horizontal,handIndex);
-            foreach(int i in le){int other=PanelNavigationMath.Nearest(bp,be,lp[i],horizontal);if(other>=0)Connect(left[i],bag[other],horizontal,true);}
-            foreach(int i in be){int other=PanelNavigationMath.Nearest(lp,le,bp[i],horizontal);if(other>=0)Connect(bag[i],left[other],horizontal,false);}
+            foreach(int i in le){int other=PanelNavigationMath.Nearest(bp,be,lp[i],horizontal);if(other>=0)Remember(_left[i],_backpack[other],horizontal,true);}
+            foreach(int i in be){int other=PanelNavigationMath.Nearest(lp,le,bp[i],horizontal);if(other>=0)Remember(_backpack[i],_left[other],horizontal,false);}
             if(horizontal){
                 if(handIndex>=0){
                     var top=PanelNavigationMath.Edge(bp,false,true,handIndex);
-                    foreach(int i in top)Connect(bag[i],hand,false,false);
+                    foreach(int i in top)Remember(_backpack[i],hand,false,false);
                     int next=PanelNavigationMath.Nearest(bp,top,bp[handIndex],false);
-                    if(next>=0)Connect(hand,bag[next],false,true);
+                    if(next>=0)Remember(hand,_backpack[next],false,true);
                 }
             }
-            _dirty=false;
         }
+        private void Remember(Selectable from,Selectable to,bool horizontal,bool forward)
+        {_destinations.Add(new Link{From=from,Applied=to,Horizontal=horizontal,Forward=forward});}
         private static void CollectControls(GameObject root,List<Selectable> result)
         {
             foreach(var item in root.GetComponentsInChildren<Selectable>(true))
@@ -135,7 +177,20 @@ namespace TE2_Qol
             }
         }
         private static Vector2[] Points(List<Selectable> items,Transform space)
-        {var points=new Vector2[items.Count];for(int i=0;i<items.Count;i++){var rect=items[i].transform as RectTransform;var world=rect!=null?rect.TransformPoint(rect.rect.center):items[i].transform.position;points[i]=(Vector2)space.InverseTransformPoint(world);}return points;}
+        {var points=new Vector2[items.Count];for(int i=0;i<items.Count;i++)points[i]=Point(items[i],space);return points;}
+        private static Vector2 Point(Selectable item,Transform space)
+        {
+            var rect=item.transform as RectTransform;
+            var world=rect!=null?rect.TransformPoint(rect.rect.center):item.transform.position;
+            return space.InverseTransformPoint(world);
+        }
+        private static bool SameTargets(List<Selectable> current,List<Selectable> previous,Vector2[] points,Transform space)
+        {
+            if(points==null||current.Count!=previous.Count)return false;
+            for(int i=0;i<current.Count;i++)
+                if(current[i]!=previous[i]||(Point(current[i],space)-points[i]).sqrMagnitude>=.0001f)return false;
+            return true;
+        }
         private static Selectable Read(Navigation nav,bool horizontal,bool forward)
         {return horizontal?(forward?nav.selectOnRight:nav.selectOnLeft):(forward?nav.selectOnDown:nav.selectOnUp);}
         private static Navigation Write(Navigation nav,Selectable value,bool horizontal,bool forward)

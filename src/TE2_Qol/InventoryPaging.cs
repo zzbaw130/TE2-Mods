@@ -16,10 +16,9 @@ namespace TE2_Qol
             internal T17Text Title;
             internal T17GridLayoutGroup Grid;
             internal InventoryItem Hand;
-            internal InventoryItem[] Items;
+            internal InventoryItem[] Items, Representations;
             internal Player Player;
-            internal Rect Area;
-            internal Rect LastHand;
+            internal BackpackLayout Layout;
             internal bool LastStacked;
             internal int LastCapacity;
             internal int TitleFont;
@@ -29,6 +28,7 @@ namespace TE2_Qol
         }
         private static readonly Dictionary<PlayerInventoryMenu,Panel> Panels=new Dictionary<PlayerInventoryMenu,Panel>();
         private static readonly Dictionary<PlayerInventoryMenu,float> RetryAfter=new Dictionary<PlayerInventoryMenu,float>();
+        private static readonly System.Reflection.FieldInfo SelectedIndex=AccessTools.Field(typeof(PlayerInventoryMenu),"m_CurrentSelectedObjectIndex");
         internal static bool UseNative(PlayerInventoryMenu menu,ItemContainer c)
         {
             return Plugin.BackpackCapacity()==CapacityPolicy.Columns;
@@ -44,22 +44,28 @@ namespace TE2_Qol
             if(menu==null || container==null)return;
             if(!menu.HasPerformedFirstTimeInitialise())menu.DoSingleTimeInitialize();
             ContainerCapacity.SetBackpack(container);
+            int count=Mathf.Max(1,container.m_MaxSize);
+            player=player!=null?player:menu.CurrentGamePlayer;
+            Panel panel;
+            if(Panels.TryGetValue(menu,out panel)&&panel.Items!=null&&panel.Items.Length==count&&panel.Hand!=null)
+            {
+                RefreshContents(panel,container,player,false);
+                return;
+            }
+            var shell=panel!=null?panel.Shell:NativeInventoryPanels.Find(menu.transform);
+            if(shell==null)return;
             var oldLayout=menu.GetComponent<LayoutGroup>();if(oldLayout!=null)oldLayout.enabled=false;
             var native=Traverse.Create(menu).Field("m_InventoryItems").GetValue<InventoryItem[]>();
             if(native==null || native.Length<2)return;
             InventoryItem hand=native[0];
             foreach(var item in native)if(item!=null && item.name.IndexOf("equiped",StringComparison.OrdinalIgnoreCase)>=0){hand=item;break;}
-            int count=Mathf.Max(1,container.m_MaxSize);
             InventoryItem template=null;foreach(var item in native)if(item!=hand){template=item;break;}
             SlotExpander.Expand(menu.transform,count+1,"backpack",template);
             var all=new List<InventoryItem>();
             foreach(var item in menu.GetComponentsInChildren<InventoryItem>(true))if(item!=hand)all.Add(item);
             var representations=new List<InventoryItem>{hand};representations.AddRange(all);
-            Traverse.Create(menu).Field("m_InventoryItems").SetValue(representations.ToArray());
-            Panel panel;
-            if(!Panels.TryGetValue(menu,out panel))
+            if(panel==null)
             {
-                var shell=NativeInventoryPanels.Find(menu.transform);if(shell==null)return;
                 panel=new Panel {Menu=menu,Shell=shell};
                 var deskSlot=shell.DrawerList.GetComponentInChildren<InventoryItem>(true);
                 if(deskSlot!=null)panel.DeskAppearance=new DeskSlotAppearance(deskSlot);
@@ -78,26 +84,55 @@ namespace TE2_Qol
                 panel.HandHost.gameObject.AddComponent<LayoutElement>().ignoreLayout=true;
                 Panels[menu]=panel;
             }
-            panel.Player=player!=null?player:menu.CurrentGamePlayer;
-            panel.Shell.BindHud(panel.Player);RetryAfter.Remove(menu);
+            RetryAfter.Remove(menu);
             panel.Hand=hand;panel.Items=all.GetRange(0,Mathf.Min(count,all.Count)).ToArray();
+            panel.Representations=representations.ToArray();
+            Traverse.Create(menu).Field("m_InventoryItems").SetValue(panel.Representations);
             for(int i=0;i<all.Count;i++)
             {
                 var item=all[i];if(item.transform.parent!=panel.Content)item.transform.SetParent(panel.Content,false);item.gameObject.SetActive(i<count);
                 if(i>=count)continue;
                 StyleSlot(panel,item);
                 var canvas=item.GetComponent<CanvasGroup>();if(canvas!=null){canvas.alpha=1f;canvas.blocksRaycasts=true;}
-                Fill(item,container.GetItem(i));Bind(panel,item,i+1,i);
+                Bind(panel,item,i+1,i);
             }
             if(hand.transform.parent!=panel.HandHost)hand.transform.SetParent(panel.HandHost,false);hand.gameObject.SetActive(true);
             StyleSlot(panel,hand);
-            Fill(hand,panel.Player!=null?panel.Player.GetEquippedItem():null);Bind(panel,hand,0,-1);
-            if(panel.Player!=null)
+            Bind(panel,hand,0,-1);
+            RefreshContents(panel,container,player,true);
+        }
+        private static void RefreshContents(Panel panel,ItemContainer container,Player player,bool rebuildNavigation)
+        {
+            if(panel.Player!=player)
             {
-                panel.Player.OnEquipedItemChanged=(Character.CharacterEvent)Delegate.Remove(panel.Player.OnEquipedItemChanged,new Character.CharacterEvent(menu.RefreshAllSlotsWithCurrentContainer));
-                panel.Player.OnEquipedItemChanged=(Character.CharacterEvent)Delegate.Combine(panel.Player.OnEquipedItemChanged,new Character.CharacterEvent(menu.RefreshAllSlotsWithCurrentContainer));
+                UnbindPlayer(panel);
+                panel.Player=player;
+                if(player!=null)player.OnEquipedItemChanged+=panel.Menu.RefreshAllSlotsWithCurrentContainer;
             }
-            Reflow(panel,false);WireNavigation(panel);StorageNavigation.Mark(menu);
+            panel.Shell.BindHud(player);
+            for(int i=0;i<panel.Items.Length;i++)rebuildNavigation|=Fill(panel.Items[i],container.GetItem(i));
+            rebuildNavigation|=Fill(panel.Hand,player!=null?player.GetEquippedItem():null);
+            // LayoutBackpack also restores the adaptive placement after the native menu was hidden.
+            if(!Reflow(panel)&&rebuildNavigation)
+            {
+                WireNavigation(panel);
+                StorageNavigation.Mark(panel.Menu);
+            }
+        }
+        private static void UnbindPlayer(Panel panel)
+        {
+            if(panel.Player!=null&&panel.Menu!=null)panel.Player.OnEquipedItemChanged-=panel.Menu.RefreshAllSlotsWithCurrentContainer;
+            panel.Player=null;
+        }
+        internal static bool ClearExpandedContents(PlayerInventoryMenu menu)
+        {
+            Panel panel;
+            if(!Panels.TryGetValue(menu,out panel)||panel.Items==null||panel.Hand==null)return false;
+            // Keep the native content and focus cleanup; the slot callbacks already
+            // resolve the current inventory behaviour when the panel is opened again.
+            SelectedIndex.SetValue(menu,-1);
+            foreach(var slot in panel.Representations)slot.SetItemContentImage(null,true,false,false,false,true);
+            return true;
         }
         private static void WireNavigation(Panel panel)
         {
@@ -130,10 +165,12 @@ namespace TE2_Qol
             panel.OriginalAppearance[slot]=new DeskSlotAppearance(slot);
             panel.DeskAppearance.ApplyTo(slot);
         }
-        private static void Fill(InventoryItem slot,Item item)
+        private static bool Fill(InventoryItem slot,Item item)
         {
+            var button=slot.InteractableElement;bool selectable=button!=null&&button.IsInteractable();
             if(item!=null && item.m_ItemData!=null){slot.SetItemContentImage(item.m_ItemData.m_ItemUIImage,true,true,false,false,true);slot.SetItem(item);}
             else{slot.SetItemContentImage(null,true,true,false,false,true);slot.StopSmoke();}
+            return button!=null&&selectable!=button.IsInteractable();
         }
         private static void Bind(Panel p,InventoryItem slot,int representation,int index)
         {
@@ -147,12 +184,15 @@ namespace TE2_Qol
                 if(index<0)behaviour.OnEquipedItemClicked();else if(!behaviour.OnItemClicked(index))Traverse.Create(p.Menu).Method("InventoryItemClicked",index).GetValue();
             });
         }
-        private static void Reflow(Panel p,bool force)
+        private static bool Reflow(Panel p)
         {
             var root=p.Menu.transform as RectTransform;var l=p.Shell.LayoutBackpack(root,p.Items.Length);Rect area=l.Frame;
-            if(l.Cell<=0f)return;
+            if(l.Cell<=0f)return false;
             string name=p.Player!=null && p.Player.m_CharacterCustomisation!=null?p.Player.m_CharacterCustomisation.m_DisplayName:QolText.N("Text.Map.Key.Players");
-            if(!force && NativeInventoryPanels.Same(area,p.Area)&&NativeInventoryPanels.Same(l.Hand,p.LastHand)&&p.LastStacked==p.Shell.Stacked && p.LastCapacity==p.Items.Length&&p.PlayerName==name&&p.Language==QolText.Language)return;
+            if(p.LastCapacity==p.Items.Length&&p.LastStacked==p.Shell.Stacked&&p.PlayerName==name&&p.Language==QolText.Language
+                &&NativeInventoryPanels.Same(area,p.Layout.Frame)&&NativeInventoryPanels.Same(l.Hand,p.Layout.Hand)
+                &&NativeInventoryPanels.Same(l.Title,p.Layout.Title)&&NativeInventoryPanels.Same(l.Viewport,p.Layout.Viewport)
+                &&Mathf.Abs(l.Cell-p.Layout.Cell)<.01f&&Mathf.Abs(l.Gap-p.Layout.Gap)<.01f)return false;
             NativeInventoryPanels.Place(p.Frame,root,l.Frame);NativeInventoryPanels.Place(p.Background,root,l.Frame);
             NativeInventoryPanels.Place(p.Title.transform as RectTransform,root,l.Title);NativeInventoryPanels.Place(p.Content,root,l.Viewport);
             NativeInventoryPanels.Place(p.HandHost,root,l.Hand);
@@ -162,11 +202,12 @@ namespace TE2_Qol
             NativeTypography.Fit(p.Title,p.TitleFont,false);
             p.Grid.cellSize=new Vector2(l.Cell,l.Cell);p.Grid.spacing=new Vector2(l.Gap,l.Gap);
             p.Grid.ForceRefresh();LayoutRebuilder.ForceRebuildLayoutImmediate(p.Content);
-            p.Area=area;p.LastHand=l.Hand;p.LastStacked=p.Shell.Stacked;p.LastCapacity=p.Items.Length;p.PlayerName=name;p.Language=QolText.Language;
+            p.Layout=l;p.LastStacked=p.Shell.Stacked;p.LastCapacity=p.Items.Length;p.PlayerName=name;p.Language=QolText.Language;
             WireNavigation(p);StorageNavigation.Mark(p.Menu);
             DeskLayout.BackpackChanged(p.Menu);
             Plugin.Log.LogInfo("[inventory] fixed grid rows="+l.Rows+" capacity="+p.Items.Length+" cell="+l.Cell+" frame="+area);
             Plugin.Log.LogInfo("[inventory layout] "+p.Shell.ScreenDiagnostic());
+            return true;
         }
         internal static bool TryGrid(PlayerInventoryMenu menu,RectTransform space,out Rect last,out float cell,out Vector2 gap)
         {
@@ -183,7 +224,7 @@ namespace TE2_Qol
         internal static void Tick(PlayerInventoryMenu menu)
         {
             if(!menu.gameObject.activeInHierarchy)return;
-            Panel p;if(Panels.TryGetValue(menu,out p))Reflow(p,false);
+            Panel p;if(Panels.TryGetValue(menu,out p))Reflow(p);
             else if(Plugin.BackpackCapacity()>CapacityPolicy.Columns)
             {
                 float next;RetryAfter.TryGetValue(menu,out next);
@@ -191,7 +232,7 @@ namespace TE2_Qol
             }
         }
         internal static void RefreshGeometry(PlayerInventoryMenu menu)
-        {Panel panel;if(Panels.TryGetValue(menu,out panel))Reflow(panel,true);StorageNavigation.Mark(menu);}
+        {Panel panel;if(Panels.TryGetValue(menu,out panel))Reflow(panel);StorageNavigation.Mark(menu);}
         internal static bool SideHand(PlayerInventoryMenu menu)
         {Panel panel;return menu!=null&&Panels.TryGetValue(menu,out panel)&&panel.Shell.Stacked;}
         internal static bool Horizontal(PlayerInventoryMenu menu)
@@ -212,6 +253,7 @@ namespace TE2_Qol
         {
             RetryAfter.Remove(menu);
             Panel p;if(!Panels.TryGetValue(menu,out p))return;
+            UnbindPlayer(p);
             p.Shell.RestorePosition();
             foreach(var skin in p.OriginalAppearance.Values)skin.Restore();
             foreach(var slot in menu.GetComponentsInChildren<InventoryItem>(true))slot.transform.SetParent(menu.transform,false);
@@ -221,6 +263,7 @@ namespace TE2_Qol
         }
         internal static void Forget(PlayerInventoryMenu menu)
         {
+            Panel panel;if(Panels.TryGetValue(menu,out panel))UnbindPlayer(panel);
             Panels.Remove(menu);
             RetryAfter.Remove(menu);
         }

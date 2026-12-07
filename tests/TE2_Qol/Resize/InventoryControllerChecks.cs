@@ -72,7 +72,9 @@ static partial class Program
         Check(Calls("TooltipControllerBrowser","CancelUp","Blocks")&&Calls("HudInputIsolationPatches","Guard","BlocksWorld")&&Calls("InventoryDiscardInput","HiddenButtonDown","Blocks"),"HUD and tooltip contexts consume cancel, scene keys and hidden-storage activation");
         Check(Calls("ItemTrackingInput","Tick","TrackedItem"),"controller tracking resolves the tooltip cursor before its underlying inventory anchor");
         Check(Calls("StorageNavigation","OnDisable","Hidden")&&Calls("StorageNavigation","Hidden","Restore")&&Calls("StorageNavigation","OnDestroy","Restore"),"cross-panel links restore when pages hide or QoL unloads");
-        Check(Calls("StorageNavigation","LateUpdate","Nearest")&&Calls("StorageNavigation","LateUpdate","Edge"),"production navigation uses tested spatial edge matching");
+        Check(Calls("StorageNavigation","BuildDestinations","Nearest")&&Calls("StorageNavigation","BuildDestinations","Edge"),"production navigation uses tested spatial edge matching");
+        Check(Calls("StorageNavigation","LateUpdate","SameTargets")&&Calls("StorageNavigation","LateUpdate","BuildDestinations")
+            &&!Calls("StorageNavigation","Hidden","BuildDestinations"),"reopened pages compare their selectable slots and positions before rebuilding destinations");
         Check(Calls("StorageNavigation","LateUpdate","ClearBetween"),"layout changes remove obsolete native links between the two panels before reconnecting");
         Check(Calls("StorageNavigation","Browse","ReadRightStick")&&Calls("StorageNavigation","Browse","WithHand")&&Calls("StorageNavigation","Browse","FocusUi"),"all inventory pages use calibrated stick and hand-aware grid math to focus the owning backpack");
         Check(Calls("StorageNavigationPatches","Shown","Mark")&&Calls("StorageNavigationPatches","Recipes","Mark")&&Calls("QolLayoutRefresh","Reflow","Mark"),"generic game-page show, crafting filter and layout changes invalidate shared navigation");
@@ -96,10 +98,15 @@ static partial class Program
         Check(Calls("ItemTooltipDetails","LateUpdate","DeviceChanged")&&Calls("CraftIngredientNames","LateUpdate","DeviceChanged"),"both tooltip types reflow appended rows when switching device");
         foreach(string method in new[]{"Use","Drop","Block","Interaction"})Check(Calls("HudActionPatches",method,"Reserved"),"scene processing respects native menu shortcut priority: "+method);
         Check(Calls("HudControllerPatches","Update","ConsumesMouse")&&Calls("HudControllerPatches","Update","Advance")&&Calls("HudControllerPatches","Prepare","Advance")&&Calls("InventoryDiscardPatches","HudClick","ConsumesMouse"),"HUD and UI updates prepare quick-use before native equipment processing");
-        Check(Calls("StorageNavigation","LateUpdate","Entrance")&&Calls("ItemActionHints","Measure","PlaceLabel"),"production navigation and additional prompts use the regression-tested entrance and centered row placement");
+        Check(Calls("StorageNavigation","BuildDestinations","Entrance")&&Calls("ItemActionHints","Measure","PlaceLabel"),"production navigation and additional prompts use the regression-tested entrance and centered row placement");
         var preparation=Method("StorageNavigation","Advance").Body.Instructions.Where(i=>i.Operand is MethodReference).Select(i=>(MethodReference)i.Operand).ToList();
         Check(preparation.FindIndex(m=>m.Name=="LateUpdate")>=0&&preparation.FindIndex(m=>m.Name=="LateUpdate")<preparation.FindIndex(m=>m.Name=="Browse"),"invalidated links rebuild before native UI navigation can read them");
-        Check(Calls("InventoryPaging","Apply","WireNavigation")&&Calls("InventoryPaging","WireNavigation","set_selectOnUp"),"every backpack refill restores native top-hand navigation through the layout-aware wiring helper");
+        Check(Calls("InventoryPaging","Apply","RefreshContents")&&Calls("InventoryPaging","RefreshContents","WireNavigation")
+            &&Calls("InventoryPaging","WireNavigation","set_selectOnUp"),"backpack content refresh retains layout-aware hand routing when the layout or selectable slots change");
+        Check(!Calls("InventoryPaging","RefreshContents","Bind")&&!Calls("InventoryPaging","RefreshContents","Expand")
+            &&Calls("PagingPatches","ClearContents","ClearExpandedContents"),"expanded backpack contents can clear and refill without losing the existing slot callbacks");
+        Check(!Calls("NativePocketPreview","Shown","Paint")&&Calls("NpcInspectionPatches","ProjectPockets","Paint")
+            &&Calls("NativePocketPreview","Paint","PrepareSlots")&&!Calls("NativePocketPreview","Paint","WireNavigation"),"read-only pocket contents are filled once and reuse their slot layout");
         Check(Calls("PagingPatches","Populate","Capture")&&Calls("PagingPatches","RestoreFocus","Restore"),"native and expanded population both preserve focus and normalize unselected hand visuals");
         var markMenu=assembly.MainModule.Types.Single(t=>t.Name=="StorageNavigation").Methods.Single(m=>m.Name=="Mark"&&m.Parameters[0].ParameterType.Name=="GameMenuBehaviour");
         Check(markMenu.Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.Name=="Register")&&Calls("StorageNavigation","OnEnable","Register"),"cloned navigation components register their own menu rather than retaining an unregistered shell");

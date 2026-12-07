@@ -13,6 +13,9 @@ namespace TE2_Qol
             internal readonly List<GridState> Grids=new List<GridState>();
             internal readonly Dictionary<Selectable,Navigation> Navigation=new Dictionary<Selectable,Navigation>();
             internal InventoryItem[] Drawer,Hidden;
+            internal InventoryItem[] VisibleDrawer,VisibleHidden;
+            internal int DrawerCount=-1,HiddenCount=-1,LaidOutDrawer=-1,LaidOutHidden=-1;
+            internal DeskPageLayout Layout;
             internal Vector2 Cell,Gap;
             internal Vector2 Gutters;
             internal Rect Header,Title,Area;
@@ -136,9 +139,27 @@ namespace TE2_Qol
             for(int i=0;i<all.Length;i++)all[i].gameObject.SetActive(i<count);
             var items=new InventoryItem[Mathf.Min(count,all.Length)];Array.Copy(all,items,items.Length);return items;
         }
+        private static void PrepareSlots(DeskMenu desk,State state,int drawer,int hidden)
+        {
+            if(state.DrawerCount!=drawer)
+            {
+                state.VisibleDrawer=Resize(desk.m_DrawerParent,drawer);
+                Traverse.Create(desk).Field("m_DrawerItems").SetValue(state.VisibleDrawer);
+                state.DrawerCount=drawer;
+                state.LaidOutDrawer=-1;
+            }
+            if(state.HiddenCount!=hidden)
+            {
+                state.VisibleHidden=Resize(desk.m_HiddenCompartementParent,hidden);
+                Traverse.Create(desk).Field("m_HiddenItems").SetValue(state.VisibleHidden);
+                Traverse.Create(desk).Field("m_HiddenPassThroughNavigations").SetValue(desk.m_HiddenCompartementParent.GetComponentsInChildren<T17_PassThroughNavigation>(true));
+                state.HiddenCount=hidden;
+                state.LaidOutHidden=-1;
+            }
+        }
         internal static void Prepare(DeskMenu desk)
         {
-            Capture(desk);if(!States.ContainsKey(desk))return;
+            Capture(desk);State state;if(!States.TryGetValue(desk,out state))return;
             if(!CanViewHidden(desk))
             {
                 var old=Traverse.Create(desk).Field("m_HiddenCompContainer").GetValue<ItemContainer>();
@@ -151,9 +172,7 @@ namespace TE2_Qol
                 }
             }
             if(!Customized(desk)){Restore(desk);DeskTitleText.Restore(desk);return;}
-            Traverse.Create(desk).Field("m_DrawerItems").SetValue(Resize(desk.m_DrawerParent,Plugin.DrawerCapacity()));
-            Traverse.Create(desk).Field("m_HiddenItems").SetValue(Resize(desk.m_HiddenCompartementParent,CanViewHidden(desk)?Plugin.HiddenCapacity():0));
-            Traverse.Create(desk).Field("m_HiddenPassThroughNavigations").SetValue(desk.m_HiddenCompartementParent.GetComponentsInChildren<T17_PassThroughNavigation>(true));
+            PrepareSlots(desk,state,Plugin.DrawerCapacity(),CanViewHidden(desk)?Plugin.HiddenCapacity():0);
         }
         internal static void Restore(DeskMenu desk)
         {
@@ -164,11 +183,11 @@ namespace TE2_Qol
                 foreach(var grid in s.Grids)grid.Restore();
                 foreach(var item in s.Navigation)if(item.Key!=null)item.Key.navigation=item.Value;
                 s.Modified=false;
+                s.LaidOutDrawer=s.LaidOutHidden=-1;
             }
-            var da=Resize(desk.m_DrawerParent,s.Drawer.Length);var hi=Resize(desk.m_HiddenCompartementParent,s.Hidden.Length);
-            Traverse.Create(desk).Field("m_DrawerItems").SetValue(da);Traverse.Create(desk).Field("m_HiddenItems").SetValue(hi);
-            desk.m_DrawerParent.SetActive(true);
-            desk.m_HiddenCompartementParent.SetActive(IsOwn(desk));
+            PrepareSlots(desk,s,s.Drawer.Length,s.Hidden.Length);
+            SetVisible(desk.m_DrawerParent,true);
+            SetVisible(desk.m_HiddenCompartementParent,IsOwn(desk));
             desk.m_TopSelectable=s.Top;desk.m_LeftSelectable=s.Left;desk.m_RightSelectable=s.Right;desk.m_BottomSelectable=s.Bottom;
             var splitter=desk.transform.Find("TabSplitter");if(splitter!=null)splitter.GetComponent<T17Image>().sprite=s.Splitter;
         }
@@ -190,21 +209,14 @@ namespace TE2_Qol
                 layout=DeskPageLayout.AlignCombined(Rect.MinMaxRect(header.xMin,area.yMin,header.xMax,header.yMax),header.height,s.Cell,s.Gap,bagCell,bagGap,shownDrawer,shownHidden,last.yMin,gutters.x,gutters.y);
             if(CapacityPolicy.NativeDesk(drawer,concealed)&&!layout.Aligned)
             {Restore(desk);DeskTitleText.Restore(desk);return;}
-            if(shownDrawer>0)LayoutSection(desk,desk.m_DrawerParent,s,layout.DrawerHeader,layout.DrawerGrid,layout.Cell,layout.Gap);
-            if(shownHidden>0)LayoutSection(desk,desk.m_HiddenCompartementParent,s,layout.HiddenHeader,layout.HiddenGrid,layout.Cell,layout.Gap);
-            desk.m_DrawerParent.SetActive(shownDrawer>0);desk.m_HiddenCompartementParent.SetActive(shownHidden>0);
-            var da=Traverse.Create(desk).Field("m_DrawerItems").GetValue<InventoryItem[]>();
-            var hi=Traverse.Create(desk).Field("m_HiddenItems").GetValue<InventoryItem[]>();
-            var visible=new List<InventoryItem>();if(shownDrawer>0)visible.AddRange(da);if(shownHidden>0)visible.AddRange(hi);
-            var selected=visible.ToArray();
-            desk.m_TopSelectable=null;desk.m_LeftSelectable=null;desk.m_RightSelectable=null;desk.m_BottomSelectable=null;
-            if(selected.Length>0)
+            SetVisible(desk.m_DrawerParent,shownDrawer>0);SetVisible(desk.m_HiddenCompartementParent,shownHidden>0);
+            if(s.LaidOutDrawer!=shownDrawer||s.LaidOutHidden!=shownHidden||!s.Layout.SameGeometry(layout))
             {
-                desk.m_TopSelectable=selected[0].InteractableElement;desk.m_LeftSelectable=selected[0].InteractableElement;
-                desk.m_RightSelectable=selected[Mathf.Min(CapacityPolicy.Columns,selected.Length)-1].InteractableElement;
-                desk.m_BottomSelectable=selected[Mathf.Max(0,selected.Length-CapacityPolicy.Columns)].InteractableElement;
+                if(shownDrawer>0)LayoutSection(desk,desk.m_DrawerParent,s,layout.DrawerHeader,layout.DrawerGrid,layout.Cell,layout.Gap);
+                if(shownHidden>0)LayoutSection(desk,desk.m_HiddenCompartementParent,s,layout.HiddenHeader,layout.HiddenGrid,layout.Cell,layout.Gap);
+                s.Layout=layout;s.LaidOutDrawer=shownDrawer;s.LaidOutHidden=shownHidden;
             }
-            if(shownDrawer>0&&shownHidden>0)ConnectSections(da,hi);
+            SetNavigationEdges(desk,s,shownDrawer,shownHidden);
             var split=desk.transform.Find("TabSplitter");
             if(split!=null)
             {
@@ -223,6 +235,17 @@ namespace TE2_Qol
             }
             else if(desk.m_MenuBody!=null)DeskTitleText.Apply(desk,desk.MenuName);
         }
+        private static void SetVisible(GameObject section,bool visible)
+        {if(section.activeSelf!=visible)section.SetActive(visible);}
+        private static void SetNavigationEdges(DeskMenu desk,State state,int drawer,int hidden)
+        {
+            var first=drawer>0?state.VisibleDrawer:state.VisibleHidden;
+            var last=hidden>0?state.VisibleHidden:state.VisibleDrawer;
+            desk.m_TopSelectable=desk.m_LeftSelectable=first.Length>0&&(drawer>0||hidden>0)?first[0].InteractableElement:null;
+            desk.m_RightSelectable=desk.m_TopSelectable!=null?first[Mathf.Min(CapacityPolicy.Columns,first.Length)-1].InteractableElement:null;
+            desk.m_BottomSelectable=desk.m_TopSelectable!=null&&last.Length>0?last[Mathf.Max(0,last.Length-CapacityPolicy.Columns)].InteractableElement:null;
+            if(drawer>0&&hidden>0)ConnectSections(state.VisibleDrawer,state.VisibleHidden);
+        }
         private static void ConnectSections(InventoryItem[] drawer,InventoryItem[] hidden)
         {
             int bottom=Mathf.Max(0,drawer.Length-CapacityPolicy.Columns);
@@ -230,8 +253,8 @@ namespace TE2_Qol
             {
                 var above=drawer[bottom+i].InteractableElement;var below=hidden[i].InteractableElement;
                 if(above==null||below==null)continue;
-                var nav=above.navigation;nav.selectOnDown=below;above.navigation=nav;
-                nav=below.navigation;nav.selectOnUp=above;below.navigation=nav;
+                var nav=above.navigation;if(nav.selectOnDown!=below){nav.selectOnDown=below;above.navigation=nav;}
+                nav=below.navigation;if(nav.selectOnUp!=above){nav.selectOnUp=above;below.navigation=nav;}
             }
         }
         private static void LayoutSection(DeskMenu desk,GameObject section,State s,Rect header,Rect gridArea,float cell,Vector2 gap)
@@ -369,7 +392,7 @@ namespace TE2_Qol
             desk.PopulateHiddenCompartementWithItemContainer(ref container,true);
             desk.GetHiddenCompInventoryBehaviour().SetItemContainerLinks(container,info.m_PlayerItemContainer,info.m_Player);
             if(info.m_PlayerInventoryMenu!=null)info.m_PlayerInventoryMenu.SetAlternateHiddenContainer(ref container);
-            DeskLayout.Apply(desk,"show");
+            // The populate postfix has already applied the layout for this page.
             // 克隆的 Animator 也可能在激活时进入 Smoke 默认状态，切页时直接展示内容。
             foreach(var slot in desk.GetComponentsInChildren<InventoryItem>(true))slot.StopSmoke();
         }

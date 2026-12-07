@@ -26,7 +26,8 @@ try {
  Write-Output 'PASS broad tracking reads existing desks, NPC pockets and actual merchant stock without moving items'
  $shown=Method 'NativePocketPreview' 'Shown';$paint=Method 'NativePocketPreview' 'Paint'
  if(!(Calls $shown 'BaseInventoryBehaviour' 'SetItemClickToNothing')){throw 'Pocket preview must disable taking items'}
- if(!(Calls $paint 'NpcPocketContents' 'Read') -or !(Calls $paint 'SlotExpander' 'Expand')){throw 'Preview must include ordinary pocket slots only'}
+ if(!(Calls $paint 'NpcPocketContents' 'Read') -or !(Calls $paint 'NativePocketPreview' 'PrepareSlots') -or
+    !(Calls (Method 'NativePocketPreview' 'PrepareSlots') 'SlotExpander' 'Expand')){throw 'Preview must populate ordinary pocket contents in reusable slots'}
  foreach($name in @('PreviewReadOnly','NotLooting','ItemClick','HiddenClick','HeldClick')){
   if(!(Method 'NpcInspectionPatches' $name)){throw "Missing read-only preview guard $name"}
  }

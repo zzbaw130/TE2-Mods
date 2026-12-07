@@ -74,26 +74,33 @@ namespace TE2_Qol
         internal void Populate(CraftingMenu menu)
         {
             _menu=menu;BindPlayer();
-            _slots=Traverse.Create(menu).Field("m_RecipeSlots").GetValue<InventoryItem[]>();
-            if(_slots==null)return;
-            _recipeIndices=new int[_slots.Length];_tints=new CraftRecipeTint[_slots.Length];
+            var slots=Traverse.Create(menu).Field("m_RecipeSlots").GetValue<InventoryItem[]>();
+            if(slots==null){_slots=null;return;}
+            if(_slots!=slots)
+            {
+                _slots=slots;_recipeIndices=new int[slots.Length];_tints=new CraftRecipeTint[slots.Length];
+            }
             var manager=CraftManager.GetInstance();if(manager==null)return;
             var recipes=manager.GetCurrentRecipes();
             for(int i=0;i<_slots.Length;i++)
             {
-                var slot=_slots[i];_recipeIndices[i]=-1;if(slot==null)continue;
+                var slot=_slots[i];_recipeIndices[i]=-1;if(slot==null){_tints[i]=null;continue;}
                 if(slot.m_ContentObject!=null&&!_nativeColors.ContainsKey(slot.m_ContentObject))_nativeColors[slot.m_ContentObject]=slot.m_ContentObject.color;
-                var button=slot.InteractableElement;if(button==null)continue;
-                var tint=button.GetComponent<CraftRecipeTint>();
-                if(tint==null)tint=button.gameObject.AddComponent<CraftRecipeTint>();
-                tint.Initialize(slot);_tints[i]=tint;
+                var button=slot.InteractableElement;if(button==null){_tints[i]=null;continue;}
+                var tint=_tints[i];
+                if(tint==null||tint.gameObject!=button.gameObject)
+                {
+                    tint=button.GetComponent<CraftRecipeTint>();
+                    if(tint==null)tint=button.gameObject.AddComponent<CraftRecipeTint>();
+                    _tints[i]=tint;
+                }
+                tint.Initialize(slot);
                 slot.ResetBackgroundColor();
                 int recipeIndex=Traverse.Create(slot).Field("m_IndexOfRepresentation").GetValue<int>();
                 if(slot.LinkedItemDataID<0||slot.m_ContentObject==null||slot.m_ContentObject.sprite==null
                     ||recipeIndex<0||recipeIndex>=recipes.Count||recipes[recipeIndex]==null
                     ||recipes[recipeIndex].m_Product==null||recipes[recipeIndex].m_Product.m_ItemDataID!=slot.LinkedItemDataID)
                 {tint.SetEligible(false,menu.CachedEventSystem);continue;}
-                var recipe=recipes[recipeIndex];
                 _recipeIndices[i]=recipeIndex;
             }
             _dirty=true;RefreshAvailability();

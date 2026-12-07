@@ -256,6 +256,8 @@ bool save=Cfg.SaveOnConfigSet;Cfg.SaveOnConfigSet=false;
             if(DeskLayout.IsOwn(__instance)&&container!=null)container.m_MaxSize=Plugin.DrawerCapacity();
             DeskLayout.Prepare(__instance);
         }
+        [HarmonyPostfix,HarmonyPatch(typeof(DeskMenu),"PopulateDrawerWithItemContainer")]
+        private static void DrawerAfter(DeskMenu __instance){StorageNavigation.Mark(__instance);}
         [HarmonyPrefix,HarmonyPatch(typeof(DeskMenu),"PopulateHiddenCompartementWithItemContainer")]
         private static void Hidden(DeskMenu __instance,ref ItemContainer container)
         {
@@ -284,6 +286,8 @@ bool save=Cfg.SaveOnConfigSet;Cfg.SaveOnConfigSet=false;
         }
         [HarmonyPostfix,HarmonyPatch(typeof(PlayerInventoryMenu),"PopulateWithItemContainer")]
         private static void RestoreFocus(InventoryRefreshFocus __state){if(__state!=null)__state.Restore();}
+        [HarmonyPrefix,HarmonyPatch(typeof(PlayerInventoryMenu),"ClearInventoryData")]
+        private static bool ClearContents(PlayerInventoryMenu __instance){return !InventoryPaging.ClearExpandedContents(__instance);}
         [HarmonyPostfix,HarmonyPatch(typeof(PlayerInventoryMenu),"Update")]
         private static void UpdateMenu(PlayerInventoryMenu __instance){InventoryPaging.Tick(__instance);}
         [HarmonyPostfix,HarmonyPatch(typeof(PlayerInventoryMenu),"Hide")]

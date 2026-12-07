@@ -8,6 +8,12 @@ namespace TE2_Qol
         internal float Cell;
         internal Vector2 Gap;
         internal bool Aligned;
+        internal bool SameGeometry(DeskPageLayout other)
+        {
+            return Aligned==other.Aligned&&Math.Abs(Cell-other.Cell)<.01f&&(Gap-other.Gap).sqrMagnitude<.01f
+                &&NativeInventoryPanels.Same(DrawerHeader,other.DrawerHeader)&&NativeInventoryPanels.Same(DrawerGrid,other.DrawerGrid)
+                &&NativeInventoryPanels.Same(HiddenHeader,other.HiddenHeader)&&NativeInventoryPanels.Same(HiddenGrid,other.HiddenGrid);
+        }
         internal static DeskPageLayout AlignCombined(Rect frame,float headerHeight,Vector2 nativeCell,Vector2 nativeGap,float bagCell,Vector2 rowGap,int drawer,int hidden,float bottom,float headerGap=-1f,float sectionGap=-1f)
         {
             headerGap=headerGap<0f?nativeGap.y:headerGap;sectionGap=sectionGap<0f?nativeGap.y:sectionGap;

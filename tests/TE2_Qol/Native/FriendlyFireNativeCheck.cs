@@ -49,16 +49,19 @@ class FriendlyFireNativeCheck
   var harmony=new Harmony("TE2_Qol.offline-ui-check");
   var hud=asm.GetType("TE2_Qol.HudVisibilityPatches",true);
   var map=asm.GetType("TE2_Qol.MapNameControls",true);
+  var navigation=asm.GetType("TE2_Qol.StorageNavigation",true);
   // Force the production delegates to bind against the actual private Unity game fields.
   System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(hud.TypeHandle);
   System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(map.TypeHandle);
-  foreach(var entry in new[]{new { Type=hud, Count=4 },new { Type=asm.GetType("TE2_Qol.UiPatches",true), Count=12 }})
+  System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(navigation.TypeHandle);
+  foreach(var entry in new[]{new { Type=hud, Count=4 },new { Type=asm.GetType("TE2_Qol.UiPatches",true), Count=13 },
+    new { Type=asm.GetType("TE2_Qol.PagingPatches",true), Count=8 },new { Type=asm.GetType("TE2_Qol.NpcInspectionPatches",true), Count=16 }})
   {
    var processor=harmony.CreateClassProcessor(entry.Type,true);
    var patches=(System.Collections.ICollection)processor.GetType().GetField("patchMethods",BindingFlags.NonPublic|BindingFlags.Instance).GetValue(processor);
    if(patches.Count!=entry.Count)throw new Exception("Unexpected "+entry.Type.Name+" patch count: "+patches.Count);
   }
-  Console.WriteLine("PASS actual game/Harmony HUD and map field bindings and UI patch discovery. No Unity detours or gameplay executed.");
+  Console.WriteLine("PASS actual game/Harmony HUD, map and navigation field bindings and UI patch discovery. No Unity detours or gameplay executed.");
   return 0;
  }
 }

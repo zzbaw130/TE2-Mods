@@ -29,6 +29,8 @@ static partial class Program
         const float cell=122,gap=8;
         var frame=new Rect(0,0,772,660);var nativeCell=new Vector2(cell,cell);var nativeGap=new Vector2(gap,gap);
         var spacious=DeskPageLayout.Calculate(frame,36,nativeCell,nativeGap,6,12,48,32);
+        Check(spacious.SameGeometry(DeskPageLayout.Calculate(frame,36,nativeCell,nativeGap,6,12,48,32)),"identical desks can reuse the same visible grid geometry");
+        Check(!spacious.SameGeometry(DeskPageLayout.Calculate(frame,36,nativeCell,nativeGap,6,0,48,32)),"losing access to the hidden section invalidates the desk geometry");
         Check(spacious.Cell==cell&&Math.Abs(spacious.DrawerHeader.yMin-spacious.DrawerGrid.yMax-48)<.01f,"custom desk retains native label clearance and full cell size");
         Check(Math.Abs(spacious.DrawerGrid.yMin-spacious.HiddenHeader.yMax-32)<.01f&&Math.Abs(spacious.HiddenHeader.yMin-spacious.HiddenGrid.yMax-48)<.01f,"hidden section retains native section and label spacing");
         var matching=DeskPageLayout.AlignCombined(frame,36,nativeCell,nativeGap,cell,nativeGap,6,12,spacious.HiddenGrid.yMin,48,32);

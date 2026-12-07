@@ -13,6 +13,7 @@ namespace TE2_Qol
         private void OnDestroy(){Active.Remove(this);}
         private JournalFavoursMenu _menu;
         private FavourListItem[] _native;
+        private FavourListItem[] _expanded;
         private RectState[] _states;
         private FavourListItem _extra;
         private ObjectiveTree _listedTree;
@@ -21,10 +22,12 @@ namespace TE2_Qol
         private T17Text _description;
         private ScrollRect _scroll;
         private Vector2 _descriptionSize;
+        private bool _layoutExpanded;
+        private Rect _listArea;
         internal void RefreshGeometry()
         {
             float scroll=_scroll!=null?_scroll.verticalNormalizedPosition:1f;
-            bool selected=_selected;Prepare();_selected=selected;
+            bool selected=_selected;Prepare(true);_selected=selected;
             if(_viewport!=null&&_menu.m_QuestDescriptionText!=null)
                 new RectState(_menu.m_QuestDescriptionText.rectTransform).CopyLayoutTo(_viewport);
             _descriptionSize=Vector2.zero;Refresh();
@@ -46,46 +49,60 @@ namespace TE2_Qol
             if(view==null){view=menu.gameObject.AddComponent<TrackingJournalView>();view._menu=menu;}
             return view;
         }
-        internal void Prepare()
+        internal void Prepare(bool geometryChanged=false)
         {
             StorageNavigation.Mark(_menu);
             ShowDescription(false);
             if(_native==null)
             {
                 _native=Traverse.Create(_menu).Field("m_FavourListItems").GetValue<FavourListItem[]>();
-                if(_native==null)_native=_menu.m_FavourListParent.GetComponentsInChildren<FavourListItem>(true);
+                if(_native==null)
+                {
+                    _native=_menu.m_FavourListParent.GetComponentsInChildren<FavourListItem>(true);
+                    Traverse.Create(_menu).Field("m_FavourListItems").SetValue(_native);
+                }
                 _states=new RectState[_native.Length];
                 for(int i=0;i<_native.Length;i++)_states[i]=new RectState(_native[i].transform as RectTransform);
             }
             if(_native.Length==0)return;
-            foreach(var state in _states)state.CopyLayoutTo(state.Target);
             var tracker=DeskItemTracker.For(_menu.CurrentGamePlayer);
-            List<ObjectiveTree> trees;ObjectiveManager.GetInstance().GetTrees(_menu.CurrentGamePlayer,out trees,true);
-            int count=0;
-            if(trees!=null)foreach(var tree in trees)
-                if(tree!=null&&tree.m_bShowInJournal&&tree.MainBranch.GetBranchStatus()!=ObjectiveStatus.Canceled&&tree.MainBranch.GetQuestDescription()!=null)count++;
-            bool expand=tracker!=null&&tracker.Tree!=null&&count>=_native.Length;
+            bool expand=false;
+            if(tracker!=null&&tracker.Tree!=null)
+            {
+                List<ObjectiveTree> trees;ObjectiveManager.GetInstance().GetTrees(_menu.CurrentGamePlayer,out trees,true);
+                int count=0;
+                if(trees!=null)foreach(var tree in trees)
+                    if(tree!=null&&tree.m_bShowInJournal&&tree.MainBranch.GetBranchStatus()!=ObjectiveStatus.Canceled
+                        &&tree.MainBranch.GetQuestDescription()!=null&&++count>=_native.Length){expand=true;break;}
+            }
             if(!expand)
             {
+                if(!_layoutExpanded)return;
+                foreach(var state in _states)state.CopyLayoutTo(state.Target);
                 if(_extra!=null)_extra.gameObject.SetActive(false);
+                _layoutExpanded=false;
                 Traverse.Create(_menu).Field("m_FavourListItems").SetValue(_native);return;
             }
+            var parent=_native[0].transform.parent as RectTransform;
+            if(!geometryChanged&&_layoutExpanded&&_extra!=null&&NativeInventoryPanels.Same(parent.rect,_listArea))return;
+            foreach(var state in _states)state.CopyLayoutTo(state.Target);
             if(_extra==null)
             {
                 _extra=UnityEngine.Object.Instantiate(_native[_native.Length-1],_native[0].transform.parent);
                 _extra.name="TE2_CollectionJournalEntry";
+                _expanded=new FavourListItem[_native.Length+1];Array.Copy(_native,_expanded,_native.Length);
+                _expanded[_expanded.Length-1]=_extra;
             }
-            var all=new FavourListItem[_native.Length+1];Array.Copy(_native,all,_native.Length);all[all.Length-1]=_extra;
-            var parent=_native[0].transform.parent as RectTransform;
             Rect first=NativeInventoryPanels.BoundsIn(parent,_native[0].transform as RectTransform);
             Rect last=NativeInventoryPanels.BoundsIn(parent,_native[_native.Length-1].transform as RectTransform);
             float span=first.yMax-last.yMin;
             float gap=_native.Length>1?(first.yMin-NativeInventoryPanels.BoundsIn(parent,_native[1].transform as RectTransform).yMax):0f;
-            float scale=span/(all.Length*first.height+(all.Length-1)*gap);
-            for(int i=0;i<all.Length;i++)
-                NativeInventoryPanels.Place(all[i].transform as RectTransform,parent,
+            float scale=span/(_expanded.Length*first.height+(_expanded.Length-1)*gap);
+            for(int i=0;i<_expanded.Length;i++)
+                NativeInventoryPanels.Place(_expanded[i].transform as RectTransform,parent,
                     new Rect(first.xMin,first.yMax-(i+1)*first.height*scale-i*gap*scale,first.width,first.height*scale));
-            Traverse.Create(_menu).Field("m_FavourListItems").SetValue(all);
+            Traverse.Create(_menu).Field("m_FavourListItems").SetValue(_expanded);
+            _listArea=parent.rect;_layoutExpanded=true;
         }
         internal void Populated()
         {

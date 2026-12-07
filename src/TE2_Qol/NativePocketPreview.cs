@@ -11,6 +11,9 @@ namespace TE2_Qol
     public sealed class NativePocketPreview:MonoBehaviour
     {
         private static readonly FieldInfo Information=AccessTools.Field(typeof(GameMenuBehaviour),"m_GameMenuInformation");
+        private static readonly FieldInfo PocketItems=AccessTools.Field(typeof(LootingMenu),"m_PocketItems");
+        private static readonly FieldInfo ItemContainerField=AccessTools.Field(typeof(LootingMenu),"m_ItemContainer");
+        private static readonly FieldInfo CraftingSources=AccessTools.Field(typeof(LootingMenu),"m_CraftingContainerSources");
         private static readonly FieldInfo[] PackFields={AccessTools.Field(typeof(BaseInventoryBehaviour),"m_CurrentItemClickAction"),
             AccessTools.Field(typeof(BaseInventoryBehaviour),"m_ItemContainer"),AccessTools.Field(typeof(BaseInventoryBehaviour),"m_OtherItemContainer"),
             AccessTools.Field(typeof(BaseInventoryBehaviour),"m_InteractingPlayer")};
@@ -20,9 +23,12 @@ namespace TE2_Qol
         private Player _player;
         private ItemContainer _container;
         private BaseInventoryBehaviour _pack;
-        private object[] _previousPackState;
+        private readonly object[] _previousPackState=new object[PackFields.Length];
+        private InventoryItem[] _slots,_visible;
+        private T17GridLayoutGroup _grid;
         internal void RefreshGeometry()
         {
+            if(_grid!=null)_grid.resizeToFitChildren=true;
             if(_menu==null||!gameObject.activeInHierarchy)return;
             NpcTalkPages.MatchTabFrame(_menu);
             foreach(var grid in _menu.GetComponentsInChildren<T17GridLayoutGroup>(true))grid.ForceRefresh();
@@ -32,50 +38,77 @@ namespace TE2_Qol
         {
             _menu=menu;var info=(GameMenuBehaviour.GameMenuInformation)Information.GetValue(menu);
             _pack=info.m_PlayerInventoryBehaviour;
-            if(_pack!=null){_previousPackState=new object[PackFields.Length];for(int i=0;i<PackFields.Length;i++)_previousPackState[i]=PackFields[i].GetValue(_pack);}
+            if(_pack!=null)for(int i=0;i<PackFields.Length;i++)_previousPackState[i]=PackFields[i].GetValue(_pack);
         }
         internal void Shown(LootingMenu menu)
         {
             _menu=menu;var info=(GameMenuBehaviour.GameMenuInformation)Information.GetValue(menu);
             NpcTalkPages.MatchTabFrame(menu);
             _player=info.m_Player;_container=info.m_MenuRepresentativeContainer;
-            if(_pack!=null&&_previousPackState!=null)for(int i=0;i<PackFields.Length;i++)PackFields[i].SetValue(_pack,_previousPackState[i]);
+            if(_pack!=null)for(int i=0;i<PackFields.Length;i++)PackFields[i].SetValue(_pack,_previousPackState[i]);
             if(_player!=null)Open[_player]=this;
             var inventory=menu.GetPocketInventoryBehaviour();
             if(inventory!=null){inventory.SetItemClickToNothing();inventory.SetItemContainerLinks(_container,null,_player);}
-            Paint(_container);
             var owner=_container!=null?_container.GetCharacterOwner():null;
             menu.SetMenuName(QolText.Owned("Text.Looting.Pockets",owner!=null&&owner.m_CharacterCustomisation!=null?owner.m_CharacterCustomisation.m_DisplayName:"NPC"),false);
             if(_player!=null&&owner!=null)NpcPocketKnowledge.Reveal(_player,owner);
         }
-        internal void Paint(ItemContainer container)
+        internal void Paint(LootingMenu menu,ItemContainer container)
         {
-            if(_menu==null)_menu=GetComponent<LootingMenu>();if(_menu==null||_menu.m_PocketsParent==null)return;
+            _menu=menu;
+            ItemContainerField.SetValue(menu,container);
+            var sources=(List<ItemContainer>)CraftingSources.GetValue(menu);
+            sources.Clear();
+            if(menu.CurrentGamePlayer!=null)sources.Add(menu.CurrentGamePlayer.m_ItemContainer);
+            if(menu.m_PocketsParent==null)return;
             NpcPocketContents.Read(container,_items);
-            var sources=Traverse.Create(_menu).Field("m_CraftingContainerSources").GetValue<List<ItemContainer>>();
-            if(sources!=null)sources.Remove(container);
-            var root=_menu.m_PocketsParent.transform;
-            SlotExpander.Expand(root,Math.Max(CapacityPolicy.Columns,_items.Count),"npc pocket preview");
-            var slots=root.GetComponentsInChildren<InventoryItem>(true);
-            var grid=root.GetComponentInChildren<T17GridLayoutGroup>(true);
-            if(grid!=null)
+            int count=Math.Max(CapacityPolicy.Columns,_items.Count);
+            bool changed=PrepareSlots(menu.m_PocketsParent.transform,count);
+            for(int i=0;i<_visible.Length;i++)
             {
-                grid.constraint=T17GridLayoutGroup.Constraint.FixedColumnCount;grid.constraintCount=CapacityPolicy.Columns;
-                grid.resizeToFitChildren=true;
+                var slot=_visible[i];var button=slot.InteractableElement;
+                bool selectable=button!=null&&button.IsInteractable();
+                var item=i<_items.Count?_items[i]:null;
+                slot.SetItemContentImage(item!=null&&item.m_ItemData!=null?item.m_ItemData.m_ItemUIImage:null,true,true,false,false,true);
+                if(item!=null)slot.SetItem(item);
+                slot.SetIndexOfRepresentation(i);slot.StopSmoke();
+                changed|=button!=null&&selectable!=button.IsInteractable();
             }
+            if(changed)StorageNavigation.Mark(menu);
+        }
+        private bool PrepareSlots(Transform root,int count)
+        {
+            if(_slots==null)_slots=root.GetComponentsInChildren<InventoryItem>(true);
+            int initialized=_visible!=null?_slots.Length:0;
+            if(_slots.Length<count&&_slots.Length>0)
+            {
+                SlotExpander.Expand(root,count,"npc pocket preview",_slots[_slots.Length-1]);
+                _slots=root.GetComponentsInChildren<InventoryItem>(true);
+            }
+            int visible=Math.Min(count,_slots.Length);
+            if(_visible!=null&&_visible.Length==visible)return false;
             var setup=new InventoryItem.ContainerSetup{m_DefaultContainerSetup=T17ItemTooltip.DisplaySetups.NoButtons,
                 m_PrimaryInputText=string.Empty,m_SecondaryInputText=string.Empty,m_CancelInputText=string.Empty};
-            for(int i=0;i<slots.Length;i++)
+            for(int i=0;i<_slots.Length;i++)
             {
-                var slot=slots[i];slot.gameObject.SetActive(i<Math.Max(CapacityPolicy.Columns,_items.Count));
-                var item=i<_items.Count?_items[i]:null;
-                slot.ChangeDisplaySetup(setup);slot.SetItemContentImage(item!=null&&item.m_ItemData!=null?item.m_ItemData.m_ItemUIImage:null,true,true,false,false,true);
-                if(item!=null)slot.SetItem(item);slot.SetIndexOfRepresentation(i);slot.StopSmoke();
-                if(slot.InteractableElement!=null)slot.InteractableElement.onClick.RemoveAllListeners();
+                var slot=_slots[i];bool shown=i<visible;
+                if(i>=initialized)
+                {
+                    slot.ChangeDisplaySetup(setup);
+                    if(slot.InteractableElement!=null)slot.InteractableElement.onClick.RemoveAllListeners();
+                }
+                if(slot.gameObject.activeSelf!=shown)slot.gameObject.SetActive(shown);
+                if(!shown)slot.SetItemContentImage(null,true,true,false,false,true);
             }
-            var visible=new InventoryItem[Math.Min(slots.Length,Math.Max(CapacityPolicy.Columns,_items.Count))];
-            Array.Copy(slots,visible,visible.Length);Traverse.Create(_menu).Field("m_PocketItems").SetValue(visible);
-            UiFactory.WireNavigation(visible,CapacityPolicy.Columns);if(grid!=null)grid.ForceRefresh();
+            _visible=new InventoryItem[visible];Array.Copy(_slots,_visible,visible);
+            PocketItems.SetValue(_menu,_visible);UiFactory.WireNavigation(_visible,CapacityPolicy.Columns);
+            if(_grid==null)_grid=root.GetComponentInChildren<T17GridLayoutGroup>(true);
+            if(_grid!=null)
+            {
+                _grid.constraint=T17GridLayoutGroup.Constraint.FixedColumnCount;_grid.constraintCount=CapacityPolicy.Columns;
+                _grid.resizeToFitChildren=true;_grid.ForceRefresh();
+            }
+            return true;
         }
         internal static bool IsOpen(Player player)
         {NativePocketPreview view;return player!=null&&Open.TryGetValue(player,out view)&&view!=null&&view.gameObject.activeInHierarchy;}

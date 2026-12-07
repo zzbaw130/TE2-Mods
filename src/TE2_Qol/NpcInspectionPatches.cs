@@ -72,9 +72,14 @@ namespace TE2_Qol
         [HarmonyPostfix,HarmonyPatch(typeof(LootingMenu),"Show")]
         private static void PreviewShown(LootingMenu __instance,bool __result)
         {var preview=__instance.GetComponent<NativePocketPreview>();if(__result&&preview!=null)preview.Shown(__instance);}
-        [HarmonyPostfix,HarmonyPatch(typeof(LootingMenu),"PopulatePocketsWithItemContainer")]
-        private static void ProjectPockets(LootingMenu __instance,ItemContainer container)
-        {var preview=__instance.GetComponent<NativePocketPreview>();if(preview!=null)preview.Paint(container);}
+        [HarmonyPrefix,HarmonyPatch(typeof(LootingMenu),"PopulatePocketsWithItemContainer")]
+        private static bool ProjectPockets(LootingMenu __instance,ItemContainer container)
+        {
+            var preview=__instance.GetComponent<NativePocketPreview>();
+            if(preview==null)return true;
+            preview.Paint(__instance,container);
+            return false;
+        }
         [HarmonyPrefix,HarmonyPatch(typeof(LootingMenu),"Update")]
         private static bool PreviewReadOnly(LootingMenu __instance)
         {return __instance.GetComponent<NativePocketPreview>()==null;}
