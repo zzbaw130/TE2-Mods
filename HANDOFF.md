@@ -1,6 +1,6 @@
 # The Escapists 2 模组开发交接
 
-最新执行状态：2026-12-08 QoL背包HUD改为轮询独立管理焦点，已构建验证并准备发行，游戏运行中暂未安装；ModMenu 2.0.0、QoL 1.46.0，详见文末最新记录。前文旧状态表仅保留历史，不代表当前安装版本。
+最新执行状态：2026-12-08 QoL背包HUD改为轮询独立管理焦点，已构建验证并安装；ModMenu 2.0.0、QoL 1.46.0，详见文末最新记录。前文旧状态表仅保留历史，不代表当前安装版本。
 
 更新：2026-12-08（Asia/Shanghai）。当前发布规则以第3、24节及AGENTS.md为准；第10—23节保留历史经过，其中旧打包、Nexus、模板补齐及旧命令均已废止。本文件按当前状态重新整理，替代早期互相覆盖的历史章节。Codex 后续项目根目录直接使用 `D:\Escapists2Mod`。
 
@@ -1094,3 +1094,5 @@ Release构建0警告0错误；Tooltip57项直接执行生产浏览器/输入隔�
 - QoL JSON仅删除原有单条nativeInputs声明，逐结构核对其余settings/actions/本地化/迁移与be4eaea完全一致。ModMenu通用原生路由、DLL和SDK示例保留，仅修订SDK说明，区分QoL自身HUD选择与通用声明示例。累计QoL changenote合并HUD左杆不再同时切换物品，保留全部既有未上传记录。
 - 验证：QoL Release零警告零错误，关闭TE2StageGameMod以免发行重建覆盖手改文件。新生产HUD清理/快照行为24项、既有生产同屏快照/容量/刷新/复制/布局1163项、控制器导航/手势/正式DLL接线125项、物品提示业务100项、ModMenu声明加载/生命周期61项、通用native policy31项，共1504项相关检查通过。新增6/12/18格检查覆盖隐藏克隆、根之外手持位、重复清理、不污染原快照、复制前恢复/复制后清理及无关格子不变；IL确认右杆/肩键直接计算并FocusUi，打开页面背包仍接原生方向连接。未启动Unity或进行真手柄测试。
 - 发行准备：只更新release/steam中的QoL DLL、QoL JSON和ModMenu SDK README三份文件，源码/发行逐字节一致，仅对应两项mock updated变化。安装保护元数据位于忽略的work/TE2_Qol/hud-navigation/install-state.json，仅保存本轮3份游戏目标的大小/修改时间，不包含个人配置或备份。准备时游戏仍运行（38100），未写游戏文件，未启动/结束游戏。用户已收到退出提示；退出后运行python work/TE2_Qol/hud-navigation/install.py --install，重新校验游戏未运行、目标无新编辑，再仅安装上述3份文件，并逐字节保护CFG/绑定、无关声明、GlobalSave/自动Backup和ModMenu DLL。未上传或推送。
+
+- 安装完成（用户回复已退出后）：确认游戏进程关闭，目标文件大小/修改时间及原有JSON/SDK内容与准备时基线一致，没有额外手动修改。由发行目录只安装QoL DLL、QoL JSON及SDK README三份文件，正式源码/发行/游戏逐字节一致。安装前后14份受保护文件（个人CFG/改键、无关声明、GlobalSave/自动Backup及ModMenu DLL）逐字节一致，工作台default=0/recommended=80保留。未启动/结束游戏、上传或推送；代码提交5d8cf9c已安装，仍需游戏内验证HUD左杆只移动人物、右杆/LB/RB浏览及鼠标/手持位操作。
