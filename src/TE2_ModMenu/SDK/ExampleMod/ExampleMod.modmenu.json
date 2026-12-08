@@ -50,6 +50,20 @@
       "scope": "local"
     }
   ],
+  "nativeInputs": [
+    {
+      "id": "ui.navigate.leftStick",
+      "activeIn": [
+        "game.world",
+        "self.panel",
+        "interaction.panel",
+        "map",
+        "minigame",
+        "pause",
+        "menu"
+      ]
+    }
+  ],
   "actions": [
     {
       "id": "ToggleHint",

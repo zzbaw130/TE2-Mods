@@ -7,9 +7,9 @@ using BepInEx.Configuration;
 // Physical maps and edges are supplied at the engine boundary, not mocked routing results.
 internal static class ParityRegressionChecks
 {
- static (Rewired.Player Player,Joystick Pad,T17EventSystem Events) Setup()
+ internal static (Rewired.Player Player,Joystick Pad,T17EventSystem Events) Setup()
  {
-  BindingRuntime.RestoreAll();InputApi.Reset();BindingCaptureLock.Reset();ControllerNeutral.ResetHistory();
+  BindingRuntime.RestoreAll();InputApi.Reset();BindingCaptureLock.Reset();ControllerNeutral.ResetHistory();NativeInputRules.Reset();LifecycleControl.Disabled.Clear();
   ExternalBindings.All.Clear();Gamer.Local.Clear();ReInput.mapping.Actions.Clear();ReInput.mapping.Categories.Clear();ReInput.controllers.Joysticks.Clear();
   Input.Keys.Clear();Input.DownKeys=new();KeyboardRuntime.Focused=true;InputRouting.Enabled=true;ReInput.isReady=true;
   BindingStore.Initialize(new ConfigFile());ControllerBindingStore.Initialize(new ConfigFile());
@@ -20,7 +20,7 @@ internal static class ParityRegressionChecks
   var events=new T17EventSystem{AssignedGamer=gamer};T17EventSystemsManager.Instance.Systems[gamer]=events;Time.frameCount++;
   return(player,pad,events);
  }
- static void Focus(T17EventSystem events,GameObject target)
+ internal static void Focus(T17EventSystem events,GameObject target)
  {events.currentSelectedGameObject=target;events.Hits.Clear();if(target!=null)events.Hits.Add(new(){gameObject=target});}
  static ExternalBinding Action(string name,InputArea area,InputValueKind kind=InputValueKind.Button)
  {var action=new ExternalBinding{Id="fixture/"+name,Page="游戏",Contexts=new[]{"游戏"},ActiveIn=area,Kind=kind,Default=new KeyBinding(KeyCode.None)};ExternalBindings.All.Add(action);return action;}
@@ -85,6 +85,7 @@ internal static class ParityRegressionChecks
  static void HudNavigation(Action<bool,string> check)
  {
   var(p,pad,events)=Setup();
+  NativeInputRules.Set("qol",new[]{new NativeInputDeclaration{Id="ui.navigate.leftStick",ActiveIn=InputArea.World|InputArea.Panels|InputArea.Map|InputArea.Minigame|InputArea.Pause|InputArea.Menus}});
   pad.AxisElementIdentifiers=new List<ControllerElementIdentifier>{new(){id=0,name="Left Stick X"},new(){id=1,name="Left Stick Y"},new(){id=10,name="Right Stick X"},new(){id=11,name="Right Stick Y"},new(){id=20,name="D-Pad X"},new(){id=21,name="D-Pad Y"}};
   pad.ButtonElementIdentifiers.Add(new(){id=4});
   var map=new JoystickMap{controllerId=pad.id,categoryId=0,enabled=true};p.controllers.maps.All.Add(map);
@@ -129,6 +130,7 @@ internal static class ParityRegressionChecks
   p.Buttons["UI_Submit"]=(true,true,false);pad.Held.Add(4);pad.Down.Add(4);
   check(InputRouting.FilterButton(p,"UI_Submit",0,true),"unclaimed native HUD confirmation remains available without QoL");
   check(InputApi.ReadNative(p,"UI_Submit",InputArea.InventoryHud).Down&&!InputRouting.FilterButton(p,"UI_Submit",0,true),"native confirm ownership still prevents duplicate submission");
+  pad.Values[0]=.8f;pad.Previous[0]=0;pad.Values[1]=-.8f;pad.Previous[1]=0;
   Focus(events,null);Time.frameCount++;T17EventSystem.State=T17EventSystem.InputCateogryStates.InGamePaused;
   check(InputRouting.FilterAxis(p,"UIHorizontal",.8f)==.8f&&InputRouting.FilterAxis(p,"UIVertical",-.8f)==-.8f,"pause keeps normal left-stick navigation");
   Time.frameCount++;T17EventSystem.State=T17EventSystem.InputCateogryStates.InGameMenu;

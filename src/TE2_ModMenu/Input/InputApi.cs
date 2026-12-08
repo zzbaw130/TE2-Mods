@@ -58,7 +58,9 @@ namespace TE2_ModMenu
         public static bool IsScope(Rewired.Player player,InputUseScope scope)
         {return player!=null&&ReInput.isReady&&GamerFor(player)!=null&&ActionScopes.Overlap(scope,ActionScopes.Current(player));}
         /// <summary>Calibrated, hardware-resolved right stick of this player's active gamepad; up is positive Y.</summary>
-        public static Vector2 ReadRightStick(Rewired.Player player){return GamepadStick.Read(player);}
+        public static Vector2 ReadRightStick(Rewired.Player player){return InputRouting.RightStick(player,InputArea.All);}
+        public static string[] GetNativeInputIds(){return NativeInputRules.Ids();}
+        public static InputArea GetNativeInputAreas(string id){return NativeInputRules.Areas(id);}
         public static Vector2 ReadRightStick(Rewired.Player player,InputArea area){return InputRouting.RightStick(player,area);}
         public static bool IsArea(Rewired.Player player,InputArea area){return player!=null&&ReInput.isReady&&InputRouting.IsArea(player,area);}
         public static bool IsArea(Player player,InputArea area){return player!=null&&player.m_Gamer!=null&&IsArea(player.m_Gamer.m_RewiredPlayer,area);}
@@ -134,6 +136,7 @@ namespace TE2_ModMenu
             down=Math.Abs(value)>=0.5f&&Math.Abs(previous)<0.5f;
             if(kind==InputValueKind.Button)value=Math.Abs(value);
         }
-        internal static void Reset(){Targets.Clear();PhysicalBindings.Clear();GamepadStick.Reset();InputRouting.Reset();}
+        internal static void RefreshBindings(){Targets.Clear();PhysicalBindings.Clear();GamepadStick.Reset();}
+        internal static void Reset(){RefreshBindings();InputRouting.Reset();}
     }
 }

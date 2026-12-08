@@ -17,6 +17,7 @@ namespace TE2_ModMenu
             foreach(var source in player.GetCurrentInputSources(action))
             {
                 if(source.controllerType!=device||source.controller==null||source.controllerMap==null||!source.controllerMap.enabled)continue;
+                if(!InputRouting.AllowsSource(player,action,source))continue;
                 var map=source.actionElementMap;if(map==null)continue;float pulse=0;
                 if(map.elementType==ControllerElementType.Button)
                 {
@@ -47,7 +48,7 @@ namespace TE2_ModMenu
         {
             if(player==null||!player.GetButton(action))return false;
             foreach(var source in player.GetCurrentInputSources(action))
-                if(source.controllerType!=excluded&&source.controllerMap!=null&&source.controllerMap.enabled)return true;
+                if(source.controllerType!=excluded&&source.controllerMap!=null&&source.controllerMap.enabled&&InputRouting.AllowsSource(player,action,source))return true;
             return false;
         }
     }

@@ -17,7 +17,7 @@ internal static class InventoryScopesChecks
         var map=new JoystickMap{controllerId=pad.id,categoryId=1};
         ActionElementMap Button(int action)=>new ActionElementMap{actionId=action,elementIdentifierId=9,elementType=ControllerElementType.Button,axisRange=AxisRange.Positive,axisContribution=Pole.Positive};
         map.Elements.Add(Button(501));player.controllers.maps.All.Add(map);
-        var consume=new ExternalBinding{Id="fixture/Consume",Name="consume",Page="游戏",Contexts=new[]{"游戏"},Scopes=InputUseScope.InventoryHud};ExternalBindings.All.Add(consume);
+        var consume=new ExternalBinding{Default=new KeyBinding(KeyCode.None),Id="fixture/Consume",Name="consume",Page="游戏",Contexts=new[]{"游戏"},Scopes=InputUseScope.InventoryHud};ExternalBindings.All.Add(consume);
         var chosen=new ControllerBinding{Type=ControllerElementType.Button,Element=9,Range=AxisRange.Positive};
         check(InputConflicts.Controller(player,pad,consume,chosen,_=>"inherit")==null,"hidden UI_Save in the shared UI map cannot block a HUD action on X");
         map.Elements.Add(Button(502));
@@ -29,7 +29,7 @@ internal static class InventoryScopesChecks
         check(InputConflicts.Controller(player,pad,consume,chosen,_=>"inherit")!=null,"a simultaneous HUD drop action still reports a real overlap");
         consume.SharedInputWith=new[]{"UI_Drop"};
         check(InputConflicts.Controller(player,pad,consume,chosen,_=>"inherit")==null,"explicit shared gesture declarations remain respected");
-        var track=new ExternalBinding{Id="fixture/Track",Name="track",Page="游戏",Contexts=new[]{"游戏","交互"},Scopes=InputUseScope.InventoryHud|InputUseScope.InventoryPanel};ExternalBindings.All.Add(track);
+        var track=new ExternalBinding{Default=new KeyBinding(KeyCode.None),Id="fixture/Track",Name="track",Page="游戏",Contexts=new[]{"游戏","交互"},Scopes=InputUseScope.InventoryHud|InputUseScope.InventoryPanel};ExternalBindings.All.Add(track);
         check(InputConflicts.Controller(player,pad,consume,chosen,id=>id==InputApi.ControllerId(player,pad,track)?chosen.Serialize():"inherit")=="track","tracking and consumption on the same selected HUD item remain a real conflict");
         track.Scopes=InputUseScope.InventoryPanel;
         check(InputConflicts.Controller(player,pad,consume,chosen,id=>id==InputApi.ControllerId(player,pad,track)?chosen.Serialize():"inherit")==null,"mutually exclusive HUD and storage-panel actions can share X");
@@ -42,6 +42,7 @@ internal static class InventoryScopesChecks
         check(!ControllerDefaults.Effective(player,pad,"游戏","inherit",tertiary,null,0).Bound&&!ControllerDefaults.Effective(player,pad,"游戏","native",tertiary,null,1).Bound,"hidden inherited tertiary interaction cannot retain the crafting face button");
         check(ControllerDefaults.Effective(player,pad,"游戏",chosen.Serialize(),tertiary,null,0).Element==9,"explicit tertiary remaps remain user-owned");
         var cycle=Button(504);check(!ControllerDefaults.Effective(player,pad,"游戏","inherit",cycle,null,0).Bound&&ControllerDefaults.Effective(player,pad,"游戏",chosen.Serialize(),cycle,null,0).Element==9,"cycle default changes preserve explicit user bindings");
+        var gamer=new Gamer{m_RewiredPlayer=player,m_eCharacterSelectionStage=Gamer.CharacterSelectionStage.EnabledInGame};Gamer.Local.Add(gamer);GlobalStart.Instance.Mode=GlobalStart.GLOBALSTART_MODE.IN_LEVEL;T17EventSystem.State=T17EventSystem.InputCateogryStates.InGame;KeyboardRuntime.Focused=true;
         pad.Values[41]=.75f;pad.Values[49]=-.8f;var stick=InputApi.ReadRightStick(player);
         check(Math.Abs(stick.x-.75f)<.001f&&Math.Abs(stick.y+.8f)<.001f,"right-stick navigation reads the calibrated device axes by semantic identifiers");
         var vertical=new InputAction{id=506,name="Move_Vertical",type=InputActionType.Axis};ReInput.mapping.Actions.Add(vertical);
@@ -50,7 +51,7 @@ internal static class InventoryScopesChecks
         check(Math.Abs(InputApi.ReadRightStick(player).y-.8f)<.001f,"right-stick up follows the device factory's vertical convention after calibration");
         ReInput.controllers.Joysticks.Remove(pad);check(InputApi.ReadRightStick(player).x==0,"a stale assigned pad reference cannot produce navigation after disconnect");ReInput.controllers.Joysticks.Add(pad);
         player.controllers.Last=player.controllers.Mouse;check(InputApi.ReadRightStick(player).x==0,"an inactive gamepad cannot navigate another input device's UI");player.controllers.Last=pad;
-        var gamer=new Gamer{m_RewiredPlayer=player,m_eCharacterSelectionStage=Gamer.CharacterSelectionStage.EnabledInGame};Gamer.Local.Add(gamer);T17EventSystem.State=T17EventSystem.InputCateogryStates.InGame;
+        T17EventSystem.State=T17EventSystem.InputCateogryStates.InGame;
         var events=new T17EventSystem{AssignedGamer=gamer};events.m_RewiredInputModule=new T17RewiredStandaloneInputModule{Events=events};T17EventSystemsManager.Instance.Systems[gamer]=events;
         check(!InputApi.Available(player,consume),"a HUD-scoped action is unavailable without a HUD target");
         var hud=new GameObject("HUD");hud.AddComponent<PlayerInventoryHUD>();var slot=new GameObject("slot");slot.transform.SetParent(hud.transform,false);events.SetSelectedGameObject(slot);

@@ -1,5 +1,7 @@
 # The Escapists 2 模组开发交接
 
+最新执行状态：2026-12-08 原生输入声明重构已完成并安装；ModMenu 2.0.0、QoL 1.46.0，详见文末“nativeInputs统一管理”。前文旧状态表仅保留历史，不代表当前安装版本。
+
 更新：2026-12-08（Asia/Shanghai）。当前发布规则以第3、24节及AGENTS.md为准；第10—23节保留历史经过，其中旧打包、Nexus、模板补齐及旧命令均已废止。本文件按当前状态重新整理，替代早期互相覆盖的历史章节。Codex 后续项目根目录直接使用 `D:\Escapists2Mod`。
 
 ## 1. 工作区与输出规则
@@ -1072,3 +1074,14 @@ Release构建0警告0错误；Tooltip57项直接执行生产浏览器/输入隔�
 - 修改前源码产物/发行/游戏ModMenu与QoL DLL、相关声明及SDK说明一致，保留用户资源；沿用ModMenu2.0.0，不改QoL DLL/JSON、任何activeIn、已有改键或配置值。release/upload_steam.py个人改动未读取/暂存。SDK和累计changenote同步说明。
 - 验证：Release构建零警告零错误，Input393/routing224/capture168/storage17/controller-ui40共842项相关检查通过。新增22项覆盖左右轴/正负方向/四个原生UI轴名、右摇杆/肩键、十字键和键盘与左摇杆同时操作、确认回退及消费、其他页面导航；实际游戏IL确认原生UI同时读GetAxisRaw和正负GetButtonDown。x86真实游戏/Harmony发现17个路由/制作目标及原版保存拦截通过。旧版52121da对比仍只剩第五项预置请求，前四项未回退。未进行Unity/真实手柄实测。
 - 安装：确认游戏退出，只同步ModMenu DLL及SDK README两份文件至发行目录和游戏，字节一致。15份个人CFG/绑定、全部声明、原版GlobalSave/自动Backup及QoL DLL安装前后逐字节一致；工作台recommended=80/default=0。只更新对应mock条目的updated，不改订阅选择；未启动/结束游戏、未上传/推送。
+
+## 2026-12-08 ModMenu 2.0.0 / QoL 1.46.0 nativeInputs统一管理
+
+- 基线6a37f05，用户明确授权原生输入放在actions同级nativeInputs，由ModMenu统一管理；QoL仅声明调整范围，继续轮询/业务判断，不新增可用性回调、执行结果反馈或反复分配输入。持续同一输入重构，不升版本。开始仅release/upload_steam.py个人账号改动，未读取内容、暂存或覆盖。
+- 新NativeInputRules集中管理33条来源/原生自动接收/快捷键优先规则；Manifest严格解析每项id和activeIn，支持native-only及空数组禁用，拒绝未知/重复ID、无效区域和额外字段。目录与actions共用区域命名，不创建原生改键记录或第二份绑定。加载自动安装声明，按已有生命周期Running状态生效；同一路由多个启用模组声明取交集，交集为空诊断，停用恢复其他声明/基础规则。
+- InputRouting按实际设备/启用映射识别物理来源，从输入合成前过滤，统一字符串/整数按钮、正负按钮、轴、ReadNative、两个ReadRightStick重载和旧GetActionInput/GetButtonExcept映射读取。移除HUD专用导航分支，原生自动接收范围也集中在规则目录。右杆浏览独立通道，保留场景进入HUD的连续浏览；不在当前范围的轮询不能取消其他范围的同一右杆读取。
+- 生命周期变动只刷新绑定缓存，不清空物理归属；原生UI消费的物理探测在原UI映射禁用/移除后仍跟踪原硬件至松开，逻辑取值则严格尊重map.enabled，防止场景同键穿透。声明恢复或切页时仍按住的输入必须先释放；来源重合/反方向时保留其他合法来源。无模组声明时保留基础原生回退。
+- QoL C#和DLL未变，只在JSON新增ui.navigate.leftStick声明，排除game.hud原生左杆导航；移动人物、右杆/肩键浏览、十字键及键盘导航各按原有范围处理。SDK增加完整33条目录、严格格式、查询API、合并/启停/松键说明及示例。现有settings/actions/本地化/迁移逐结构比较与6a37f05完全一致，仅新增nativeInputs；工作台标记default=0/recommended=80保留，所有已有动作ID/page/个人键位不变。
+- 验证：ModMenu、QoL和SDK示例Release零警告零错误（TE2StageGameMod=false）。Input393、routing224、capture168、storage17、native policy31、native declaration/lifecycle61、migration/SDK106、declaration30、controller-ui40，以及QoL tooltip100/inventory-controller121，共1291项相关检查通过。新增检查覆盖交集/启停、来源合成、两个右杆重载/轮询顺序/连续入口、旧映射API、CFG未知项保留及正式DLL接线；真实游戏/Harmony x86发现17个路由/制作目标及原版保存拦截通过。没有执行Unity detour、真实存档写入或真手柄测试。
+- 旧版52121da隔离对比仍只剩第五项预置m_bInventoryRequested请求差异，前四项已修复行为未回退。正常状态栏点击打开档案的请求保留，本轮未修改该业务通道；不可把这次验证称为完整实机等价。
+- 安装：再次确认游戏已退出，先比对发行/游戏资源相对6a37f05无额外手改，再仅更新ModMenu DLL、SDK README、SDK示例JSON及QoL JSON共4份文件；正式源码/发行/游戏逐字节一致。安装前后13份受保护文件（个人CFG/绑定、无关声明、GlobalSave/自动Backup及QoL DLL）逐字节一致。只更新对应ModMenu/QoL mock条目的updated，订阅选择不变；没有重写配置、启动/结束游戏、上传或推送。当前安装2.0.0/1.46.0，仍需Unity实测HUD左杆只移动人物、Dpad/右杆导航，以及绑键/切页/模组启停后首次松键恢复。

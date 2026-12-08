@@ -11,7 +11,7 @@ namespace TE2_ModMenu
     {
         private static readonly Dictionary<string,Registration> Registrations=new Dictionary<string,Registration>(StringComparer.Ordinal);
         internal static int Revision;
-        internal static void Touch(){Revision++;}
+        internal static void Touch(){Revision++;NativeInputRules.Invalidate();}
         internal static IEnumerable<Registration> Registered {get{return Registrations.Values;}}
         internal static Registration Find(string id){Registration owner;return Registrations.TryGetValue(id,out owner)?owner:null;}
         private static void CheckFileOwner(string id,ConfigFile file)
@@ -40,6 +40,7 @@ namespace TE2_ModMenu
             var registration=existing??new Registration{Id=manifest.Id,File=file};
             if(!object.ReferenceEquals(registration.File,file))throw new InvalidOperationException("Multiple configuration files for "+manifest.Id);
             manifest.Bind(registration);registration.Actions.Clear();registration.Actions.AddRange(manifest.Actions);registration.Manifest=Path.GetFullPath(path);registration.Name=manifest.Name;
+            registration.NativeInputs.Clear();registration.NativeInputs.AddRange(manifest.NativeInputs);NativeInputRules.Set(registration.Id,registration.NativeInputs);
             registration.NameKey=manifest.NameKey;registration.Localization=manifest.Localization;
             Registrations[manifest.Id]=registration;Touch();return registration;
         }

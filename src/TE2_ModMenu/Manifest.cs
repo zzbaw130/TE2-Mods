@@ -23,6 +23,7 @@ namespace TE2_ModMenu
         internal ConfigMigrationPlan Migrations;
         internal LocalizationTable Localization=LocalizationTable.Empty;
         internal readonly List<ExternalBinding> Actions=new List<ExternalBinding>();
+        internal readonly List<NativeInputDeclaration> NativeInputs=new List<NativeInputDeclaration>();
         internal readonly List<ManifestSetting> Settings=new List<ManifestSetting>();
         private static readonly Dictionary<string,Type> Types=new Dictionary<string,Type>(StringComparer.OrdinalIgnoreCase)
         {{"bool",typeof(bool)},{"int",typeof(int)},{"float",typeof(float)},{"double",typeof(double)},{"string",typeof(string)},{"shortcut",typeof(KeyboardShortcut)}};
@@ -37,8 +38,21 @@ namespace TE2_ModMenu
             result.Localization=LocalizationTable.Parse(root["localization"]);
             result.NameKey=result.Localization.Reference(root["nameKey"]);
             ValidateFileName(result.ConfigFile);
-            var array=root["settings"] as JArray;if(array==null){if(root["settings"]!=null||(!(root["actions"] is JArray)&&root["localization"]==null))throw new FormatException("settings must be an array.");array=new JArray();}
+            var array=root["settings"] as JArray;if(array==null){if(root["settings"]!=null||(!(root["actions"] is JArray)&&!(root["nativeInputs"] is JArray)&&root["localization"]==null))throw new FormatException("settings must be an array.");array=new JArray();}
             if(root["actions"]!=null)result.Actions.AddRange(ExternalBindings.Parse(json,expectedId,assembly,result.Localization));
+            if(root["nativeInputs"]!=null){
+                var inputs=root["nativeInputs"] as JArray;if(inputs==null)throw new FormatException("nativeInputs must be an array.");
+                var nativeIds=new HashSet<string>(StringComparer.Ordinal);
+                foreach(var token in inputs){
+                    var input=token as JObject;if(input==null)throw new FormatException("Each native input must be an object.");
+                    foreach(var property in input.Properties())if(property.Name!="id"&&property.Name!="activeIn")throw new FormatException("Native inputs only accept id and activeIn: "+property.Name);
+                    if(input["id"]==null||input["id"].Type!=JTokenType.String)throw new FormatException("Native input id must be a string.");
+                    string id=(string)input["id"];NativeInputRules.Validate(id);if(!nativeIds.Add(id))throw new FormatException("Duplicate native input route: "+id);
+                    var active=input["activeIn"] as JArray;if(active==null)throw new FormatException("nativeInputs.activeIn must be an array.");
+                    InputArea areas=InputArea.None;foreach(var value in active){if(value.Type!=JTokenType.String)throw new FormatException("Native input area must be a string.");areas|=InputAreas.Parse((string)value);}
+                    result.NativeInputs.Add(new NativeInputDeclaration{Id=id,ActiveIn=areas});
+                }
+            }
             var keys=new HashSet<ConfigDefinition>();int order=array.Count;
             foreach(var token in array)
             {

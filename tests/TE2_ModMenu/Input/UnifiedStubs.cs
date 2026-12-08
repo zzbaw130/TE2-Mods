@@ -53,7 +53,7 @@ namespace TE2_ModMenu
         internal static GameObject Node(string name,Transform parent){var node=new GameObject(name);node.transform.SetParent(parent,false);return node;}
         internal static UnityEngine.UI.Image Image(GameObject go,Sprite sprite,Color color,bool raycast){var image=go.AddComponent<UnityEngine.UI.Image>();image.sprite=sprite;image.raycastTarget=raycast;return image;}
     }
-    internal static class LifecycleControl {internal static bool Enabled(string id)=>true;}
+    internal static class LifecycleControl {internal static readonly HashSet<string> Disabled=new();internal static bool Enabled(string id)=>!Disabled.Contains(id);}
     public enum KeyboardPage {Game,Map,Minigame,Self,Interaction,Pause}
     public static class KeyboardApi {public static bool IsContext(Rewired.Player p,KeyboardPage page)=>BindingRuntime.Context(p)==ExternalBindings.Context(page);}
     internal class ExternalBinding

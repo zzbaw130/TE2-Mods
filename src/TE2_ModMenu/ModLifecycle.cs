@@ -110,7 +110,7 @@ namespace TE2_ModMenu
                 }
             }
             var result=owner.Lifecycle.Change(enabled,persist);Catalog.Touch();
-            if(result.Success){BindingStore.Revision++;InputApi.Reset();if(KeyboardRuntime.Log!=null&&Rewired.ReInput.isReady)BindingRuntime.RefreshPrompts();}
+            if(result.Success){BindingStore.Revision++;InputApi.RefreshBindings();if(KeyboardRuntime.Log!=null&&Rewired.ReInput.isReady)BindingRuntime.RefreshPrompts();}
             return result;
         }
     }

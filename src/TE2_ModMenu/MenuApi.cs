@@ -75,6 +75,7 @@ namespace TE2_ModMenu
         internal string DisplayName {get{return Localize(NameKey,Name);}}
         internal string Localize(string key,string fallback){return key==null?fallback:Localization.GetText(key,LocalizationApi.CurrentLanguage,fallback);}
         internal readonly List<ExternalBinding> Actions=new List<ExternalBinding>();
+        internal readonly List<NativeInputDeclaration> NativeInputs=new List<NativeInputDeclaration>();
         internal string SyncStatus=string.Empty;
         internal ConfigFile File;
         internal SettingsProvider Provider=DefaultProvider;

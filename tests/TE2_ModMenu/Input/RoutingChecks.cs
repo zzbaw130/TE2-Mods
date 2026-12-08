@@ -177,8 +177,9 @@ internal static class RoutingChecks
   check(!InputRouting.FilterButton(player,"UI_Horizontal",0,true,true)&&InputRouting.FilterAxis(player,"UI_Horizontal",-.8f)==0,"HUD consumes both negative-button and axis forms of native UI navigation");
   check(InputRouting.FilterAxis(player,"Move_Horizontal",-.8f)==-.8f,"HUD navigation does not freeze character movement");
   pad.Values[10]=0;pad.Previous[10]=0;player.Buttons.Clear();Target(null);InputApi.Read(player,"fixture","Inspect");T17EventSystem.State=T17EventSystem.InputCateogryStates.InGamePaused;Target(null);
+  pad.Values[10]=-.8f;pad.Previous[10]=0;
   check(InputRouting.FilterAxis(player,"UI_Horizontal",-.8f)==-.8f&&InputRouting.FilterAxis(player,"UIHorizontal",.8f)==.8f,"pause preserves native UI axis names and aliases");
-  InputRouting.FilterButton(player,"UI_Horizontal",1,false,true);Target(null);player.Buttons["negative:UI_Horizontal"]=(true,true,false);
+  pad.Values[10]=0;pad.Previous[10]=-.8f;Target(null);InputRouting.FilterAxis(player,"UI_Horizontal",0);pad.Values[10]=-.8f;pad.Previous[10]=0;Target(null);player.Buttons["negative:UI_Horizontal"]=(true,true,false);
   check(InputRouting.FilterButton(player,"UI_Horizontal",0,true,true),"fresh negative-direction UI presses navigate pause normally");
   T17EventSystem.State=T17EventSystem.InputCateogryStates.InGame;player.Buttons.Clear();
   Input.Keys.Clear();InputApi.Reset();ExternalBindings.All.Clear();Gamer.Local.Clear();InputRouting.Enabled=false;

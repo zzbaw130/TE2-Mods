@@ -278,4 +278,64 @@ controllerOnly:true 只在手柄改键页显示且只读取手柄，键鼠不参
 
 输入回归修复（2.0.0持续完善）：模拟轴按0.5进入、0.35退出，缓慢跨阈值可正常产生按下/保持/松开；阈值前的连续值仍交给范围内优先级最高的动作。手柄静止位置在进入绑键前由框架记录，录入和冲突重试复用同一快照；没有历史样本且原生轮询已活跃时先等待回到中立，松开不能被录成反向扳机。样本只在内存中按设备保留，断开/框架退出时清理，不写校准或个人改键文件。
 
-背包HUD的左摇杆优先移动人物：ModMenu在game.hud内从原生UI横纵导航的物理来源中排除当前启用的Move_Horizontal/Move_Vertical手柄轴，同时保留其人物移动。只排除重合轴，原生确认/返回、十字键和键盘导航仍可正常回退；右摇杆与LB/RB按已有区域接口浏览物品。普通面板、暂停和地图导航不套用此限制。这属于原生物理输入路由，actions.activeIn只约束自定义动作；删除game.hud不会关闭原生UI模块的左摇杆导航。无配置/映射写入，也不要求业务注册可用性或反馈执行结果。
+QoL通过nativeInputs声明背包HUD的左摇杆优先移动人物：ModMenu按声明从原生UI横纵导航的物理来源中排除当前启用的Move_Horizontal/Move_Vertical手柄轴，同时保留其人物移动。只排除重合轴，原生确认/返回、十字键和键盘导航仍可正常回退；右摇杆与LB/RB按已有区域接口浏览物品。普通面板、暂停和地图导航不套用此限制。这属于原生物理输入路由，actions.activeIn只约束自定义动作；删除game.hud不会关闭原生UI模块的左摇杆导航。无配置/映射写入，也不要求业务注册可用性或反馈执行结果。
+
+
+原生输入声明 nativeInputs（2.0.0）
+原生输入放在与 actions/settings 同级的 nativeInputs 中。actions 注册可改键的自定义动作；nativeInputs 引用ModMenu已知的原生输入路由，只声明作用范围，不创建新动作、按键行、默认键或第二份键位存储。
+例如QoL只调整左摇杆原生UI导航，不让它在game.hud中移动物品焦点：
+  "nativeInputs": [
+    {"id":"ui.navigate.leftStick", "activeIn":["game.world","self.panel","interaction.panel","map","minigame","pause","menu"]}
+  ]
+其他来源不受此条目影响：人物移动、右摇杆浏览、肩键、十字键和键盘仍使用各自规则。
+每项严格只有 id 和 activeIn。id 区分大小写，必须在下列框架目录中；同一模组不能重复id。activeIn 必填数组，沿用前面的区域名称和旧别名；[]明确禁用此路由，不表示继承。缺省整个条目表示不调整它。bindingCapture不可声明，*不包含绑键独占区。
+不要填写page/default/controllerDefault/name/nameKey/handler等字段。原生分类、原生改键存储ID、已有明确改键/解绑保持不变，物理来源从当前玩家实际原生映射及设备语义解析，不固定手柄按钮或轴编号。
+
+框架路由目录（可用InputApi.GetNativeInputIds()读取，返回独立、排序的数组）
+以下来源路由默认在全部普通区域可被读取；实际交付还受接收者、原生启用映射、模态状态及调用者范围约束：
+  player.move.leftStick          人物移动的手柄移动轴
+  player.move.keyboard           人物移动的键鼠输入
+  player.move.controller         其他手柄移动输入，例如Walk按钮
+  ui.navigate.leftStick          原生UI横纵导航中的移动摇杆轴
+  ui.navigate.rightStick         原生UI横纵导航中的右摇杆轴
+  ui.navigate.dpad               可识别的十字键/帽开关
+  ui.navigate.keyboard           原生UI横纵导航的键盘来源
+  ui.navigate.mouse              原生UI横纵导航的鼠标按钮来源
+  ui.navigate.controller         其他或无法识别语义的手柄导航来源
+  ui.confirm                     UI_Submit
+  ui.cancel                      UI_Cancel/UI_Close/Cancel/Close
+  ui.secondary                   UI_Drop/UI_PutIntoHidden
+  ui.other                       其他UI及页签导航输入
+  player.interact                PrimaryInteraction/Pickup/Open/Use等场景交互
+  player.combat                  Attack/Block
+  player.target.toggle           CombatTargetting锁定切换
+  player.target.axes             CombatTarget_*目标方向轴
+  player.tag                     Tag
+  player.names                   ShowNamePlates
+  player.shortcut.keyboard       键鼠打开档案/制作/日志/地图/暂停
+  player.shortcut.controller     手柄打开上述界面
+  hud.cycle                      HUD_CycleLeft/HUD_CycleRight
+  ui.browse.rightStick           InputApi.ReadRightStick两个重载的右摇杆浏览通道
+  native.other                   未单独分类的原生动作
+ui.navigate.*区分UIHorizontal/UIVertical以及UI_Horizontal/UI_Vertical中的物理来源；ui.browse.rightStick是业务读取右摇杆的接口。两者不是同一条读取通道，应按目标选择。
+
+原生自动接收者与输入优先规则也使用同一张表。普通模组通常无需调整这些条目：
+  native.dispatch.other              默认：场景、HUD、随身/交互面板、前端
+  native.dispatch.gameplay           默认：场景、前端
+  native.dispatch.ui                 默认：全部普通区域，排除三类物品提示焦点
+  native.dispatch.movement           默认：全部普通区域，排除暂停/对话框（仍需原版启用相应映射）
+  native.dispatch.shortcut.keyboard  默认：全部普通区域，排除暂停/对话框
+  native.dispatch.pause              默认：全部普通区域，排除物品提示
+  native.dispatch.map                默认：地图，为原生地图动作增加自动接收权限
+  native.dispatch.minigame           默认：小游戏，为小游戏动作增加自动接收权限
+  native.reserve.shortcuts          默认：场景，手柄菜单快捷键优先于同次场景动作
+来源范围回答“哪个输入可用”，接收者回答“原版流程可否自动处理”；ReadNative显式读取仍需符合来源范围和调用者区域，不会通过修改调用参数越过声明。允许输入不等于强制执行业务，也不会启用原版尚未启用的ControllerMap。
+
+启停、合并与松键
+ModMenu加载声明后自动安装规则，模组只需继续MenuApi.Load和既有轮询，无额外注册、逐帧可用性回调或执行结果反馈。未附加生命周期的模组在加载期间视为启用。规则随模组生命周期Running状态生效；停用/启动失败时撤销，恢复其他启用模组的声明或框架默认范围。
+同一路由有多个启用模组声明时取交集，与加载顺序无关。显式声明替代该条目的缺省范围，多个声明相互约束；交集为空时禁用该路由，并记录诊断警告。不会以执行失败为由把同次输入再交给另一个动作。
+InputApi.GetNativeInputAreas(id)查询当前合并后的范围；查询不消费输入，不生成CFG或绑定项。
+原生字符串/整数按钮、正负按钮、GetAxis/GetAxisRaw、ReadNative、ReadRightStick及KeyboardApi.GetActionInput/GetButtonExcept等旧映射读取接口都服从这套规则；被排除的来源在合成原生轴之前移除，其他合法来源仍正常交付。来源与框架原生接收者共同决定可用性，按键消费和释放保护仍由ModMenu完成。
+范围变更、失焦或切页取消旧手势，重新允许后不能把仍按住的输入作为新操作。框架保留声明化入口：HUD肩键、目标锁定和右摇杆允许从场景进入HUD（相关activeIn也须包含game.world，仅game.hud表示进入后才允许）；右摇杆从场景进入HUD时保持同次连续浏览，其他跨区按既有保护处理。
+无area参数的ReadRightStick也经过同一路由，要求对应本地Gamer及有效输入状态，不再绕过范围/录入/失焦保护直接读取硬件。仅用于判断物品、可否使用或放入容器等条件仍留在业务代码中。
+目前声明只在加载时解析；手改JSON下次启动生效，不覆盖既有个人CFG、按键或存档。直接读取底层硬件或程序直接调用打开菜单等业务入口不等于原生按键路由，需通过相应适配接口接入。
