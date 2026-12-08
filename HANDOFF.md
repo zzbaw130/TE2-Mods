@@ -1050,3 +1050,16 @@ Release构建0警告0错误；Tooltip57项直接执行生产浏览器/输入隔�
 
 - 用户明确允许安装55279c2区域划分版。确认TheEscapists2进程已退出，相关4份游戏文本资源与1663881安装基线一致，未发现额外手改；正式源码与发行包资源/DLL一致。由release/steam安装ModMenu DLL、SDK README、SDK示例Plugin.cs/JSON及QoL声明共5份文件，逐字节核对一致；QoL DLL本次不变。安装前后10份个人配置/绑定、原版GlobalSave/自动Backup及未涉及的ModMenu声明逐字节一致，工作台标记recommended=80/default=0保持。未启动/关闭游戏、未上传或推送。
 - 回答用户“哪些旧新版差异必须改”：慢速模拟轴丢输入、HUD确认同次输入可能穿透场景、无QoL业务时吞原生HUD输入、Edit前已持按扳机导致松开误绑，4项为已在隔离对比复现的功能回归，应修复；不是重构需要牺牲的旧行为。预置m_bInventoryRequested绕过GetButton的入口是源码路径风险，尚未执行完整Unity打开流程，应补请求来源/消费时机验证，保留合法打开请求，不能无条件照搬旧版清空字段。本轮按用户范围完成安装及判断，5项修复尚未实施。
+
+
+## 2026-12-08 ModMenu 2.0.0 修复旧版对比的前四项输入回归
+
+- 基线9477a53，用户要求先修复四项已复现回归，并解释第五项供其游戏内验证。个人release/upload_steam.py保留，未读取/暂存。修改前确认ModMenu/QoL源码产物、发行与游戏DLL一致，相关声明和SDK README一致；构建禁用TE2StageGameMod，保留发行与游戏资源。仅修改ModMenu运行逻辑，QoL源码/配置/动作身份及DLL不变，沿用2.0.0。
+- 慢按模拟轴：物理手势以0.5进入、0.35退出，在InputRouteCore按键保持状态上应用同一迟滞，避免0.35先阻断、0.5再产生Down造成整次输入丢失。未到按下阈值的连续值按确定性优先级交给单个预览动作，已有归属/取消保护优先。移除绑定后的物理探测沿用绑定方向归一化，签名空闲端点不会被当作持续按住。
+- 原生UI确认消费：ReadNative在返回前按实际原生映射建立每玩家物理输入占用，默认原生按钮/轴/鼠标指针及后来出现的自定义动作不能再用同次输入。占用跨焦点/页面/绑定变动保留到松开当帧结束，新物理按键才恢复；不影响其他物理键或另一玩家手柄。原有tap/hold伴随读取继续使用自定义动作既有归属，不反向取消其长按。没有占用的HUD原生UI/导航输入保留回退，修复只有ModMenu或QoL未接管时吞原生UI。
+- 录入已按住的LT/RT：KeyboardRuntime.Tick在编辑前按设备记录静止样本，Edit和录入复用此前样本，不把Edit瞬间的按下值当作静止值；无历史且原生轮询活跃时先等中立，松开不录成反向轴。部分按下值不作为新静止位置；样本仅在内存中保存，元素名称按连接分类一次，断开清理、Shutdown清空，不写原生校准或个人配置。冲突Retry及首次松开保护保留，无业务回调/执行反馈。
+- 验证：ModMenu及SDK Release构建零警告零错误。Input393、routing202、capture168、storage17、migration/SDK106、declaration30、controller-ui40共956项相关检查通过。新正式ParityRegressionChecks覆盖模拟轴正负方向/三种逻辑类型完整轨迹、键盘/鼠标/手柄实际映射确认后同键别名/轴/指针/新动作/按住/松开/新按键、原生UI回退、同屏独立，以及LT/RT的0/-1/+1静止值、有/无历史与Edit前已持按/部分按下矩阵；正式DLL IL确认Runtime确实在Edit前采样。x86真实游戏/Harmony的17个路由/制作目标及原版保存拦截发现通过。
+- 再次运行work/TE2_ModMenu/parity-audit，与52121da相同输入轨迹对比，慢轴、HUD确认穿透、无QoL原生UI被吞、持按扳机误录四项差异全部消失，仅预置请求一项保留。脚手架使用引擎边界替身，结果不等于Unity/真手柄实机验证，不调用真实存档写入。
+- 第五项已定位实际原生来源：PlayerStatsHUD.OnStatsHUDClicked调用Player.RequestToOpenInventory设置m_bInventoryRequested；下一次ProcessShowSelfMenu先读取并清除该标志，经过CheckInputEnabled、pending/dialog/HUD/pause、已有菜单/容器/交互等原生保护后，可在没有Open Ingame Menu按下的情况下打开自己的档案页。此前审计只验证标志通道存在，未执行完整Unity流程，不能把全部程序请求都认定成串键。正常点角色状态栏本来就应开随身菜单；需要用户检查HUD/物品提示操作是否意外触发状态栏回调/请求，不能为等价而无条件删除合法请求。本轮不改该通道。
+
+- 安装完成：最终再次确认游戏退出，只同步ModMenu DLL及SDK README两份文件至release/steam和游戏，并逐字节核对。15份个人CFG/绑定、全部游戏声明、原版GlobalSave/自动Backup和QoL DLL安装前后逐字节一致；工作台标记default=0/recommended=80保持。只更新对应mock条目的updated，未改变订阅选择。未启动/结束游戏、未上传或推送。第五项保留正常状态栏打开档案的请求，等待用户按说明实测。

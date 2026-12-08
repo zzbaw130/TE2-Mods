@@ -35,14 +35,16 @@ namespace TE2_ModMenu
         {
             BindingRuntime.Tick();
             if(Rewired.ReInput.isReady){bool changed=false;foreach(var gamer in Gamer.GetLocalGamers()){
-                var player=gamer!=null?gamer.m_RewiredPlayer:null;if(player==null)continue;var device=player.controllers.GetLastActiveController();Rewired.Controller previous;
+                var player=gamer!=null?gamer.m_RewiredPlayer:null;if(player==null)continue;
+                foreach(var pad in player.controllers.Joysticks)ControllerNeutral.Observe(pad);
+                var device=player.controllers.GetLastActiveController();Rewired.Controller previous;
                 if(!ActiveDevices.TryGetValue(player.id,out previous)||!object.ReferenceEquals(previous,device)){ActiveDevices[player.id]=device;changed=true;}
             }if(changed)BindingRuntime.RefreshPrompts();}
             ExternalBindings.Tick();
         }
         internal static void Focus(bool focused){Focused=focused;BindingRuntime.Tick();}
-        private static void ControllerChanged(Rewired.ControllerStatusChangedEventArgs args){BindingStore.Revision++;InputApi.Reset();}
-        internal static void Shutdown(){InputRouting.Enabled=false;Rewired.ReInput.ControllerConnectedEvent-=ControllerChanged;Rewired.ReInput.ControllerDisconnectedEvent-=ControllerChanged;ActiveDevices.Clear();InputApi.Reset();BindingCaptureLock.Reset();BindingRuntime.RestoreAll();}
+        private static void ControllerChanged(Rewired.ControllerStatusChangedEventArgs args){BindingStore.Revision++;InputApi.Reset();ControllerNeutral.ForgetDisconnected();}
+        internal static void Shutdown(){InputRouting.Enabled=false;Rewired.ReInput.ControllerConnectedEvent-=ControllerChanged;Rewired.ReInput.ControllerDisconnectedEvent-=ControllerChanged;ActiveDevices.Clear();InputApi.Reset();BindingCaptureLock.Reset();ControllerNeutral.ResetHistory();BindingRuntime.RestoreAll();}
     }
     internal sealed class InputMigration
     {

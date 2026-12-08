@@ -10,7 +10,7 @@ namespace TE2_ModMenu
         {
             internal string Key, Action;
             internal float Value;
-            internal bool PhysicalHeld, Down, Eligible;
+            internal bool PhysicalHeld, Down, Eligible, Analog;
             internal int Priority;
         }
         private sealed class Gesture
@@ -21,15 +21,21 @@ namespace TE2_ModMenu
         }
         private readonly Dictionary<string,Gesture> gestures=new Dictionary<string,Gesture>();
         private readonly Dictionary<string,Candidate> winners=new Dictionary<string,Candidate>();
+        private readonly Dictionary<string,Candidate> previews=new Dictionary<string,Candidate>();
         internal void Prepare(int frame,int epoch,IList<Candidate> candidates)
         {
-            winners.Clear();
+            winners.Clear();previews.Clear();
             var held=new Dictionary<string,bool>();
             var down=new Dictionary<string,bool>();
             foreach(var c in candidates)
             {
                 bool old;held.TryGetValue(c.Key,out old);held[c.Key]=old||c.PhysicalHeld;
                 down.TryGetValue(c.Key,out old);down[c.Key]=old||c.Down;
+                if(c.Eligible&&c.Analog&&Math.Abs(c.Value)<.5f){
+                    Candidate preview;
+                    if(!previews.TryGetValue(c.Key,out preview)||c.Priority>preview.Priority
+                        ||c.Priority==preview.Priority&&string.CompareOrdinal(c.Action,preview.Action)<0)previews[c.Key]=c;
+                }
                 if(!c.Eligible||!c.PhysicalHeld)continue;
                 Candidate previous;
                 if(!winners.TryGetValue(c.Key,out previous)||c.Priority>previous.Priority
@@ -60,10 +66,18 @@ namespace TE2_ModMenu
         }
         internal bool Allows(string key,string action)
         {Gesture g;return gestures.TryGetValue(key,out g)&&!g.Blocked&&g.Owner==action;}
+        internal bool AllowsValue(string key,string action)
+        {
+            if(Allows(key,action))return true;
+            Gesture g;Candidate preview;
+            return gestures.TryGetValue(key,out g)&&!g.Blocked&&g.Owner==null
+                &&previews.TryGetValue(key,out preview)&&preview.Action==action;
+        }
+        internal bool Held(string key){Gesture g;return gestures.TryGetValue(key,out g)&&g.Held;}
         internal bool Blocks(string key)
         {Gesture g;return gestures.TryGetValue(key,out g)&&g.Owner!=null&&(g.Blocked||g.Held||g.Released);}
         internal bool Cancelled(string key)
         {Gesture g;return gestures.TryGetValue(key,out g)&&g.Blocked;}
-        internal void Clear(){gestures.Clear();winners.Clear();}
+        internal void Clear(){gestures.Clear();winners.Clear();previews.Clear();}
     }
 }

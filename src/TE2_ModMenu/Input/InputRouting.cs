@@ -16,6 +16,13 @@ namespace TE2_ModMenu
             internal int Epoch,Frame=-1,ReleaseFrame=-1;
             internal bool Held,Blocked,Armed;
         }
+        private struct PhysicalState {internal bool Held,Down;}
+        private sealed class NativeInput {internal string Key;internal Func<PhysicalState> Read;}
+        private sealed class NativeLease
+        {
+            internal NativeInput Input;internal string Family;internal InputArea Consumer;
+            internal int Epoch,Frame,ReleaseFrame=-1;internal bool Down;
+        }
         private sealed class State
         {
             internal Rewired.Player Player;
@@ -29,6 +36,9 @@ namespace TE2_ModMenu
             internal readonly Dictionary<string,InputActionState> Output=new Dictionary<string,InputActionState>();
             internal readonly Dictionary<string,Func<bool>> Probes=new Dictionary<string,Func<bool>>();
             internal readonly Dictionary<string,NativeGesture> Native=new Dictionary<string,NativeGesture>();
+            internal readonly Dictionary<string,List<NativeInput>> Mapped=new Dictionary<string,List<NativeInput>>();
+            internal readonly Dictionary<string,NativeLease> Leases=new Dictionary<string,NativeLease>();
+            internal readonly List<string> RetiredLeases=new List<string>();
         }
         private static readonly Dictionary<int,State> States=new Dictionary<int,State>();
         [ThreadStatic] private static int rawDepth;
@@ -53,7 +63,9 @@ namespace TE2_ModMenu
             var area=Current(player);string context=BindingRuntime.Context(player);
             var device=ControllerDevices.Current(player);string deviceId=device!=null?"j"+device.id:"desktop";
             bool common=Common(player);
+            RefreshLeases(s);
             if(s.Frame==Time.frameCount&&s.Area==area&&s.Revision==BindingStore.Revision&&s.Common==common&&s.Device==deviceId&&s.Context==context)return s;
+            if(s.Area!=area||s.Revision!=BindingStore.Revision||s.Device!=deviceId||s.Context!=context)s.Mapped.Clear();
             if(s.Area!=area||s.Revision!=BindingStore.Revision||s.Common!=common||s.Device!=deviceId||s.Context!=context)s.Epoch++;
             s.Area=area;s.Common=common;s.Context=context;s.Device=deviceId;s.Revision=BindingStore.Revision;s.Frame=Time.frameCount;
             s.Candidates.Clear();s.Output.Clear();
@@ -71,15 +83,19 @@ namespace TE2_ModMenu
                     s.Probes["k:"+(int)key.Key]=delegate{return (mouse?player.controllers.hasMouse:player.controllers.ContainsController(ControllerType.Keyboard,0))&&Input.GetKey(key.Key);};
                     int specificity=0;for(int bits=(int)key.Modifiers;bits!=0;bits&=bits-1)specificity++;
                     s.Candidates.Add(new InputRouteCore.Candidate{Key="k:"+(int)key.Key,Action=action.Id,
-                        PhysicalHeld=held,Down=down,Value=held&&modifiers?1:0,Eligible=eligible&&assigned&&modifiers,Priority=specificity*1024+priority});
+                        PhysicalHeld=held,Down=down,Value=held&&modifiers?1:0,Eligible=eligible&&assigned&&modifiers&&!s.Leases.ContainsKey("k:"+(int)key.Key),Priority=specificity*1024+priority});
                 }
                 foreach(var pad in player.controllers.Joysticks)
                 {
                     var binding=InputApi.ControllerBinding(player,pad,action);if(!binding.Bound)continue;
-                    s.Probes[ControllerKey(pad.id,binding)]=delegate{return binding.Available(pad)&&(binding.Type==ControllerElementType.Button?pad.GetButtonById(binding.Element):Math.Abs(pad.GetAxisById(binding.Element))>=0.35f);};
+                    s.Probes[ControllerKey(pad.id,binding)]=delegate{
+                        float probe;bool edge;InputApi.ReadController(pad,binding,InputValueKind.Button,out probe,out edge);return Math.Abs(probe)>=.35f;
+                    };
                     float value;bool down;InputApi.ReadController(pad,binding,action.Kind,out value,out down);
-                    s.Candidates.Add(new InputRouteCore.Candidate{Key=ControllerKey(pad.id,binding),Action=action.Id,
-                        PhysicalHeld=Math.Abs(value)>=0.35f,Down=down,Value=value,Eligible=eligible,Priority=priority});
+                    string physical=ControllerKey(pad.id,binding);
+                    s.Candidates.Add(new InputRouteCore.Candidate{Key=physical,Action=action.Id,
+                        PhysicalHeld=Math.Abs(value)>=(s.Routes.Held(physical)?.35f:.5f),Down=down,Value=value,
+                        Analog=binding.Type==ControllerElementType.Axis,Eligible=eligible&&!s.Leases.ContainsKey(physical),Priority=priority});
                 }
             }
             // Keep tracking a remapped or removed key until it returns to neutral.
@@ -97,13 +113,75 @@ namespace TE2_ModMenu
             float value=0;bool down=false,blocked=false,owned=false;
             foreach(var c in s.Candidates)if(c.Action==action.Id)
             {
-                if(s.Routes.Allows(c.Key,action.Id)){if(Math.Abs(c.Value)>Math.Abs(value))value=c.Value;down|=c.Down;owned=true;}
+                if(s.Leases.ContainsKey(c.Key)){blocked=true;continue;}
+                if(s.Routes.AllowsValue(c.Key,action.Id)){if(Math.Abs(c.Value)>Math.Abs(value))value=c.Value;down|=c.Down;owned=true;}
                 else if(s.Routes.Cancelled(c.Key))blocked=true;
             }
             InputTransition transition;if(!s.Transitions.TryGetValue(action.Id,out transition)){transition=new InputTransition();s.Transitions.Add(action.Id,transition);}
             output=transition.Sample(value,down,available&&(!blocked||owned),s.Revision);s.Output[action.Id]=output;return output;
         }
         private static string ControllerKey(int id,ControllerBinding binding){return "j:"+id+":"+(int)binding.Type+":"+binding.Element;}
+        private static List<NativeInput> Mapped(State s,string name)
+        {
+            List<NativeInput> result;if(s.Mapped.TryGetValue(name,out result))return result;
+            result=new List<NativeInput>();s.Mapped.Add(name,result);
+            var action=ReInput.mapping.GetAction(name);if(action==null)return result;
+            foreach(var map in s.Player.controllers.maps.GetAllMaps())if(map.enabled)foreach(var element in map.GetElementMaps()){
+                if(element.actionId!=action.id)continue;
+                if(map.controllerType==ControllerType.Joystick){
+                    var binding=ControllerBinding.From(element);
+                    foreach(var pad in s.Player.controllers.Joysticks)if(pad.id==map.controllerId){
+                        var source=pad;
+                        result.Add(new NativeInput{Key=ControllerKey(pad.id,binding),Read=delegate{
+                            if(!s.Player.controllers.Joysticks.Contains(source)||!binding.Available(source))return new PhysicalState();
+                            float value;bool down;InputApi.ReadController(source,binding,InputValueKind.Button,out value,out down);
+                            return new PhysicalState{Held=Math.Abs(value)>=.35f,Down=down};
+                        }});
+                    }
+                }else{
+                    var key=BindingRuntime.From(element,map.controllerType);if(key.Key==KeyCode.None)continue;
+                    bool mouse=map.controllerType==ControllerType.Mouse;
+                    result.Add(new NativeInput{Key="k:"+(int)key.Key,Read=delegate{
+                        bool assigned=mouse?s.Player.controllers.hasMouse:s.Player.controllers.ContainsController(ControllerType.Keyboard,0);
+                        return new PhysicalState{Held=assigned&&Input.GetKey(key.Key),Down=assigned&&Input.GetKeyDown(key.Key)};
+                    }});
+                }
+            }
+            return result;
+        }
+        private static void RefreshLeases(State s)
+        {
+            s.RetiredLeases.Clear();
+            foreach(var pair in s.Leases){
+                var lease=pair.Value;if(lease.Frame==Time.frameCount)continue;var input=lease.Input.Read();
+                bool fresh=input.Down&&(!lease.Down||Time.frameCount>lease.Frame+1);
+                if(fresh||lease.ReleaseFrame>=0&&Time.frameCount>lease.ReleaseFrame)s.RetiredLeases.Add(pair.Key);
+                else if(!input.Held)lease.ReleaseFrame=Time.frameCount;
+                lease.Frame=Time.frameCount;lease.Down=input.Down;
+            }
+            foreach(string key in s.RetiredLeases)s.Leases.Remove(key);
+        }
+        private static bool NativeClaims(State s,string action,InputArea consumer)
+        {
+            if(s.Leases.Count==0)return false;
+            foreach(var input in Mapped(s,action)){
+                NativeLease lease;if(!s.Leases.TryGetValue(input.Key,out lease))continue;
+                if(consumer==InputArea.None||lease.Epoch!=s.Epoch||lease.Family!=Family(action)
+                    ||(lease.Consumer&InputAreas.Expand(consumer)&s.Area)==0)return true;
+            }
+            return false;
+        }
+        private static void ClaimNative(State s,string action,InputArea consumer)
+        {
+            foreach(var input in Mapped(s,action)){
+                // A native tap/hold companion uses the custom action's existing
+                // ownership and must not cancel that owning custom action.
+                if(s.Routes.Blocks(input.Key))continue;
+                var physical=input.Read();if(!physical.Held&&!physical.Down)continue;
+                NativeLease lease;if(s.Leases.TryGetValue(input.Key,out lease))continue;
+                s.Leases.Add(input.Key,new NativeLease{Input=input,Family=Family(action),Consumer=InputAreas.Expand(consumer),Epoch=s.Epoch,Frame=Time.frameCount,Down=physical.Down});
+            }
+        }
         private static bool CustomClaims(State state,string nativeAction,bool allowTap)
         {
             var action=ReInput.mapping.GetAction(nativeAction);if(action==null)return false;
@@ -170,7 +248,7 @@ namespace TE2_ModMenu
             if(action=="Move_Horizontal"||action=="Move_Vertical"||action=="Walk")return true;
             if(!InputApi.IsController(s.Player)&&Shortcut(action))return true;
             if((area&InputArea.ItemTooltip)!=0)return false;
-            if(area==InputArea.InventoryHud)return false;
+            if(area==InputArea.InventoryHud)return !WorldAction(action)&&!action.StartsWith("CombatTarget_",StringComparison.Ordinal);
             if((area&InputArea.Panels)!=0)return !WorldAction(action)&&!action.StartsWith("CombatTarget_",StringComparison.Ordinal);
             if(area==InputArea.Map)return BindingPolicy.MapAction(action)||BindingPolicy.MapCommon(action)||action=="Tag"||UiAction(action);
             if(area==InputArea.Minigame)return BindingPolicy.MiniAction(action)||action=="Pause"||UiAction(action);
@@ -205,7 +283,8 @@ namespace TE2_ModMenu
             if(gestureUp&&gesture.Armed){gesture.ReleaseFrame=Time.frameCount;gesture.Armed=false;}
             gesture.Epoch=s.Epoch;gesture.Held=gestureHeld;gesture.Frame=Time.frameCount;
             bool allowTap=consumer!=InputArea.None&&action=="UI_Drop";
-            if(consumer!=InputArea.None&&!s.Common||gesture.Blocked||!NativeAllowed(s,action,consumer)||CustomClaims(s,action,allowTap))return new InputActionState();
+            if(consumer!=InputArea.None&&!s.Common||gesture.Blocked||!NativeAllowed(s,action,consumer)||CustomClaims(s,action,allowTap)||NativeClaims(s,action,consumer))return new InputActionState();
+            if(consumer!=InputArea.None&&(down||held))ClaimNative(s,action,consumer);
             return new InputActionState{Down=down,Held=held,Up=up&&validUp,Value=held?1:0};
         }
         internal static bool FilterButton(Rewired.Player player,string action,int phase,bool original,bool negative=false)
@@ -225,7 +304,7 @@ namespace TE2_ModMenu
             if(InputAreas.Exclusive!=InputArea.None)return 0;
             if(InputApi.GamerFor(player)==null)return original;
             var start=GlobalStart.GetInstance();if(start==null||start.GetMode()!=GlobalStart.GLOBALSTART_MODE.IN_LEVEL&&(Current(player)&InputArea.Menus)==0)return original;
-            var s=Prepare(player);return NativeAllowed(s,action,InputArea.None)&&!CustomClaims(s,action,false)?original:0;
+            var s=Prepare(player);return NativeAllowed(s,action,InputArea.None)&&!CustomClaims(s,action,false)&&!NativeClaims(s,action,InputArea.None)?original:0;
         }
         internal static Vector2 RightStick(Rewired.Player player,InputArea consumer)
         {
@@ -244,7 +323,8 @@ namespace TE2_ModMenu
             {
                 var player=gamer!=null?gamer.m_RewiredPlayer:null;if(player==null||!player.controllers.hasMouse)continue;
                 var target=InputApi.GetUiTarget(player);if(target==null||target.GetComponentInParent<T17Button>()!=button)continue;
-                if(Prepare(player).Routes.Blocks("k:"+(int)key))return false;
+                var state=Prepare(player);string physical="k:"+(int)key;
+                if(state.Routes.Blocks(physical)||state.Leases.ContainsKey(physical))return false;
             }
             return true;
         }

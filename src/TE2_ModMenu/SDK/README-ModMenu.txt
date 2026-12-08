@@ -257,7 +257,7 @@ SDK 按 Release 构建、隔离输入/配置迁移检查和示例编译验证；
 ModMenu 从原生页面、该玩家事件系统的选中对象及鼠标最上层命中识别区域。物品提示由原生 T17ItemTooltip / CraftingTooltip 层级识别；QoL 进入/退出提示浏览时移动正常 UI 焦点，不向框架注册“现在能处理吗”之类回调。
 InputApi.IsArea(player,InputArea.SelfCrafting / NpcShop / Desk / Frontend / Dialog 等) 查询实际区域；支持标志组合。InputApi.CurrentArea 返回单个细分区域；未识别子页返回 SelfPanel / InteractionPanel，未识别原生状态返回 None，不冒充主菜单。查询不消费输入。
 C# 集合使用 InputArea.Game / Self / Interaction / SelfPanels / InteractionPanels / NpcPanels / ContainerPanels / Panels / ItemTooltip / Menus。原有 SelfPanel / InteractionPanel / InventoryPanel / Menu 的数值保持不变，IsArea、ActiveIn、ReadNative、ReadRightStick 均兼容其原有集合范围；具体页判断请用 IsArea，不用 CurrentArea==SelfPanel 代表整个随身集合。
-InputApi.ReadNative(player,"UI_Cancel",InputArea.ItemTooltip) 返回归属该区域、带松键保护的原生输入状态；Button / ButtonDown / ButtonUp 是相应快捷查询。绕过此接口直接读取 Rewired 的普通 GetButton/GetAxis 会经过默认原生路由，提示或HUD占用时得到空输入。普通/负方向按钮、轴的字符串和整数动作ID入口均接入。
+InputApi.ReadNative(player,"UI_Cancel",InputArea.ItemTooltip) 返回归属该区域、带松键保护的原生输入状态；Button / ButtonDown / ButtonUp 是相应快捷查询。ReadNative 在交付前即占用当前原生映射对应的物理输入，默认原生按钮/轴及指针不能再执行同次输入；占用保持到物理键松开当帧结束。离开原区域、弹窗或改键不会提前释放，下一次独立按键才恢复；业务无需返回执行结果。仅有HUD焦点且没有输入被接管时，保留原生HUD的UI/导航输入。普通 Rewired GetButton/GetAxis 会经过默认路由，已经被自定义动作或 ReadNative 消费的同一物理键得到空输入。普通/负方向按钮、轴的字符串和整数动作ID入口均接入。
 InputApi.ReadRightStick(player,area) 读取已校准、按玩家当前手柄硬件元素解析的右摇杆 Vector2，上为正Y；无活动手柄或不在指定区域返回零。InventoryHud 消费者允许从 World 读取，以便右摇杆首次进入背包。死区、格子选择、长按重复仍属于界面业务。
 InputApi.FocusUi(player,target) 同步该玩家事件系统及设备切换焦点缓存；target=null 清除焦点。业务只移动自己的界面焦点，在关闭、切设备、失焦或卸载时释放，不接管其他玩家或弹窗。
 原生 HUD_CycleLeft / HUD_CycleRight 仅在手柄游戏页提供改键，默认分别为物理左肩键LB/L1和右肩键RB/R1，已有明确个人改键保留。手柄制作默认继承该设备原生随身菜单按钮，Open Ingame Menu 默认解绑；显式改键/解绑优先。原生图谱缺少制作动作时，临时映射和编辑器补充真实动作ID，不修改原版存档图谱。
@@ -275,3 +275,5 @@ controllerOnly:true 只在手柄改键页显示且只读取手柄，键鼠不参
 手柄录入按物理按钮及相对静止值检测中立；支持LT/RT静止在0、-1或端点的设备。成功录入后只追踪本次输入到释放，不再用“任意手柄元素仍有输入”锁住整个UI；消费释放当帧后恢复导航。
 
 扳机录入会话：在打开改键选择弹窗时记录中立值，重新绑定与录入锁使用同一份记录；发生冲突时只重新等待松开，不重新创建中立值。避免将仍按下的LT/RT或其返回中立的反向边沿当成新的默认位置/按键，成功录入后首次释放即可退出独占区。
+
+输入回归修复（2.0.0持续完善）：模拟轴按0.5进入、0.35退出，缓慢跨阈值可正常产生按下/保持/松开；阈值前的连续值仍交给范围内优先级最高的动作。手柄静止位置在进入绑键前由框架记录，录入和冲突重试复用同一快照；没有历史样本且原生轮询已活跃时先等待回到中立，松开不能被录成反向扳机。样本只在内存中按设备保留，断开/框架退出时清理，不写校准或个人改键文件。

@@ -27,6 +27,7 @@ internal static class RoutingChecks
   check((InputAreas.Parse("self")&InputArea.InteractionPanels)==0&&InputAreas.Parse("interaction.inventory")==InputArea.InteractionPanels,"self and interaction remain independent active regions");
   Integration(check);
   Areas(check);
+  ParityRegressionChecks.Routing(check);
  }
  static void Areas(Action<bool,string> check)
  {
@@ -122,10 +123,12 @@ internal static class RoutingChecks
   Input.Keys.Clear();Target(card);InputApi.Read(player,"fixture","Inspect");Target(card);Input.Keys.Add(KeyCode.Q);
   check(InputApi.Read(player,"fixture","Inspect").Down,"the tooltip accepts a fresh press without a QoL availability callback");
   Input.Keys.Clear();Target(slot);InputApi.Read(player,"fixture","Inspect");
-  player.Buttons["UI_Cancel"]=(true,true,false);
+  var cancelAction=ReInput.mapping.GetAction("UI_Cancel");if(cancelAction==null){cancelAction=new InputAction{id=90101,name="UI_Cancel"};ReInput.mapping.Actions.Add(cancelAction);}
+  var cancelMap=NativeMapFactory.Create(ControllerType.Keyboard,0,0);cancelMap.enabled=true;cancelMap.Elements.Add(new ActionElementMap{actionId=cancelAction.id,elementType=ControllerElementType.Button,keyCode=KeyCode.E});player.controllers.maps.All.Add(cancelMap);
+  Input.Keys.Add(KeyCode.E);player.Buttons["UI_Cancel"]=(true,true,false);
   check(InputApi.ReadNative(player,"UI_Cancel",InputArea.InventoryHud).Down,"the focused UI can read its native button state");
   check(!InputRouting.FilterButton(player,"UI_Cancel",0,true),"the underlying native UI does not also receive a HUD-owned button");
-  Target(null);player.Buttons["UI_Cancel"]=(false,false,true);
+  Input.Keys.Remove(KeyCode.E);Target(null);player.Buttons["UI_Cancel"]=(false,false,true);
   check(!InputRouting.FilterButton(player,"UI_Cancel",2,true),"leaving the focused UI does not leak its return-key release");
   player.Buttons.Clear();Target(null);InputApi.ReadNative(player,"UI_Cancel",InputArea.None);
   var other=new Rewired.Player{id=913};var otherGamer=new Gamer{m_RewiredPlayer=other,m_eCharacterSelectionStage=Gamer.CharacterSelectionStage.EnabledInGame};Gamer.Local.Add(otherGamer);other.controllers.Keyboard=new Keyboard();T17EventSystemsManager.Instance.Systems[otherGamer]=new T17EventSystem();
@@ -167,10 +170,13 @@ internal static class RoutingChecks
   Target(slot);
   check(InputApi.ReadNative(player,"UI_Drop",InputArea.InventoryHud).Down,"a fresh physical press works when a native consumer resumes after missing the old neutral frame");
   pad.Held.Clear();pad.Down.Clear();player.Buttons.Clear();Target(slot);
-  player.Buttons["negative:UI_Horizontal"]=(true,true,false);Target(slot);
+  var horizontal=ReInput.mapping.GetAction("UI_Horizontal");if(horizontal==null){horizontal=new InputAction{id=90102,name="UI_Horizontal"};ReInput.mapping.Actions.Add(horizontal);}
+  pad.AxisElementIdentifiers.Add(new ControllerElementIdentifier{id=10,name="D-Pad X"});map.Elements.Add(new ActionElementMap{actionId=horizontal.id,elementType=ControllerElementType.Axis,elementIdentifierId=10,axisRange=AxisRange.Full});
+  pad.Values[10]=-.8f;pad.Previous[10]=0;player.Buttons["negative:UI_Horizontal"]=(true,true,false);Target(slot);
+  check(InputRouting.ReadNative(player,"UI_Horizontal",InputArea.InventoryHud,true).Down,"a focused native navigation reader takes ownership before dispatch");
   check(!InputRouting.FilterButton(player,"UI_Horizontal",0,true,true)&&InputRouting.FilterAxis(player,"UI_Horizontal",-.8f)==0,"HUD consumes both negative-button and axis forms of native UI navigation");
   check(InputRouting.FilterAxis(player,"Move_Horizontal",-.8f)==-.8f,"HUD navigation does not freeze character movement");
-  player.Buttons.Clear();T17EventSystem.State=T17EventSystem.InputCateogryStates.InGamePaused;Target(null);
+  pad.Values[10]=0;pad.Previous[10]=0;player.Buttons.Clear();Target(null);InputApi.Read(player,"fixture","Inspect");T17EventSystem.State=T17EventSystem.InputCateogryStates.InGamePaused;Target(null);
   check(InputRouting.FilterAxis(player,"UI_Horizontal",-.8f)==-.8f&&InputRouting.FilterAxis(player,"UIHorizontal",.8f)==.8f,"pause preserves native UI axis names and aliases");
   InputRouting.FilterButton(player,"UI_Horizontal",1,false,true);Target(null);player.Buttons["negative:UI_Horizontal"]=(true,true,false);
   check(InputRouting.FilterButton(player,"UI_Horizontal",0,true,true),"fresh negative-direction UI presses navigate pause normally");
