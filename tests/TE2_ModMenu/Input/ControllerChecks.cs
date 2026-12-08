@@ -97,8 +97,8 @@ internal static class ControllerChecks
         var captured=capture.Poll();check(captured.Range==AxisRange.Full&&captured.Element==11&&captured.Invert,"full-axis capture keeps analogue range and inversion");
         capture=new ControllerInputCapture(ps,false,false);ps.Presses.RemoveAt(0);capture.Poll();captured=capture.Poll();check(captured.Range==AxisRange.Negative&&!captured.Invert,"button action accepts signed axes such as triggers");
         Time.frameCount=10;BindingCaptureLock.Begin(ps);check(BindingCaptureLock.Blocked,"UI is blocked during capture");BindingCaptureLock.End();Time.frameCount=13;ps.Active=Press(ps,3);
-        check(BindingCaptureLock.Blocked,"captured input cannot activate UI before release");ps.Active=default;check(!BindingCaptureLock.Blocked,"controller UI resumes after release");
-        BindingCaptureLock.Begin(null);BindingCaptureLock.End();Time.frameCount+=3;Input.Keys.Add(KeyCode.R);check(BindingCaptureLock.Blocked,"keyboard recording consumes key release");Input.Keys.Clear();check(!BindingCaptureLock.Blocked,"keyboard UI resumes after release");
+        check(BindingCaptureLock.Blocked,"captured input cannot activate UI before release");ps.Active=default;check(BindingCaptureLock.Blocked,"controller release frame remains consumed");Time.frameCount++;check(!BindingCaptureLock.Blocked,"controller UI resumes after release");
+        BindingCaptureLock.Begin(null);BindingCaptureLock.End();Time.frameCount+=3;Input.Keys.Add(KeyCode.R);check(BindingCaptureLock.Blocked,"keyboard recording consumes key release");Input.Keys.Clear();check(BindingCaptureLock.Blocked,"keyboard release frame remains consumed");Time.frameCount++;check(!BindingCaptureLock.Blocked,"keyboard UI resumes after release");
         check(!ControllerDevices.Connected(player,xbox),"disconnected/replaced joystick reference is rejected");BindingCaptureLock.Reset();
         NativeContracts(check);
     }

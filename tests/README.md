@@ -112,3 +112,5 @@ QoL界面性能改动原生接线用 `powershell -NoProfile -ExecutionPolicy Byp
 统一区域输入（ModMenu 2.0 / QoL 1.46）：Input 的 --routing 直接编译生产路由，检查页面/细分 activeIn、同键确定性优先、区域取消、释放不穿透、同屏隔离、HUD 原生入口及按住期间改键；既有完整 Input 检查继续覆盖绑定与设备保存。运行前构建对应测试项目。
 原生入口检查：powershell -NoProfile -ExecutionPolicy Bypass -File tests/TE2_ModMenu/Input/Native/verify-routing.ps1。隔离x86进程使用真实游戏/Harmony DLL，发现 GetButton/Down/Up、GetNegativeButton/Down/Up 与 GetAxis/Raw 的字符串及整数重载、制作更新和私有字段，不执行Unity detour或游戏。
 QoL Tooltip 检查只验证浏览和物品操作业务，旧QoL的原生拦截/优先级断言已移至ModMenu路由检查；Resize --inventory-controller 验证新生产接线与既有导航。
+
+绑键穿透回归：构建 Input 测试项目后运行 `dotnet run --project tests/TE2_ModMenu/Input -c Release --no-build -- --capture`。34项直接编译生产录入锁和路由，覆盖独占区域及activeIn拒绝普通动作、主菜单/关卡、普通/系统UI玩家、按钮全阶段/负方向/轴/指针屏蔽、物理RB仍可录入、手柄与键鼠长按结束后消费松开当帧、延迟轮询及正常恢复；真实游戏IL确认T17TabPanel通过两处GetButtonUp切页。未执行Unity输入或真手柄操作。

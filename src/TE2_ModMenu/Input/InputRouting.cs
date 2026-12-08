@@ -38,7 +38,7 @@ namespace TE2_ModMenu
         internal static bool IsArea(Rewired.Player player,InputArea area){return player!=null&&(Current(player)&area)!=0;}
         internal static bool Common(Rewired.Player player)
         {
-            if(!KeyboardRuntime.Focused||BindingCaptureLock.Blocked)return false;
+            if(!KeyboardRuntime.Focused)return false;
             var start=GlobalStart.GetInstance();var gamer=InputApi.GamerFor(player);
             if(start==null||start.GetMode()!=GlobalStart.GLOBALSTART_MODE.IN_LEVEL||gamer==null
                 ||gamer.m_eCharacterSelectionStage!=Gamer.CharacterSelectionStage.EnabledInGame||T17DialogBoxManager.HasDialogsForGamer(gamer))return false;
@@ -151,7 +151,7 @@ namespace TE2_ModMenu
         private static bool UiAction(string action){return action.StartsWith("UI",StringComparison.Ordinal)||BindingPolicy.Navigation(action)||action=="Cancel"||action=="Close";}
         private static bool NativeAllowed(State s,string action,InputArea consumer)
         {
-            if(!KeyboardRuntime.Focused||BindingCaptureLock.Blocked)return false;
+            if(!KeyboardRuntime.Focused||s.Area==InputArea.BindingCapture)return false;
             var target=InputApi.GetUiTarget(s.Player);var field=target!=null?target.GetComponent<InputField>():null;
             if(field!=null&&field.isFocused)return UiAction(action);
             var area=s.Area;
@@ -205,14 +205,20 @@ namespace TE2_ModMenu
         }
         internal static bool FilterButton(Rewired.Player player,string action,int phase,bool original,bool negative=false)
         {
-            if(!Enabled||Raw||!ReInput.isReady||player==null||InputApi.GamerFor(player)==null)return original;
+            if(!Enabled||Raw||!ReInput.isReady||player==null)return original;
+            // Recording is modal in frontend settings too, including system UI
+            // players that do not belong to an enabled in-level Gamer.
+            if(InputAreas.Exclusive!=InputArea.None)return false;
+            if(InputApi.GamerFor(player)==null)return original;
             var start=GlobalStart.GetInstance();if(start==null||start.GetMode()!=GlobalStart.GLOBALSTART_MODE.IN_LEVEL)return original;
             var state=ReadNative(player,action,InputArea.None,negative);
             return original&&(phase==0?state.Down:phase==1?state.Held:state.Up);
         }
         internal static float FilterAxis(Rewired.Player player,string action,float original)
         {
-            if(!Enabled||Raw||!ReInput.isReady||player==null||InputApi.GamerFor(player)==null)return original;
+            if(!Enabled||Raw||!ReInput.isReady||player==null)return original;
+            if(InputAreas.Exclusive!=InputArea.None)return 0;
+            if(InputApi.GamerFor(player)==null)return original;
             var start=GlobalStart.GetInstance();if(start==null||start.GetMode()!=GlobalStart.GLOBALSTART_MODE.IN_LEVEL)return original;
             var s=Prepare(player);return NativeAllowed(s,action,InputArea.None)&&!CustomClaims(s,action,false)?original:0;
         }
@@ -225,7 +231,9 @@ namespace TE2_ModMenu
         }
         internal static bool PointerAllowed(T17Button button,PointerEventData data)
         {
-            if(!Enabled||data==null)return true;
+            if(!Enabled)return true;
+            if(InputAreas.Exclusive!=InputArea.None)return false;
+            if(data==null)return true;
             var key=data.button==PointerEventData.InputButton.Left?KeyCode.Mouse0:data.button==PointerEventData.InputButton.Right?KeyCode.Mouse1:KeyCode.Mouse2;
             foreach(var gamer in Gamer.GetLocalGamers())
             {

@@ -12,10 +12,14 @@ namespace TE2_ModMenu
         None=0, World=1, InventoryHud=2, SelfPanel=4, InteractionPanel=8,
         GameTooltip=16, SelfTooltip=32, InteractionTooltip=64,
         Map=128, Minigame=256, Pause=512, Menu=1024,
-        InventoryPanel=SelfPanel|InteractionPanel, ItemTooltip=GameTooltip|SelfTooltip|InteractionTooltip, All=2047
+        InventoryPanel=SelfPanel|InteractionPanel, ItemTooltip=GameTooltip|SelfTooltip|InteractionTooltip,
+        // Framework-owned recording overlay, excluded from ordinary action ranges.
+        BindingCapture=2048, All=2047
     }
     internal static class InputAreas
     {
+        internal static InputArea Exclusive
+        {get{return BindingCaptureLock.Blocked?InputArea.BindingCapture:InputArea.None;}}
         internal static InputArea Parse(string value)
         {
             switch(value){case "game":return InputArea.World|InputArea.InventoryHud|InputArea.GameTooltip;
@@ -77,6 +81,7 @@ namespace TE2_ModMenu
         {return target!=null&&(target.GetComponentInParent<T17ItemTooltip>()!=null||target.GetComponentInParent<CraftingTooltip>()!=null);}
         internal static InputArea Current(Rewired.Player player)
         {
+            var exclusive=Exclusive;if(exclusive!=InputArea.None)return exclusive;
             string context=BindingRuntime.Context(player);
             if(context=="对话框"||context=="主菜单")return InputArea.Menu;
             if(context=="暂停设置")return InputArea.Pause;

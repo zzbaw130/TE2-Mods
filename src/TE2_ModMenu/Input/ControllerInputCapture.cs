@@ -24,22 +24,26 @@ namespace TE2_ModMenu
         internal static bool Recording;
         private static Joystick _joystick;
         private static bool _releasing;
-        private static int _frame;
+        private static int _frame,_neutralFrame=-1;
         private static int _cancelFrame=-1;
         internal static void SuppressCancel(){_cancelFrame=Time.frameCount+1;}
-        internal static void Begin(Joystick joystick){_joystick=joystick;Recording=true;_releasing=false;_cancelFrame=-1;}
-        internal static void End(){if(!Recording)return;Recording=false;_releasing=true;_frame=Time.frameCount;}
+        internal static void Begin(Joystick joystick){_joystick=joystick;Recording=true;_releasing=false;_neutralFrame=-1;_cancelFrame=-1;}
+        internal static void End(){if(!Recording)return;Recording=false;_releasing=true;_frame=Time.frameCount;_neutralFrame=-1;}
         internal static bool Blocked
         {
             get{
                 if(!ReInput.isReady){Reset();return false;}
                 if(Recording||Time.frameCount<=_cancelFrame)return true;if(!_releasing)return false;
                 bool held=_joystick!=null?ReInput.controllers.GetJoystick(_joystick.id)==_joystick&&_joystick.PollForFirstElement().success:Input.anyKey;
-                if(Time.frameCount<=_frame+1||held)return true;
+                if(held){_neutralFrame=-1;return true;}
+                // The first neutral frame still contains GetButtonUp and pointer
+                // click events. Keep consuming it even after a long held input.
+                if(_neutralFrame<0)_neutralFrame=Time.frameCount;
+                if(Time.frameCount<=_frame+1||Time.frameCount<=_neutralFrame)return true;
                 _releasing=false;_joystick=null;return false;
             }
         }
-        internal static void Reset(){Recording=false;_releasing=false;_joystick=null;_cancelFrame=-1;}
+        internal static void Reset(){Recording=false;_releasing=false;_joystick=null;_neutralFrame=-1;_cancelFrame=-1;}
     }
 
     internal sealed class ControllerInputCapture

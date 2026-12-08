@@ -39,7 +39,7 @@ namespace TE2_ModMenu
         private void OnEnable(){if(!ActiveEditors.Contains(this))ActiveEditors.Add(this);}
         internal static bool BeforeUi(T17RewiredStandaloneInputModule module)
         {
-            bool blocked=BindingCaptureLock.Blocked;
+            bool blocked=InputAreas.Exclusive!=InputArea.None;
             var events=module.GetComponent<T17EventSystem>();
             foreach(var editor in ActiveEditors){
                 if(editor._menu==null||events==null||editor._menu.CurrentGamer!=events.AssignedGamer)continue;
@@ -73,6 +73,6 @@ namespace TE2_ModMenu
             return BindingEditor.BeforeUi(__instance);
         }
         [HarmonyPrefix,HarmonyPatch(typeof(BaseMenuBehaviour),"Update")]
-        private static bool CaptureCancel(){return !BindingCaptureLock.Blocked;}
+        private static bool CaptureCancel(){return InputAreas.Exclusive==InputArea.None;}
     }
 }
