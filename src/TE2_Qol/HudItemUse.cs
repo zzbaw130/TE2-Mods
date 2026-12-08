@@ -25,8 +25,8 @@ namespace TE2_Qol
             {
                 if(changed)item.SetOwner(player);
                 if(!item.CanUse())return Reject(player,"native Item.CanUse returned false for item="+item.ItemDataID);
-                HudUseTrace.Write(player,"calling native Item.Use item="+item.ItemDataID+" temporaryOwner="+changed);
-                item.Use();HudUseTrace.Write(player,"native Item.Use returned inUse="+(item!=null&&item.IsInUse())+" owned="+Owned(player,item));return true;
+                if(HudUseTrace.Enabled)HudUseTrace.Write(player,"calling native Item.Use item="+item.ItemDataID+" temporaryOwner="+changed);
+                item.Use();if(HudUseTrace.Enabled)HudUseTrace.Write(player,"native Item.Use returned inUse="+(item!=null&&item.IsInUse())+" owned="+Owned(player,item));return true;
             }
             finally
             {

@@ -40,10 +40,11 @@ internal static class InventoryFocusChecks
 
         Plugin.Log.Messages.Clear();HudUseTrace.Reset();Time.frameCount++;input.Target=slot.gameObject;
         var pad=new Rewired.Joystick();pad.ButtonElementIdentifiers.Add(new(){id=8,name="X"});pad.Down.Add(8);input.controllers.Joysticks.Add(pad);
-        HudUseTrace.Poll(player);check(Plugin.Log.Messages.Count==1&&Plugin.Log.Messages[0].Contains("rawPad=pad:X#8")&&Plugin.Log.Messages[0].Contains("unified=False/False/False"),"temporary diagnostics record a physical controller press even when unified use input is unavailable");
+        HudUseTrace.Poll(player);check(Plugin.Log.Messages.Count==0&&pad.RawReads==0,"normal input leaves developer diagnostic hardware scanning disabled");HudUseTrace.Enabled=true;Time.frameCount++;
+        HudUseTrace.Poll(player);check(Plugin.Log.Messages.Count==1&&Plugin.Log.Messages[0].Contains("rawPad=pad:X#8")&&Plugin.Log.Messages[0].Contains("unified=False/False/False"),"opt-in diagnostics record a physical controller press even when unified use input is unavailable");
         HudUseTrace.Poll(player);check(Plugin.Log.Messages.Count==1,"several input entry points cannot duplicate a diagnostic edge in one frame");
         pad.Down.Clear();Time.frameCount++;HudUseTrace.Poll(player);check(Plugin.Log.Messages.Count==1,"neutral frames do not produce a diagnostic log stream");
         KeyboardApi.Use.Down=true;Time.frameCount++;HudUseTrace.Poll(player);check(Plugin.Log.Messages.Count==2&&Plugin.Log.Messages[1].Contains("keyDown=True"),"physical keyboard/mouse presses are also visible when the scoped input is blocked");KeyboardApi.Use.Down=false;
-        pad.Up.Add(8);Time.frameCount++;HudUseTrace.Poll(player);check(Plugin.Log.Messages.Count==3&&Plugin.Log.Messages[2].Contains("X#8 up held=False"),"physical controller release remains visible even if the scoped action has no Up event");pad.Up.Clear();HudUseTrace.Reset();
+        pad.Up.Add(8);Time.frameCount++;HudUseTrace.Poll(player);check(Plugin.Log.Messages.Count==3&&Plugin.Log.Messages[2].Contains("X#8 up held=False"),"physical controller release remains visible even if the scoped action has no Up event");pad.Up.Clear();HudUseTrace.Reset();HudUseTrace.Enabled=false;
     }
 }

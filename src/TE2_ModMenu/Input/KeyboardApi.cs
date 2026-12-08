@@ -79,7 +79,8 @@ namespace TE2_ModMenu
         internal string ControllerDefault;
         internal InputValueKind Kind;
         internal string LegacyFile,LegacySection,LegacyKey;
-        internal string StoreId {get{return Page+"/mods/"+Id;}}
+        private string _storeId,_storePage,_storeAction;
+        internal string StoreId {get{if(_storeId==null||_storePage!=Page||_storeAction!=Id){_storePage=Page;_storeAction=Id;_storeId=Page+"/mods/"+Id;}return _storeId;}}
         internal KeyBinding Binding {get{return BindingStore.Get(StoreId,Default,Page,Id);}}
         internal bool Active(string context){return LifecycleControl.Enabled(OwnerId)&&Array.IndexOf(Contexts,context)>=0;}
     }
@@ -194,7 +195,7 @@ namespace TE2_ModMenu
             {
                 if(gamer==null||gamer.m_RewiredPlayer==null||gamer.m_eCharacterSelectionStage!=Gamer.CharacterSelectionStage.EnabledInGame)continue;
                 foreach(var action in All)
-                {var state=InputApi.Read(gamer.m_RewiredPlayer,action.OwnerId,action.Id.Substring(action.OwnerId.Length+1));if(action.PollOnly||!state.Down)continue;
+                {var state=InputRouting.Read(gamer.m_RewiredPlayer,action);if(action.PollOnly||!state.Down)continue;
                     try{if(action.PlayerPressed!=null)action.PlayerPressed(new InputActionEvent{Gamer=gamer,Player=gamer.m_RewiredPlayer,State=state});
                         else if(action.Pressed!=null&&Fired.Add(action.Id))action.Pressed();}
                     catch(Exception e){KeyboardRuntime.Log.LogError("[custom action] "+action.Id+": "+e);}}

@@ -55,6 +55,7 @@ namespace TE2_ModMenu
         }
         internal static void CategoryApplied(Rewired.Player input)
         {
+            InputRouting.InvalidateNative(input);
             State state;
             if(input!=null&&States.TryGetValue(input.id,out state)&&state.ReuseCategory)
             {state.ReuseCategory=false;foreach(var map in state.Maps)map.Copy.enabled=true;return;}
@@ -69,6 +70,7 @@ namespace TE2_ModMenu
             int revision=Revision(state,context);
             if(state.FailedContext==context&&state.FailedRevision==revision)return;
             if(!force&&state.Context==context&&state.Revision==revision)return;
+            InputRouting.InvalidateNative(input);
             Restore(state);state.Context=context;state.Revision=revision;
             if(!BindingPolicy.Play(context))return;
             var maps=new List<ControllerMap>(input.controllers.maps.GetAllMaps());

@@ -51,7 +51,14 @@ namespace TE2_ModMenu
                 Page=ExternalBindings.Context(pageType),Contexts=options.ActiveIn!=InputArea.None?InputAreas.Contexts(options.ActiveIn):ExternalBindings.Contexts(pageType,contexts.ToArray()),Default=ExternalBindings.From(options.KeyboardDefault),
                 ControllerDefault=options.ControllerDefault,Kind=options.Kind,Scopes=options.Scopes,ActiveIn=options.ActiveIn,ControllerOnly=options.ControllerOnly,SharedInputWith=options.SharedInputWith,PlayerPressed=pressed,PollOnly=pressed==null});
         }
-        internal static ExternalBinding Find(string fullId){return ExternalBindings.All.Find(delegate(ExternalBinding action){return action.Id==fullId;});}
+        internal static ExternalBinding Find(string fullId){foreach(var action in ExternalBindings.All)if(action.Id==fullId)return action;return null;}
+        private static ExternalBinding Find(string pluginId,string actionId)
+        {
+            if(pluginId==null||actionId==null)return Find((pluginId??string.Empty)+"/"+(actionId??string.Empty));
+            foreach(var action in ExternalBindings.All)if(action.OwnerId==pluginId&&action.Id.Length==pluginId.Length+1+actionId.Length
+                &&string.CompareOrdinal(action.Id,pluginId.Length+1,actionId,0,actionId.Length)==0)return action;
+            return null;
+        }
         public static bool IsContext(Rewired.Player player,InputPage page){return KeyboardApi.IsContext(player,(KeyboardPage)page);}
         public static bool IsController(Rewired.Player player){return ControllerDevices.Current(player)!=null;}
         /// <summary>Current UI use scope, shared with declared-action polling. Raw native polling must check this too.</summary>
@@ -98,10 +105,11 @@ namespace TE2_ModMenu
             return target.Hits.Count>0?target.Hits[0].gameObject:null;
         }
         public static InputActionState Read(Rewired.Player player,string pluginId,string actionId)
-        {return InputRouting.Read(player,Find(pluginId+"/"+actionId));}
+        {return InputRouting.Read(player,Find(pluginId,actionId));}
         internal static bool Available(Rewired.Player player,ExternalBinding action)
         {return player!=null&&action!=null&&ReInput.isReady&&InputRouting.Common(player)&&LifecycleControl.Enabled(action.OwnerId)&&(!action.ControllerOnly||IsController(player))&&(InputAreas.Declared(action)&InputRouting.Current(player))!=0;}
-        internal static Gamer GamerFor(Rewired.Player player){foreach(var gamer in Gamer.GetLocalGamers())if(gamer!=null&&gamer.m_RewiredPlayer==player)return gamer;return null;}
+        internal static Gamer GamerFor(Rewired.Player player)
+        {var gamers=Gamer.GetAllGamers();for(int i=gamers.Length-1;i>=0;i--){var gamer=gamers[i];if(gamer!=null&&gamer.IsLocal()&&gamer.m_RewiredPlayer==player)return gamer;}return null;}
         internal static string ControllerId(Rewired.Player player,Joystick joystick,ExternalBinding action)
         {return PhysicalFor(player,joystick,action).Id;}
         private static Physical PhysicalFor(Rewired.Player player,Joystick joystick,ExternalBinding action)

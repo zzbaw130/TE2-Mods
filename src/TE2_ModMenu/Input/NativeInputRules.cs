@@ -81,11 +81,11 @@ namespace TE2_ModMenu
         internal static bool Shortcut(string action){return action=="Open Ingame Menu"||action=="Hotkey_CraftingMenu"||action=="Hotkey_Journal"||action=="OpenMainMap"||action=="Pause";}
         internal static bool Gameplay(string action)
         {switch(action){case "PrimaryInteraction":case "Pickup":case "Open":case "SecondaryInteraction":case "TertiaryInteraction":case "Use":case "Attack":case "Block":case "StopInteraction":case "CombatTargetting":case "Tag":case "ShowNamePlates":return true;default:return false;}}
-        private static string SourceName(NativeInputSource source)
-        {switch(source){case NativeInputSource.Keyboard:return "keyboard";case NativeInputSource.Mouse:return "mouse";case NativeInputSource.LeftStick:return "leftStick";case NativeInputSource.RightStick:return "rightStick";case NativeInputSource.Dpad:return "dpad";default:return "controller";}}
+        private static string NavigationRoute(NativeInputSource source)
+        {switch(source){case NativeInputSource.Keyboard:return "ui.navigate.keyboard";case NativeInputSource.Mouse:return "ui.navigate.mouse";case NativeInputSource.LeftStick:return "ui.navigate.leftStick";case NativeInputSource.RightStick:return "ui.navigate.rightStick";case NativeInputSource.Dpad:return "ui.navigate.dpad";default:return "ui.navigate.controller";}}
         internal static string Route(string action,NativeInputSource source)
         {
-            if(Direction(action))return "ui.navigate."+SourceName(source);
+            if(Direction(action))return NavigationRoute(source);
             if(Movement(action))return source==NativeInputSource.LeftStick?"player.move.leftStick":source==NativeInputSource.Keyboard||source==NativeInputSource.Mouse?"player.move.keyboard":"player.move.controller";
             if(Shortcut(action))return source==NativeInputSource.Keyboard||source==NativeInputSource.Mouse?"player.shortcut.keyboard":"player.shortcut.controller";
             switch(action){

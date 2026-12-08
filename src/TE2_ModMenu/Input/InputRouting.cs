@@ -17,6 +17,26 @@ namespace TE2_ModMenu
             internal bool Held,Blocked,Armed;
         }
         private struct PhysicalState {internal bool Held,Down;internal float Value;}
+        private struct PhysicalKey:IEquatable<PhysicalKey>
+        {
+            internal int Device,Type,Element;
+            public bool Equals(PhysicalKey other){return Device==other.Device&&Type==other.Type&&Element==other.Element;}
+            public override bool Equals(object other){return other is PhysicalKey&&Equals((PhysicalKey)other);}
+            public override int GetHashCode(){unchecked{return (Device*397^Type)*397^Element;}}
+        }
+        private sealed class Probe
+        {
+            internal KeyCode Key;internal bool Mouse;internal Joystick Pad;internal ControllerBinding Binding;internal int NeutralFrame=-1;
+            internal bool Held(Rewired.Player player)
+            {
+                if(Pad==null)return (Mouse?player.controllers.hasMouse:player.controllers.ContainsController(ControllerType.Keyboard,0))&&Input.GetKey(Key);
+                float value;bool down;InputApi.ReadController(Pad,Binding,InputValueKind.Button,out value,out down);return Math.Abs(value)>=.35f;
+            }
+        }
+        private sealed class RawSample {internal int Frame=-1,Epoch;internal bool Down,Held,Up;}
+        private static readonly string[] CloseAliases={"UI_Cancel","UI_Close","Cancel","Close"},SecondaryAliases={"UI_Drop","UI_PutIntoHidden"},Shortcuts={"Open Ingame Menu","Hotkey_CraftingMenu","Hotkey_Journal","OpenMainMap","Pause"};
+        private static readonly Dictionary<KeyCode,string> DesktopKeys=new Dictionary<KeyCode,string>();
+        private static readonly Dictionary<PhysicalKey,string> ControllerKeys=new Dictionary<PhysicalKey,string>();
         private sealed class NativeInput {internal string Key;internal bool JoystickAxis,SourceResolved;internal Joystick Pad;internal int Element;internal NativeInputSource Source;internal Func<PhysicalState> Read,Value;}
         private sealed class NativeValueState
         {
@@ -33,28 +53,34 @@ namespace TE2_ModMenu
         private sealed class StickState
         {
             internal int Epoch,FrameEpoch=-1,Revision=-1,NativeRevision=-1;
-            internal string Device;internal bool Common;internal InputArea Area;
+            internal int Device;internal bool Common;internal InputArea Area;
             internal readonly InputTransition X=new InputTransition(),Y=new InputTransition();
         }
         private sealed class State
         {
             internal Rewired.Player Player;
             internal int Frame=-1,Revision=-1,NativeRevision=-1,Epoch;
-            internal string Context,Device;
+            internal string Context;internal int Device;
+            internal GameObject Target;
             internal InputArea Area;
             internal bool Common;
             internal readonly InputRouteCore Routes=new InputRouteCore();
             internal readonly List<InputRouteCore.Candidate> Candidates=new List<InputRouteCore.Candidate>();
             internal readonly Dictionary<string,InputTransition> Transitions=new Dictionary<string,InputTransition>();
             internal readonly Dictionary<string,InputActionState> Output=new Dictionary<string,InputActionState>();
-            internal readonly Dictionary<string,Func<bool>> Probes=new Dictionary<string,Func<bool>>();
+            internal readonly Dictionary<string,Probe> Probes=new Dictionary<string,Probe>();
+            internal readonly List<string> RetiredProbes=new List<string>();
+            internal readonly HashSet<string> CurrentKeys=new HashSet<string>();
+            internal readonly List<InputRouteCore.Candidate> CandidatePool=new List<InputRouteCore.Candidate>();
+            internal int CandidateCount;
+            internal readonly Dictionary<string,RawSample> PositiveSamples=new Dictionary<string,RawSample>(),NegativeSamples=new Dictionary<string,RawSample>();
             internal readonly Dictionary<string,NativeGesture> Native=new Dictionary<string,NativeGesture>();
             internal readonly Dictionary<string,List<NativeInput>> Mapped=new Dictionary<string,List<NativeInput>>();
             internal readonly Dictionary<string,NativeLease> Leases=new Dictionary<string,NativeLease>();
             internal readonly List<string> RetiredLeases=new List<string>();
             internal readonly HashSet<string> MovementKeys=new HashSet<string>();
             internal bool MovementReady;
-            internal readonly Dictionary<string,NativeValueState> NativeValues=new Dictionary<string,NativeValueState>();
+            internal readonly Dictionary<string,Dictionary<InputArea,NativeValueState>> NativeValues=new Dictionary<string,Dictionary<InputArea,NativeValueState>>();
             internal readonly StickState Stick=new StickState();
         }
         private static readonly Dictionary<int,State> States=new Dictionary<int,State>();
@@ -66,26 +92,34 @@ namespace TE2_ModMenu
         internal static bool Common(Rewired.Player player)
         {
             if(!KeyboardRuntime.Focused)return false;
+            var target=InputApi.GetUiTarget(player);
+            return Common(player,InputAreas.Current(player,BindingRuntime.Context(player),target),target);
+        }
+        private static bool Common(Rewired.Player player,InputArea area,GameObject target)
+        {
+            if(!KeyboardRuntime.Focused)return false;
             var start=GlobalStart.GetInstance();var gamer=InputApi.GamerFor(player);
             if(start==null||gamer==null)return false;
-            var area=Current(player);
             if((area&InputArea.Menus)==0&&(start.GetMode()!=GlobalStart.GLOBALSTART_MODE.IN_LEVEL
                 ||gamer.m_eCharacterSelectionStage!=Gamer.CharacterSelectionStage.EnabledInGame||T17DialogBoxManager.HasDialogsForGamer(gamer)))return false;
-            var target=InputApi.GetUiTarget(player);var field=target!=null?target.GetComponent<InputField>():null;
+            var field=target!=null?target.GetComponent<InputField>():null;
             return field==null||!field.isFocused;
         }
         private static State Prepare(Rewired.Player player)
         {
             State s;if(!States.TryGetValue(player.id,out s)||s.Player!=player){s=new State{Player=player};States[player.id]=s;}
-            var area=Current(player);string context=BindingRuntime.Context(player);
-            var device=ControllerDevices.Current(player);string deviceId=device!=null?"j"+device.id:"desktop";
-            bool common=Common(player);int nativeRevision=NativeInputRules.Revision;
+            // A query owns one fresh hit-test. Do not retain a mouse hit across
+            // independent reads: UI may appear or move within the same frame.
+            s.Target=InputApi.GetUiTarget(player);string context=BindingRuntime.Context(player);
+            var area=InputAreas.Current(player,context,s.Target);
+            var device=ControllerDevices.Current(player);int deviceId=device!=null?device.id:-1;
+            bool common=Common(player,area,s.Target);int nativeRevision=NativeInputRules.Revision;
             RefreshLeases(s);
             if(s.Frame==Time.frameCount&&s.Area==area&&s.Revision==BindingStore.Revision&&s.NativeRevision==nativeRevision&&s.Common==common&&s.Device==deviceId&&s.Context==context)return s;
             if(s.Area!=area||s.Revision!=BindingStore.Revision||s.Device!=deviceId||s.Context!=context){s.Mapped.Clear();s.MovementKeys.Clear();s.MovementReady=false;}
             if(s.Area!=area||s.Revision!=BindingStore.Revision||s.NativeRevision!=nativeRevision||s.Common!=common||s.Device!=deviceId||s.Context!=context)s.Epoch++;
             s.Area=area;s.Common=common;s.Context=context;s.Device=deviceId;s.Revision=BindingStore.Revision;s.NativeRevision=nativeRevision;s.Frame=Time.frameCount;
-            s.Candidates.Clear();s.Output.Clear();
+            s.Candidates.Clear();s.Output.Clear();s.CandidateCount=0;s.CurrentKeys.Clear();s.RetiredProbes.Clear();
             foreach(var action in ExternalBindings.All)
             {
                 bool eligible=common&&LifecycleControl.Enabled(action.OwnerId)&&(InputAreas.Declared(action)&area)!=0
@@ -97,29 +131,39 @@ namespace TE2_ModMenu
                     bool mouse=key.Key>=KeyCode.Mouse0&&key.Key<=KeyCode.Mouse6;
                     bool assigned=mouse?player.controllers.hasMouse:player.controllers.ContainsController(ControllerType.Keyboard,0);
                     bool held=assigned&&Input.GetKey(key.Key),down=assigned&&Input.GetKeyDown(key.Key),modifiers=key.ModifiersHeld();
-                    s.Probes["k:"+(int)key.Key]=delegate{return (mouse?player.controllers.hasMouse:player.controllers.ContainsController(ControllerType.Keyboard,0))&&Input.GetKey(key.Key);};
+                    string physical=DesktopKey(key.Key);Probe probe;if(!s.Probes.TryGetValue(physical,out probe)){probe=new Probe();s.Probes.Add(physical,probe);}
+                    probe.Key=key.Key;probe.Mouse=mouse;probe.Pad=null;probe.NeutralFrame=-1;s.CurrentKeys.Add(physical);
                     int specificity=0;for(int bits=(int)key.Modifiers;bits!=0;bits&=bits-1)specificity++;
-                    s.Candidates.Add(new InputRouteCore.Candidate{Key="k:"+(int)key.Key,Action=action.Id,
-                        PhysicalHeld=held,Down=down,Value=held&&modifiers?1:0,Eligible=eligible&&assigned&&modifiers&&!s.Leases.ContainsKey("k:"+(int)key.Key),Priority=specificity*1024+priority});
+                    var candidate=Candidate(s);candidate.Key=physical;candidate.Action=action.Id;candidate.PhysicalHeld=held;candidate.Down=down;candidate.Value=held&&modifiers?1:0;
+                    candidate.Eligible=eligible&&assigned&&modifiers&&!s.Leases.ContainsKey(physical);candidate.Priority=specificity*1024+priority;
                 }
                 foreach(var pad in player.controllers.Joysticks)
                 {
                     var binding=InputApi.ControllerBinding(player,pad,action);if(!binding.Bound)continue;
-                    s.Probes[ControllerKey(pad.id,binding)]=delegate{
-                        float probe;bool edge;InputApi.ReadController(pad,binding,InputValueKind.Button,out probe,out edge);return Math.Abs(probe)>=.35f;
-                    };
                     float value;bool down;InputApi.ReadController(pad,binding,action.Kind,out value,out down);
                     string physical=ControllerKey(pad.id,binding);
-                    s.Candidates.Add(new InputRouteCore.Candidate{Key=physical,Action=action.Id,
-                        PhysicalHeld=Math.Abs(value)>=(s.Routes.Held(physical)?.35f:.5f),Down=down,Value=value,
-                        Analog=binding.Type==ControllerElementType.Axis,Eligible=eligible&&!s.Leases.ContainsKey(physical),Priority=priority});
+                    Probe probe;if(!s.Probes.TryGetValue(physical,out probe)){probe=new Probe();s.Probes.Add(physical,probe);}
+                    probe.Pad=pad;probe.Binding=binding;probe.NeutralFrame=-1;s.CurrentKeys.Add(physical);
+                    var candidate=Candidate(s);candidate.Key=physical;candidate.Action=action.Id;candidate.PhysicalHeld=Math.Abs(value)>=(s.Routes.Held(physical)?.35f:.5f);
+                    candidate.Down=down;candidate.Value=value;candidate.Analog=binding.Type==ControllerElementType.Axis;candidate.Eligible=eligible&&!s.Leases.ContainsKey(physical);candidate.Priority=priority;
                 }
             }
             // Keep tracking a remapped or removed key until it returns to neutral.
             // Otherwise its later pointer/native release could escape consumption.
-            var currentKeys=new HashSet<string>();foreach(var candidate in s.Candidates)currentKeys.Add(candidate.Key);
-            foreach(var probe in s.Probes)if(!currentKeys.Contains(probe.Key))s.Candidates.Add(new InputRouteCore.Candidate{Key=probe.Key,PhysicalHeld=probe.Value()});
-            s.Routes.Prepare(Time.frameCount,s.Epoch,s.Candidates);return s;
+            foreach(var probe in s.Probes)if(!s.CurrentKeys.Contains(probe.Key)){
+                bool held=probe.Value.Held(player);var candidate=Candidate(s);candidate.Key=probe.Key;candidate.PhysicalHeld=held;
+                if(held)probe.Value.NeutralFrame=-1;else if(probe.Value.NeutralFrame<0)probe.Value.NeutralFrame=Time.frameCount;
+                else if(Time.frameCount>probe.Value.NeutralFrame)s.RetiredProbes.Add(probe.Key);
+            }
+            s.Routes.Prepare(Time.frameCount,s.Epoch,s.Candidates);
+            foreach(string key in s.RetiredProbes)if(!s.Routes.Blocks(key)&&!s.Leases.ContainsKey(key)){s.Probes.Remove(key);s.Routes.Forget(key);}
+            return s;
+        }
+        private static InputRouteCore.Candidate Candidate(State s)
+        {
+            if(s.CandidateCount==s.CandidatePool.Count)s.CandidatePool.Add(new InputRouteCore.Candidate());
+            var candidate=s.CandidatePool[s.CandidateCount++];candidate.Action=null;candidate.Down=candidate.PhysicalHeld=candidate.Eligible=candidate.Analog=false;candidate.Value=0;candidate.Priority=0;
+            s.Candidates.Add(candidate);return candidate;
         }
         internal static InputActionState Read(Rewired.Player player,ExternalBinding action)
         {
@@ -137,7 +181,9 @@ namespace TE2_ModMenu
             InputTransition transition;if(!s.Transitions.TryGetValue(action.Id,out transition)){transition=new InputTransition();s.Transitions.Add(action.Id,transition);}
             output=transition.Sample(value,down,available&&(!blocked||owned),s.Revision);s.Output[action.Id]=output;return output;
         }
-        private static string ControllerKey(int id,ControllerBinding binding){return "j:"+id+":"+(int)binding.Type+":"+binding.Element;}
+        private static string DesktopKey(KeyCode code){string key;if(!DesktopKeys.TryGetValue(code,out key)){key="k:"+(int)code;DesktopKeys.Add(code,key);}return key;}
+        private static string ControllerKey(int id,ControllerBinding binding)
+        {var physical=new PhysicalKey{Device=id,Type=(int)binding.Type,Element=binding.Element};string key;if(!ControllerKeys.TryGetValue(physical,out key)){key="j:"+id+":"+(int)binding.Type+":"+binding.Element;ControllerKeys.Add(physical,key);}return key;}
         private static List<NativeInput> Mapped(State s,string name)
         {
             List<NativeInput> result;if(s.Mapped.TryGetValue(name,out result))return result;
@@ -164,7 +210,7 @@ namespace TE2_ModMenu
                     var key=BindingRuntime.From(element,map.controllerType);if(key.Key==KeyCode.None)continue;
                     bool mouse=map.controllerType==ControllerType.Mouse;
                     float contribution=element.axisContribution==Pole.Negative?-1:1;
-                    result.Add(new NativeInput{Key="k:"+(int)key.Key,Source=mouse?NativeInputSource.Mouse:NativeInputSource.Keyboard,Value=delegate{
+                    result.Add(new NativeInput{Key=DesktopKey(key.Key),Source=mouse?NativeInputSource.Mouse:NativeInputSource.Keyboard,Value=delegate{
                         bool assigned=map.enabled&&(mouse?s.Player.controllers.hasMouse:s.Player.controllers.ContainsController(ControllerType.Keyboard,0));
                         bool modifiers=key.ModifiersHeld();
                         return new PhysicalState{Value=assigned&&modifiers&&Input.GetKey(key.Key)?contribution:0,Down=assigned&&modifiers&&Input.GetKeyDown(key.Key)};
@@ -218,16 +264,16 @@ namespace TE2_ModMenu
         private static NativeValueState FilteredNative(State s,string action,InputArea consumer)
         {
             var inputs=Mapped(s,action);if(inputs.Count==0)return null;
-            string key=action+"/"+(int)InputAreas.Expand(consumer);
-            NativeValueState previous;s.NativeValues.TryGetValue(key,out previous);
+            InputArea key=InputAreas.Expand(consumer);Dictionary<InputArea,NativeValueState> values;
+            if(!s.NativeValues.TryGetValue(action,out values)){values=new Dictionary<InputArea,NativeValueState>();s.NativeValues.Add(action,values);}
+            NativeValueState previous;values.TryGetValue(key,out previous);
             bool restricted=false;
             foreach(var input in inputs)if(!SourceAllowed(s,action,input,consumer)){restricted=true;break;}
             bool managed=NativeInputRules.Direction(action)&&NativeInputRules.HasDeclaration("native.dispatch.ui");
             if(NativeInputRules.Direction(action))foreach(var input in inputs)if(NativeInputRules.HasDeclaration(NativeInputRules.Route(action,Source(s,input)))){managed=true;break;}
             bool affected=restricted||previous!=null||managed;
-            foreach(var input in inputs)if(!SourceAllowed(s,action,input,consumer)){affected=true;break;}
             if(!affected)return null;
-            NativeValueState state;if(!s.NativeValues.TryGetValue(key,out state)){state=new NativeValueState();s.NativeValues.Add(key,state);}
+            NativeValueState state;if(!values.TryGetValue(key,out state)){state=new NativeValueState();values.Add(key,state);}
             if(state.Frame==Time.frameCount&&state.Epoch==s.Epoch)return state;
             float positive=0,negative=0;bool positiveDown=false,negativeDown=false,neutral=true;
             foreach(var input in inputs){
@@ -238,7 +284,7 @@ namespace TE2_ModMenu
                 if(value.Value<0){negative=Math.Min(negative,value.Value);negativeDown|=value.Down;}
             }
             float axis=Math.Max(-1,Math.Min(1,positive+negative));
-            if(!restricted&&!managed&&neutral&&previous!=null&&previous.NeutralFrame>=0&&Time.frameCount>previous.NeutralFrame){s.NativeValues.Remove(key);return null;}
+            if(!restricted&&!managed&&neutral&&previous!=null&&previous.NeutralFrame>=0&&Time.frameCount>previous.NeutralFrame){values.Remove(key);return null;}
             state.PositiveState=state.Positive.Sample(Math.Max(0,axis),positiveDown,true,s.Epoch);
             state.NegativeState=state.Negative.Sample(Math.Max(0,-axis),negativeDown,true,s.Epoch);
             if(neutral){if(state.NeutralFrame<0)state.NeutralFrame=Time.frameCount;}else state.NeutralFrame=-1;
@@ -306,19 +352,19 @@ namespace TE2_ModMenu
             }
             return false;
         }
-        private static bool ShortcutHeld(Rewired.Player player)
+        private static bool ShortcutHeld(State s)
         {
-            if(!InputApi.IsController(player))return false;
-            foreach(string action in new[]{"Open Ingame Menu","Hotkey_CraftingMenu","Hotkey_Journal","OpenMainMap","Pause"})
-                if(RawButton(player,action,0)||RawButton(player,action,1)||RawButton(player,action,2))return true;
+            if(!InputApi.IsController(s.Player))return false;
+            foreach(string action in Shortcuts)
+                if(RawButton(s,action,0)||RawButton(s,action,1)||RawButton(s,action,2))return true;
             return false;
         }
         private static bool NativeAllowed(State s,string action,InputArea consumer)
         {
             if(!KeyboardRuntime.Focused||s.Area==InputArea.BindingCapture)return false;
-            var target=InputApi.GetUiTarget(s.Player);var field=target!=null?target.GetComponent<InputField>():null;
+            var target=s.Target;var field=target!=null?target.GetComponent<InputField>():null;
             if(field!=null&&field.isFocused&&!NativeInputRules.Ui(action))return false;
-            if(consumer==InputArea.None&&NativeInputRules.Gameplay(action)&&NativeInputRules.Allows("native.reserve.shortcuts",s.Area)&&ShortcutHeld(s.Player))return false;
+            if(consumer==InputArea.None&&NativeInputRules.Gameplay(action)&&NativeInputRules.Allows("native.reserve.shortcuts",s.Area)&&ShortcutHeld(s))return false;
             var inputs=Mapped(s,action);
             foreach(var input in inputs)if(SourceAllowed(s,action,input,consumer))return true;
             if(inputs.Count!=0)return false;
@@ -338,7 +384,7 @@ namespace TE2_ModMenu
             var input=new NativeInput{Pad=pad,Element=binding.elementIdentifierId,JoystickAxis=pad!=null&&binding.elementType==ControllerElementType.Axis,
                 Source=pad!=null?HardwareSource(pad,ControllerBinding.From(binding)):source.controllerType==ControllerType.Mouse?NativeInputSource.Mouse:NativeInputSource.Keyboard};
             if(pad!=null)input.Key=ControllerKey(pad.id,ControllerBinding.From(binding));
-            else{var key=BindingRuntime.From(binding,source.controllerType);if(key.Key!=KeyCode.None)input.Key="k:"+(int)key.Key;}
+            else{var key=BindingRuntime.From(binding,source.controllerType);if(key.Key!=KeyCode.None)input.Key=DesktopKey(key.Key);}
             return SourceAllowed(s,action,input,InputArea.None)&&(input.Key==null||!s.Routes.Blocks(input.Key)&&!s.Leases.ContainsKey(input.Key));
         }
         private static string Family(string action)
@@ -346,14 +392,18 @@ namespace TE2_ModMenu
         internal static InputActionState ReadNative(Rewired.Player player,string action,InputArea consumer,bool negative=false)
         {
             if(player==null||!ReInput.isReady)return new InputActionState();
-            var s=Prepare(player);bool down=RawButton(player,action,0,negative),held=RawButton(player,action,1,negative),up=RawButton(player,action,2,negative);
+            return ReadNativeState(Prepare(player),action,consumer,negative);
+        }
+        private static InputActionState ReadNativeState(State s,string action,InputArea consumer,bool negative)
+        {
+            bool down=RawButton(s,action,0,negative),held=RawButton(s,action,1,negative),up=RawButton(s,action,2,negative);
             bool gestureDown=down,gestureHeld=held,gestureUp=up;
             var filtered=FilteredNative(s,action,consumer);
             if(filtered!=null){var value=negative?filtered.NegativeState:filtered.PositiveState;down=value.Down;held=value.Held;up=value.Up;}
             // Aliases share release protection. Reading an idle alias must not
             // reset another alias while its physical return key is still held.
-            string[] aliases=Family(action)=="close"?new[]{"UI_Cancel","UI_Close","Cancel","Close"}:Family(action)=="secondary"?new[]{"UI_Drop","UI_PutIntoHidden"}:null;
-            if(!negative&&aliases!=null)foreach(var alias in aliases){if(ReInput.mapping.GetAction(alias)==null)continue;gestureDown|=RawButton(player,alias,0);gestureHeld|=RawButton(player,alias,1);gestureUp|=RawButton(player,alias,2);}
+            string[] aliases=Family(action)=="close"?CloseAliases:Family(action)=="secondary"?SecondaryAliases:null;
+            if(!negative&&aliases!=null)foreach(var alias in aliases){if(alias==action||ReInput.mapping.GetAction(alias)==null)continue;gestureDown|=RawButton(s,alias,0);gestureHeld|=RawButton(s,alias,1);gestureUp|=RawButton(s,alias,2);}
             string family=(negative?"negative:":"")+Family(action);NativeGesture gesture;
             if(!s.Native.TryGetValue(family,out gesture)){gesture=new NativeGesture{Epoch=s.Epoch};s.Native.Add(family,gesture);if(gestureHeld&&!gestureDown)gesture.Blocked=true;}
             // Consumers can stop polling while hidden. A real new hardware edge
@@ -383,8 +433,9 @@ namespace TE2_ModMenu
             if(InputAreas.Exclusive!=InputArea.None)return false;
             if(InputApi.GamerFor(player)==null)return original;
             var start=GlobalStart.GetInstance();if(start==null||start.GetMode()!=GlobalStart.GLOBALSTART_MODE.IN_LEVEL&&(Current(player)&InputArea.Menus)==0)return original;
-            var state=ReadNative(player,action,InputArea.None,negative);
-            return (original||FilteredNative(Prepare(player),action,InputArea.None)!=null)&&(phase==0?state.Down:phase==1?state.Held:state.Up);
+            var s=Prepare(player);ObserveOriginal(s,action,phase,original,negative);
+            var state=ReadNativeState(s,action,InputArea.None,negative);
+            return (original||FilteredNative(s,action,InputArea.None)!=null)&&(phase==0?state.Down:phase==1?state.Held:state.Up);
         }
         internal static float FilterAxis(Rewired.Player player,string action,float original)
         {
@@ -419,18 +470,43 @@ namespace TE2_ModMenu
             {
                 var player=gamer!=null?gamer.m_RewiredPlayer:null;if(player==null||!player.controllers.hasMouse)continue;
                 var target=InputApi.GetUiTarget(player);if(target==null||target.GetComponentInParent<T17Button>()!=button)continue;
-                var state=Prepare(player);string physical="k:"+(int)key;
+                var state=Prepare(player);string physical=DesktopKey(key);
                 if(state.Routes.Blocks(physical)||state.Leases.ContainsKey(physical))return false;
             }
             return true;
         }
-        private static bool RawButton(Rewired.Player player,string action,int phase,bool negative=false)
+        private static bool RawButton(State s,string action,int phase,bool negative=false)
+        {
+            var samples=negative?s.NegativeSamples:s.PositiveSamples;RawSample sample;
+            if(!samples.TryGetValue(action,out sample)){sample=new RawSample();samples.Add(action,sample);}
+            if(sample.Frame!=Time.frameCount||sample.Epoch!=s.Epoch){
+                sample.Down=PollButton(s.Player,action,0,negative);sample.Held=PollButton(s.Player,action,1,negative);sample.Up=PollButton(s.Player,action,2,negative);
+                sample.Frame=Time.frameCount;sample.Epoch=s.Epoch;
+            }
+            return phase==0?sample.Down:phase==1?sample.Held:sample.Up;
+        }
+        private static void ObserveOriginal(State s,string action,int phase,bool original,bool negative)
+        {
+            // Native maps can be changed by another input consumer in this frame.
+            // The already evaluated original getter is authoritative for its phase.
+            RawSample sample;if((negative?s.NegativeSamples:s.PositiveSamples).TryGetValue(action,out sample)
+                &&sample.Frame==Time.frameCount&&(phase==0?sample.Down:phase==1?sample.Held:sample.Up)!=original)sample.Frame=-1;
+        }
+        private static bool PollButton(Rewired.Player player,string action,int phase,bool negative)
         {
             rawDepth++;
             try{if(negative)return phase==0?player.GetNegativeButtonDown(action):phase==1?player.GetNegativeButton(action):player.GetNegativeButtonUp(action);return phase==0?player.GetButtonDown(action):phase==1?player.GetButton(action):player.GetButtonUp(action);}
             finally{rawDepth--;}
         }
-        internal static void Reset(){States.Clear();}
+        internal static void InvalidateNative(Rewired.Player player)
+        {
+            State s;if(player==null||!States.TryGetValue(player.id,out s))return;
+            foreach(var sample in s.PositiveSamples.Values)sample.Frame=-1;
+            foreach(var sample in s.NegativeSamples.Values)sample.Frame=-1;
+            s.Mapped.Clear();s.MovementKeys.Clear();s.MovementReady=false;
+            foreach(var values in s.NativeValues.Values)foreach(var value in values.Values)value.Frame=-1;
+        }
+        internal static void Reset(){States.Clear();ControllerKeys.Clear();}
     }
     [HarmonyPatch]
     internal static class RoutedButtonPatches

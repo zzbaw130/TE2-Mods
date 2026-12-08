@@ -22,11 +22,11 @@ namespace TE2_ModMenu
         private readonly Dictionary<string,Gesture> gestures=new Dictionary<string,Gesture>();
         private readonly Dictionary<string,Candidate> winners=new Dictionary<string,Candidate>();
         private readonly Dictionary<string,Candidate> previews=new Dictionary<string,Candidate>();
+        private readonly Dictionary<string,bool> held=new Dictionary<string,bool>(),down=new Dictionary<string,bool>();
         internal void Prepare(int frame,int epoch,IList<Candidate> candidates)
         {
             winners.Clear();previews.Clear();
-            var held=new Dictionary<string,bool>();
-            var down=new Dictionary<string,bool>();
+            held.Clear();down.Clear();
             foreach(var c in candidates)
             {
                 bool old;held.TryGetValue(c.Key,out old);held[c.Key]=old||c.PhysicalHeld;
@@ -78,6 +78,7 @@ namespace TE2_ModMenu
         {Gesture g;return gestures.TryGetValue(key,out g)&&g.Owner!=null&&(g.Blocked||g.Held||g.Released);}
         internal bool Cancelled(string key)
         {Gesture g;return gestures.TryGetValue(key,out g)&&g.Blocked;}
-        internal void Clear(){gestures.Clear();winners.Clear();previews.Clear();}
+        internal void Forget(string key){gestures.Remove(key);winners.Remove(key);previews.Remove(key);}
+        internal void Clear(){gestures.Clear();winners.Clear();previews.Clear();held.Clear();down.Clear();}
     }
 }

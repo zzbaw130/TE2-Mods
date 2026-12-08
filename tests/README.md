@@ -137,3 +137,11 @@ HUD焦点由QoL轮询管理，原生方向连接清理与还原：
 dotnet run --project tests/TE2_Qol/Resize/SplitScreen -c Release -- --hud-navigation
 ```
 直接编译生产清理和快照代码，检查6/12/18格、隐藏克隆与独立手持位、重复刷新、原始导航恢复、复制前恢复及复制后重新清理，确保无关格子不变。Resize --inventory-controller同时核对HUD不再接WireNavigation、右杆/LB/RB直接计算焦点以及打开页面的背包仍保留方向连接；没有执行Unity真实导航。
+
+输入性能优化与同帧失效：
+```powershell
+dotnet run --project tests/TE2_ModMenu/Input -c Release -- --performance
+python tests/TE2_ModMenu/Input/Performance/compare.py
+```
+--performance检查18项：每次独立查询只做一次鼠标命中、原生同帧采样共享、无分配玩家查找、同帧原生值变化/新HUD或提示/玩家移除/映射更新/文本焦点变化立即可见，以及旧改键持按和首次松开继续受保护、保护结束后回收。--routing/--capture/--storage/--native-inputs仍覆盖优先级、消费、模拟轴迟滞、录入、保存隔离和声明启停。
+compare.py从Git 4df308c读取优化前源码与固定检查边界，在work/TE2_ModMenu/input-performance构建前后两组，不读取个人CFG、不启动Unity。固定720帧/两玩家/7个自定义动作，比较56260条状态与布尔/轴输出；单独用每帧40次空闲读取、0/7/24个动作统计射线、附加原生读取、映射枚举、玩家数组及.NET边界替身分配。数字不代表Unity/Mono分配或实机帧耗时，不比较FPS；发现轨迹差异直接失败。Tooltip检查默认关闭输入诊断并验证启用后的日志路径，正常物品使用不依赖诊断。

@@ -109,7 +109,7 @@ namespace TE2_Qol {
 
 }
 
-namespace Rewired {public class Controllers {public Mouse Mouse=new();public List<Joystick> Joysticks=new();}public class Element {public string name;public int id;}public class Joystick {public string name="pad";public List<Element> ButtonElementIdentifiers=new();public HashSet<int> Down=new(),Up=new(),Held=new();public bool GetButtonDownById(int id)=>Down.Contains(id);public bool GetButtonUpById(int id)=>Up.Contains(id);public bool GetButtonById(int id)=>Held.Contains(id);}public class Mouse {public UnityEngine.Vector2 screenPosition;}}
+namespace Rewired {public class Controllers {public Mouse Mouse=new();public List<Joystick> Joysticks=new();}public class Element {public string name;public int id;}public class Joystick {public int RawReads;public string name="pad";public List<Element> ButtonElementIdentifiers=new();public HashSet<int> Down=new(),Up=new(),Held=new();public bool GetButtonDownById(int id){RawReads++;return Down.Contains(id);}public bool GetButtonUpById(int id){RawReads++;return Up.Contains(id);}public bool GetButtonById(int id)=>Held.Contains(id);}public class Mouse {public UnityEngine.Vector2 screenPosition;}}
 namespace UnityEngine.EventSystems {
  public struct RaycastResult {public GameObject gameObject;}
  public class PointerEventData {public enum InputButton {Left,Right,Middle} public PointerEventData(T17EventSystem events){}public Vector2 position;public InputButton button;}

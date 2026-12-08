@@ -3,6 +3,7 @@ using Rewired;
 using UnityEngine;
 using BepInEx.Configuration;
 int passed=0;void Check(bool ok,string name){if(!ok)throw new Exception(name);passed++;}
+if(args.Contains("--performance")){InputPerformanceChecks.Run(Check);Console.WriteLine("PASS "+passed+" input performance and invalidation checks");return;}
 if(args.Contains("--native-inputs")){NativeInputPolicyChecks.Run(Check);Console.WriteLine("PASS "+passed+" native input policy checks");return;}
 if(args.Contains("--storage")){NativeStorageChecks.Run(Check);Console.WriteLine("PASS "+passed+" native binding storage checks");return;}
 if(args.Contains("--capture")){CaptureRoutingChecks.Run(Check);Console.WriteLine("PASS "+passed+" binding capture checks");return;}

@@ -131,13 +131,17 @@ namespace TE2_ModMenu
         {
             var exclusive=Exclusive;if(exclusive!=InputArea.None)return exclusive;
             string context=BindingRuntime.Context(player);
+            return Current(player,context,context=="游戏"||BindingPolicy.Self(context)||context==BindingPolicy.InteractionContext?InputApi.GetUiTarget(player):null);
+        }
+        internal static InputArea Current(Rewired.Player player,string context,GameObject target)
+        {
+            var exclusive=Exclusive;if(exclusive!=InputArea.None)return exclusive;
             if(context=="对话框")return InputArea.Dialog;
             if(context=="主菜单")return InputArea.Frontend;
             if(context=="暂停设置")return InputArea.Pause;
             if(context=="地图")return InputArea.Map;
             if(context=="小游戏")return InputArea.Minigame;
             if(context!="游戏"&&!BindingPolicy.Self(context)&&context!=BindingPolicy.InteractionContext)return InputArea.None;
-            var target=InputApi.GetUiTarget(player);
             if(Tooltip(target))return BindingPolicy.Self(context)?InputArea.SelfTooltip:context==BindingPolicy.InteractionContext?InputArea.InteractionTooltip:InputArea.GameTooltip;
             if(BindingPolicy.Self(context)||context==BindingPolicy.InteractionContext)
                 return Panel(BindingRuntime.OpenRoot(player),BindingPolicy.Self(context));

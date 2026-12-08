@@ -85,16 +85,19 @@ namespace TE2_Qol
             if(!_gesture.Pressed&&!use.Down&&!dropDown)return;
             InventoryItem slot=null;Item item=null;string reason="player/HUD state or cancel gesture disallows action";
             bool valid=CanAct()&&!HudControllerBrowser.Cancelling(_player)&&Resolve(out slot,out item,out reason);
-            if(use.Down||use.Up)HudUseTrace.Write(_player,"decision valid="+valid+" slot="+HudUseTrace.Target(slot!=null?slot.gameObject:null)+" item="+(item!=null?item.ItemDataID.ToString():"none")
+            // This read used to occur while formatting the diagnostic message.
+            // Keep its native consumption independent of the logging switch.
+            bool sampledDrop=(use.Down||use.Up)&&InputApi.Button(input,"UI_Drop",InputArea.InventoryHud);
+            if(HudUseTrace.Enabled&&(use.Down||use.Up))HudUseTrace.Write(_player,"decision valid="+valid+" slot="+HudUseTrace.Target(slot!=null?slot.gameObject:null)+" item="+(item!=null?item.ItemDataID.ToString():"none")
                 +" focused="+_focused+" hudActive="+(_hud!=null&&_hud.gameObject.activeInHierarchy)+" pending="+_player.m_bPendingRequest
                 +" immobilised="+_player.GetIsImmobilised()+" interacting="+_player.IsInteracting()+" menus="+(InGameMenuFlow.Instance==null||InGameMenuFlow.Instance.AnyMenusOpen(_player.m_PlayerCameraManagerBindingID))
-                +" drop="+dropDown+"/"+InputApi.Button(input,"UI_Drop",InputArea.InventoryHud)+" gesture="+_gesture.Pressed+" reason="+(valid?"ready":reason));
+                +" drop="+dropDown+"/"+sampledDrop+" gesture="+_gesture.Pressed+" reason="+(valid?"ready":reason));
             if(!_gesture.Pressed){
                 if(!valid)return;
                 // A dedicated use button has no competing hold action. Do not
                 // discard an ordinary controller press using the mouse click timeout.
                 if(use.Down&&!InputApi.ButtonDown(input,"UI_Drop",InputArea.InventoryHud)&&!InputApi.Button(input,"UI_Drop",InputArea.InventoryHud)){
-                    _consumed=Time.frameCount;HudUseTrace.Write(_player,"dedicated use result="+HudItemUse.TryUse(_player,item));return;
+                    _consumed=Time.frameCount;bool used=HudItemUse.TryUse(_player,item);if(HudUseTrace.Enabled)HudUseTrace.Write(_player,"dedicated use result="+used);return;
                 }
                 _slot=slot;_item=item;_invalidated=false;_gesture.Begin(dropDown,use.Down);InventoryDiscardInput.CancelHudHold(_player);
                 if(_gesture.ShowProgress)ShowProgress();return;
@@ -102,8 +105,8 @@ namespace TE2_Qol
             var result=_gesture.Step(dropDown,InputApi.Button(input,"UI_Drop",InputArea.InventoryHud),InputApi.ButtonUp(input,"UI_Drop",InputArea.InventoryHud),use.Down,use.Held,use.Up,
                 !_invalidated&&valid&&slot==_slot&&item==_item,Time.unscaledDeltaTime,_player.m_DropItemHoldTime);
             _consumed=Time.frameCount;
-            if(use.Up||result.Use||result.Drop)HudUseTrace.Write(_player,"gesture same="+(!_invalidated&&valid&&slot==_slot&&item==_item)+" release="+use.Up+" use="+result.Use+" drop="+result.Drop);
-            if(result.Use)HudUseTrace.Write(_player,"shared use result="+HudItemUse.TryUse(_player,_item));
+            if(HudUseTrace.Enabled&&(use.Up||result.Use||result.Drop))HudUseTrace.Write(_player,"gesture same="+(!_invalidated&&valid&&slot==_slot&&item==_item)+" release="+use.Up+" use="+result.Use+" drop="+result.Drop);
+            if(result.Use){bool used=HudItemUse.TryUse(_player,_item);if(HudUseTrace.Enabled)HudUseTrace.Write(_player,"shared use result="+used);}
             if(result.Drop&&_player.CheckInputEnabled(Player.PlayerInputs.DropItemHUD)){
                 if(_player.GetEquippedItem()==_item)_player.DropEquipedItem(_player.transform.position);
                 else _player.DropInventoryItem(_item);
