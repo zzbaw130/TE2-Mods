@@ -1044,3 +1044,9 @@ Release构建0警告0错误；Tooltip57项直接执行生产浏览器/输入隔�
 - 验证：ModMenu、QoL、SDK示例Release构建零警告零错误。Input393、capture91、storage17、routing100、migration/SDK106、declaration30、controller-ui40共777项相关检查通过；真实游戏/Harmony x86发现17个输入/制作目标及原版保存拦截通过。新检查覆盖页面分类/集合/别名/同屏/换页持键/前端消费，未执行Unity detour、真实存档写入或真手柄测试。
 - 发行包已准备：ModMenu DLL与3份SDK资源、QoL声明已同步release/steam，对应mock项仅更新updated；QoL DLL与既有包/游戏仍逐字节相同。最终准备提交时游戏仍运行（6316），未覆盖任何游戏文件、个人CFG/绑定或存档，未结束/启动游戏。退出后应重新检查游戏资源相对1663881是否被用户编辑，仅合并本轮区域别名变更及SDK更新，再安装ModMenu DLL；不得因发行包较新而整包覆盖个人资源。
 - 上一轮只读旧新逻辑审计的5个差异仍须单独处理，本轮区域目录验证不代表已修复：慢速扳机跨0.35/0.5阈值可能丢按下；HUD原生确认缺少物理手势消费租约导致同帧场景穿透；仅ModMenu/无QoL业务时HUD焦点仍可能吞原生输入；Edit采样前已持按LT/RT可能误认静止端点；原生m_bInventoryRequested预置请求缺少旧版Guard清理。审计脚手架在忽略的work/TE2_ModMenu/parity-audit，未纳入发行。后续不能把上述已知差异当作已通过完整等价验证。
+
+
+## 2026-12-08 区域划分版安装与差异修复必要性
+
+- 用户明确允许安装55279c2区域划分版。确认TheEscapists2进程已退出，相关4份游戏文本资源与1663881安装基线一致，未发现额外手改；正式源码与发行包资源/DLL一致。由release/steam安装ModMenu DLL、SDK README、SDK示例Plugin.cs/JSON及QoL声明共5份文件，逐字节核对一致；QoL DLL本次不变。安装前后10份个人配置/绑定、原版GlobalSave/自动Backup及未涉及的ModMenu声明逐字节一致，工作台标记recommended=80/default=0保持。未启动/关闭游戏、未上传或推送。
+- 回答用户“哪些旧新版差异必须改”：慢速模拟轴丢输入、HUD确认同次输入可能穿透场景、无QoL业务时吞原生HUD输入、Edit前已持按扳机导致松开误绑，4项为已在隔离对比复现的功能回归，应修复；不是重构需要牺牲的旧行为。预置m_bInventoryRequested绕过GetButton的入口是源码路径风险，尚未执行完整Unity打开流程，应补请求来源/消费时机验证，保留合法打开请求，不能无条件照搬旧版清空字段。本轮按用户范围完成安装及判断，5项修复尚未实施。
