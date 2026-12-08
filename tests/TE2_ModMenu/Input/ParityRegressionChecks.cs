@@ -80,7 +80,65 @@ internal static class ParityRegressionChecks
    Press();Time.frameCount++;p.Buttons["PrimaryInteraction"]=(true,true,false);
    check(InputRouting.FilterButton(p,"PrimaryInteraction",0,true),"a fresh press after the protected release reaches gameplay normally: "+device);
   }
-  Cleanup();
+  HudNavigation(check);Cleanup();
+ }
+ static void HudNavigation(Action<bool,string> check)
+ {
+  var(p,pad,events)=Setup();
+  pad.AxisElementIdentifiers=new List<ControllerElementIdentifier>{new(){id=0,name="Left Stick X"},new(){id=1,name="Left Stick Y"},new(){id=10,name="Right Stick X"},new(){id=11,name="Right Stick Y"},new(){id=20,name="D-Pad X"},new(){id=21,name="D-Pad Y"}};
+  pad.ButtonElementIdentifiers.Add(new(){id=4});
+  var map=new JoystickMap{controllerId=pad.id,categoryId=0,enabled=true};p.controllers.maps.All.Add(map);
+  var keyboard=NativeMapFactory.Create(ControllerType.Keyboard,0,0);keyboard.enabled=true;p.controllers.maps.All.Add(keyboard);
+  int next=9000;
+  void Axis(string name,int element,bool ui=false){
+   var action=new InputAction{id=next++,name=name,type=InputActionType.Axis};ReInput.mapping.Actions.Add(action);
+   map.Elements.Add(new ActionElementMap{actionId=action.id,elementType=ControllerElementType.Axis,elementIdentifierId=element,axisRange=AxisRange.Full});
+   if(ui){map.Elements.Add(new ActionElementMap{actionId=action.id,elementType=ControllerElementType.Axis,elementIdentifierId=element==0?20:21,axisRange=AxisRange.Full});
+    keyboard.Elements.Add(new ActionElementMap{actionId=action.id,elementType=ControllerElementType.Button,keyCode=KeyCode.R,axisContribution=Pole.Positive});
+    keyboard.Elements.Add(new ActionElementMap{actionId=action.id,elementType=ControllerElementType.Button,keyCode=KeyCode.E,axisContribution=Pole.Negative});}
+  }
+  Axis("Move_Horizontal",0);Axis("Move_Vertical",1);Axis("UIHorizontal",0,true);Axis("UIVertical",1,true);Axis("UI_Horizontal",0,true);Axis("UI_Vertical",1,true);
+  foreach(var item in new[]{("HUD_CycleLeft",1),("HUD_CycleRight",2),("UI_Submit",4)}){
+   var action=new InputAction{id=next++,name=item.Item1};ReInput.mapping.Actions.Add(action);map.Elements.Add(new ActionElementMap{actionId=action.id,elementType=ControllerElementType.Button,elementIdentifierId=item.Item2,axisRange=AxisRange.Positive});
+  }
+  var hud=new GameObject("HUD");hud.AddComponent<PlayerInventoryHUD>();Focus(events,hud);Time.frameCount++;
+  foreach(float value in new[]{.8f,-.8f}){
+   pad.Values[0]=value;pad.Values[1]=value;pad.Previous[0]=0;pad.Previous[1]=0;Time.frameCount++;
+   foreach(string action in new[]{"UIHorizontal","UIVertical","UI_Horizontal","UI_Vertical"}){
+    p.Buttons[action]=(value>0,value>0,false);p.Buttons["negative:"+action]=(value<0,value<0,false);
+    check(InputRouting.FilterAxis(p,action,value)==0&&!InputRouting.FilterButton(p,action,0,true)&&!InputRouting.FilterButton(p,action,1,true,true),"HUD left movement axis cannot produce native navigation for "+action+" value="+value);
+   }
+   check(InputRouting.FilterAxis(p,"Move_Horizontal",value)==value&&InputRouting.FilterAxis(p,"Move_Vertical",value)==value,"both left-stick movement axes remain intact on HUD");
+  }
+  pad.Values[0]=.8f;pad.Values[1]=0;pad.Values[10]=.7f;pad.Values[11]=-.6f;Time.frameCount++;
+  var right=InputApi.ReadRightStick(p,InputArea.InventoryHud);
+  check(Math.Abs(right.x-.7f)<.001f&&Math.Abs(right.y+.6f)<.001f,"right-stick HUD browsing remains available independently of the left stick");
+  pad.Held.Add(1);pad.Down.Add(1);p.Buttons["HUD_CycleLeft"]=(true,true,false);
+  check(InputApi.ButtonDown(p,"HUD_CycleLeft",InputArea.InventoryHud),"HUD shoulder cycling remains available");
+  pad.Held.Clear();pad.Down.Clear();pad.Values[20]=-1;pad.Previous[20]=0;Time.frameCount++;
+  // The native aggregate may cancel an opposing D-pad with the movement stick.
+  // Removing movement must preserve the remaining D-pad direction and edge.
+  p.Buttons["UIHorizontal"]=(false,false,false);p.Buttons["negative:UIHorizontal"]=(false,false,false);
+  check(InputRouting.FilterAxis(p,"UIHorizontal",0)==-1&&InputRouting.FilterButton(p,"UIHorizontal",0,false,true),"D-pad navigation survives simultaneous opposing left-stick movement");
+  check(InputRouting.ReadNative(p,"UIHorizontal",InputArea.InventoryHud,true).Down,"explicit native navigation reads the filtered D-pad input");
+  check(InputRouting.FilterAxis(p,"Move_Horizontal",.8f)==.8f,"a D-pad navigation consumer never claims the reserved movement axis");
+  pad.Values[20]=0;pad.Previous[20]=-1;Time.frameCount++;InputRouting.FilterAxis(p,"UIHorizontal",.8f);
+  Time.frameCount++;InputRouting.FilterAxis(p,"UIHorizontal",.8f);Input.Keys.Add(KeyCode.E);Input.DownKeys.Add(KeyCode.E);Time.frameCount++;
+  check(InputRouting.FilterAxis(p,"UIHorizontal",.8f)==-1&&InputRouting.FilterButton(p,"UIHorizontal",0,false,true),"keyboard navigation survives simultaneous left-stick movement");
+  Input.Keys.Clear();Input.DownKeys.Clear();Time.frameCount++;
+  p.Buttons["UI_Submit"]=(true,true,false);pad.Held.Add(4);pad.Down.Add(4);
+  check(InputRouting.FilterButton(p,"UI_Submit",0,true),"unclaimed native HUD confirmation remains available without QoL");
+  check(InputApi.ReadNative(p,"UI_Submit",InputArea.InventoryHud).Down&&!InputRouting.FilterButton(p,"UI_Submit",0,true),"native confirm ownership still prevents duplicate submission");
+  Focus(events,null);Time.frameCount++;T17EventSystem.State=T17EventSystem.InputCateogryStates.InGamePaused;
+  check(InputRouting.FilterAxis(p,"UIHorizontal",.8f)==.8f&&InputRouting.FilterAxis(p,"UIVertical",-.8f)==-.8f,"pause keeps normal left-stick navigation");
+  Time.frameCount++;T17EventSystem.State=T17EventSystem.InputCateogryStates.InGameMenu;
+  check(InputRouting.FilterAxis(p,"UIHorizontal",.8f)==.8f,"ordinary panels keep normal left-stick navigation");
+  Time.frameCount++;T17EventSystem.State=T17EventSystem.InputCateogryStates.InGameMainMap;
+  check(InputRouting.FilterAxis(p,"UIHorizontal",.8f)==.8f,"map UI navigation is outside the HUD-only rule");
+  using(var native=Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(TestPaths.GameRoot,"TheEscapists2_Data/Managed/Assembly-CSharp.dll"))){
+   var reader=native.MainModule.Types.Single(t=>t.FullName=="Rewired.Integration.UnityUI.RewiredStandaloneInputModule").Methods.Single(m=>m.Name=="GetRawMoveVector");
+   check(new[]{"GetAxisRaw","GetButtonDown","GetNegativeButtonDown"}.All(name=>reader.Body.Instructions.Any(i=>i.Operand is Mono.Cecil.MethodReference method&&method.DeclaringType.FullName=="Rewired.Player"&&method.Name==name)),"actual native UI navigation reads both raw axes and directional button edges through the routed APIs");
+  }
  }
  internal static void Capture(Action<bool,string> check)
  {

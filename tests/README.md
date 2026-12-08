@@ -122,3 +122,5 @@ LT/RT冲突重试回归：Input --capture现91项，新增两扳机0/-1/+1静止
 区域目录与作者接入（ModMenu 2.0持续完善）：Input `--routing` 现100项，覆盖原生随身子页、NPC子页、四类容器、同屏页面独立、集合/旧别名兼容、切页持键取消和前端/对话框输入消费。Menu `--migration-core` 现106项，新增22个区域及集合名称通过实际声明加载器读取、SDK目录一致、动作ID/page保留、大小写与录入保留区拒绝。范围和命名以 `src/TE2_ModMenu/SDK/README-ModMenu.txt` 的“activeIn 区域目录”为准；不等于Unity/真手柄实测。
 
 旧新版输入差异修复：Input `--routing` 现202项，新增慢速模拟轴正负方向/三种动作类型的连续值和0.5/0.35阈值轨迹，真实键鼠/手柄映射的确认→离开HUD→同键场景/别名/轴/指针消费、后续按住/松开/新按键、同屏独立和无QoL原生UI回退。`--capture` 现168项，新增LT/RT静止0/-1/+1、Edit前已持按、有/无历史采样的矩阵，并检查正式运行时确实在Edit前持续采样。全部使用引擎边界替身，不执行真实存档写入或替代Unity实机验证。
+
+HUD左摇杆导航回归：Input `--routing` 现224项，新增启用的原生人物移动轴与UIHorizontal/UIVertical及下划线别名重叠的正负方向检查，覆盖轴和正负按钮入口、左右摇杆独立、肩键、十字键/键盘与左摇杆同时操作、原生确认及消费，以及暂停/普通面板/地图保持原生导航。真实游戏IL确认GetRawMoveVector同时读取GetAxisRaw、GetButtonDown和GetNegativeButtonDown，避免只测试自定义轮询遗漏原生UI通道。

@@ -16,8 +16,15 @@ namespace TE2_ModMenu
             internal int Epoch,Frame=-1,ReleaseFrame=-1;
             internal bool Held,Blocked,Armed;
         }
-        private struct PhysicalState {internal bool Held,Down;}
-        private sealed class NativeInput {internal string Key;internal Func<PhysicalState> Read;}
+        private struct PhysicalState {internal bool Held,Down;internal float Value;}
+        private sealed class NativeInput {internal string Key;internal bool JoystickAxis;internal Func<PhysicalState> Read,Navigation;}
+        private sealed class NavigationState
+        {
+            internal int Frame=-1,Epoch;
+            internal readonly InputTransition Positive=new InputTransition(),Negative=new InputTransition();
+            internal InputActionState PositiveState,NegativeState;
+            internal float Value {get{return PositiveState.Value-NegativeState.Value;}}
+        }
         private sealed class NativeLease
         {
             internal NativeInput Input;internal string Family;internal InputArea Consumer;
@@ -39,6 +46,9 @@ namespace TE2_ModMenu
             internal readonly Dictionary<string,List<NativeInput>> Mapped=new Dictionary<string,List<NativeInput>>();
             internal readonly Dictionary<string,NativeLease> Leases=new Dictionary<string,NativeLease>();
             internal readonly List<string> RetiredLeases=new List<string>();
+            internal readonly HashSet<string> MovementKeys=new HashSet<string>();
+            internal bool MovementReady;
+            internal readonly Dictionary<string,NavigationState> Navigation=new Dictionary<string,NavigationState>();
         }
         private static readonly Dictionary<int,State> States=new Dictionary<int,State>();
         [ThreadStatic] private static int rawDepth;
@@ -65,7 +75,7 @@ namespace TE2_ModMenu
             bool common=Common(player);
             RefreshLeases(s);
             if(s.Frame==Time.frameCount&&s.Area==area&&s.Revision==BindingStore.Revision&&s.Common==common&&s.Device==deviceId&&s.Context==context)return s;
-            if(s.Area!=area||s.Revision!=BindingStore.Revision||s.Device!=deviceId||s.Context!=context)s.Mapped.Clear();
+            if(s.Area!=area||s.Revision!=BindingStore.Revision||s.Device!=deviceId||s.Context!=context){s.Mapped.Clear();s.MovementKeys.Clear();s.MovementReady=false;}
             if(s.Area!=area||s.Revision!=BindingStore.Revision||s.Common!=common||s.Device!=deviceId||s.Context!=context)s.Epoch++;
             s.Area=area;s.Common=common;s.Context=context;s.Device=deviceId;s.Revision=BindingStore.Revision;s.Frame=Time.frameCount;
             s.Candidates.Clear();s.Output.Clear();
@@ -132,7 +142,12 @@ namespace TE2_ModMenu
                     var binding=ControllerBinding.From(element);
                     foreach(var pad in s.Player.controllers.Joysticks)if(pad.id==map.controllerId){
                         var source=pad;
-                        result.Add(new NativeInput{Key=ControllerKey(pad.id,binding),Read=delegate{
+                        float contribution=binding.Type==ControllerElementType.Axis&&binding.Range==AxisRange.Full?1:element.axisContribution==Pole.Negative?-1:1;
+                        result.Add(new NativeInput{Key=ControllerKey(pad.id,binding),JoystickAxis=binding.Type==ControllerElementType.Axis,Navigation=delegate{
+                            if(!s.Player.controllers.Joysticks.Contains(source)||!binding.Available(source))return new PhysicalState();
+                            float value;bool down;InputApi.ReadController(source,binding,InputValueKind.Axis,out value,out down);
+                            return new PhysicalState{Value=value*contribution,Down=down};
+                        },Read=delegate{
                             if(!s.Player.controllers.Joysticks.Contains(source)||!binding.Available(source))return new PhysicalState();
                             float value;bool down;InputApi.ReadController(source,binding,InputValueKind.Button,out value,out down);
                             return new PhysicalState{Held=Math.Abs(value)>=.35f,Down=down};
@@ -141,13 +156,50 @@ namespace TE2_ModMenu
                 }else{
                     var key=BindingRuntime.From(element,map.controllerType);if(key.Key==KeyCode.None)continue;
                     bool mouse=map.controllerType==ControllerType.Mouse;
-                    result.Add(new NativeInput{Key="k:"+(int)key.Key,Read=delegate{
+                    float contribution=element.axisContribution==Pole.Negative?-1:1;
+                    result.Add(new NativeInput{Key="k:"+(int)key.Key,Navigation=delegate{
+                        bool assigned=mouse?s.Player.controllers.hasMouse:s.Player.controllers.ContainsController(ControllerType.Keyboard,0);
+                        bool modifiers=key.ModifiersHeld();
+                        return new PhysicalState{Value=assigned&&modifiers&&Input.GetKey(key.Key)?contribution:0,Down=assigned&&modifiers&&Input.GetKeyDown(key.Key)};
+                    },Read=delegate{
                         bool assigned=mouse?s.Player.controllers.hasMouse:s.Player.controllers.ContainsController(ControllerType.Keyboard,0);
                         return new PhysicalState{Held=assigned&&Input.GetKey(key.Key),Down=assigned&&Input.GetKeyDown(key.Key)};
                     }});
                 }
             }
             return result;
+        }
+        private static bool HudDirection(State s,string action)
+        {return s.Area==InputArea.InventoryHud&&(action=="UIHorizontal"||action=="UIVertical"||action=="UI_Horizontal"||action=="UI_Vertical");}
+        private static bool ReservedForMovement(State s,string action,string key)
+        {
+            if(!HudDirection(s,action))return false;
+            if(!s.MovementReady){
+                foreach(string move in new[]{"Move_Horizontal","Move_Vertical"})foreach(var input in Mapped(s,move))
+                    if(input.JoystickAxis)s.MovementKeys.Add(input.Key);
+                s.MovementReady=true;
+            }
+            return s.MovementKeys.Contains(key);
+        }
+        private static NavigationState HudNavigation(State s,string action)
+        {
+            if(!HudDirection(s,action))return null;
+            var inputs=Mapped(s,action);bool affected=false;
+            foreach(var input in inputs)if(ReservedForMovement(s,action,input.Key)){affected=true;break;}
+            if(!affected)return null;
+            NavigationState state;if(!s.Navigation.TryGetValue(action,out state)){state=new NavigationState();s.Navigation.Add(action,state);}
+            if(state.Frame==Time.frameCount&&state.Epoch==s.Epoch)return state;
+            float positive=0,negative=0;bool positiveDown=false,negativeDown=false;
+            foreach(var input in inputs){
+                if(ReservedForMovement(s,action,input.Key))continue;
+                var value=input.Navigation();
+                if(value.Value>0){positive=Math.Max(positive,value.Value);positiveDown|=value.Down;}
+                if(value.Value<0){negative=Math.Min(negative,value.Value);negativeDown|=value.Down;}
+            }
+            float axis=Math.Max(-1,Math.Min(1,positive+negative));
+            state.PositiveState=state.Positive.Sample(Math.Max(0,axis),positiveDown,true,s.Epoch);
+            state.NegativeState=state.Negative.Sample(Math.Max(0,-axis),negativeDown,true,s.Epoch);
+            state.Frame=Time.frameCount;state.Epoch=s.Epoch;return state;
         }
         private static void RefreshLeases(State s)
         {
@@ -165,6 +217,7 @@ namespace TE2_ModMenu
         {
             if(s.Leases.Count==0)return false;
             foreach(var input in Mapped(s,action)){
+                if(ReservedForMovement(s,action,input.Key))continue;
                 NativeLease lease;if(!s.Leases.TryGetValue(input.Key,out lease))continue;
                 if(consumer==InputArea.None||lease.Epoch!=s.Epoch||lease.Family!=Family(action)
                     ||(lease.Consumer&InputAreas.Expand(consumer)&s.Area)==0)return true;
@@ -174,6 +227,7 @@ namespace TE2_ModMenu
         private static void ClaimNative(State s,string action,InputArea consumer)
         {
             foreach(var input in Mapped(s,action)){
+                if(ReservedForMovement(s,action,input.Key))continue;
                 // A native tap/hold companion uses the custom action's existing
                 // ownership and must not cancel that owning custom action.
                 if(s.Routes.Blocks(input.Key))continue;
@@ -193,6 +247,7 @@ namespace TE2_ModMenu
                     if(element.actionId!=action.id)continue;string key;
                     if(map.controllerType==ControllerType.Joystick)key=ControllerKey(map.controllerId,ControllerBinding.From(element));
                     else{var desktop=BindingRuntime.From(element,map.controllerType);if(desktop.Key==KeyCode.None)continue;key="k:"+(int)desktop.Key;}
+                    if(ReservedForMovement(state,nativeAction,key))continue;
                     if(!state.Routes.Blocks(key))continue;
                     bool companion=false;
                     if(allowTap)foreach(var candidate in state.Candidates)if(candidate.Key==key&&state.Routes.Allows(key,candidate.Action))
@@ -261,6 +316,8 @@ namespace TE2_ModMenu
         {
             if(player==null||!ReInput.isReady)return new InputActionState();
             var s=Prepare(player);bool down=RawButton(player,action,0,negative),held=RawButton(player,action,1,negative),up=RawButton(player,action,2,negative);
+            var navigation=HudNavigation(s,action);
+            if(navigation!=null){var value=negative?navigation.NegativeState:navigation.PositiveState;down=value.Down;held=value.Held;up=value.Up;}
             bool gestureDown=down,gestureHeld=held,gestureUp=up;
             // Aliases share release protection. Reading an idle alias must not
             // reset another alias while its physical return key is still held.
@@ -296,7 +353,7 @@ namespace TE2_ModMenu
             if(InputApi.GamerFor(player)==null)return original;
             var start=GlobalStart.GetInstance();if(start==null||start.GetMode()!=GlobalStart.GLOBALSTART_MODE.IN_LEVEL&&(Current(player)&InputArea.Menus)==0)return original;
             var state=ReadNative(player,action,InputArea.None,negative);
-            return original&&(phase==0?state.Down:phase==1?state.Held:state.Up);
+            return (original||HudNavigation(Prepare(player),action)!=null)&&(phase==0?state.Down:phase==1?state.Held:state.Up);
         }
         internal static float FilterAxis(Rewired.Player player,string action,float original)
         {
@@ -304,7 +361,8 @@ namespace TE2_ModMenu
             if(InputAreas.Exclusive!=InputArea.None)return 0;
             if(InputApi.GamerFor(player)==null)return original;
             var start=GlobalStart.GetInstance();if(start==null||start.GetMode()!=GlobalStart.GLOBALSTART_MODE.IN_LEVEL&&(Current(player)&InputArea.Menus)==0)return original;
-            var s=Prepare(player);return NativeAllowed(s,action,InputArea.None)&&!CustomClaims(s,action,false)&&!NativeClaims(s,action,InputArea.None)?original:0;
+            var s=Prepare(player);if(!NativeAllowed(s,action,InputArea.None)||CustomClaims(s,action,false)||NativeClaims(s,action,InputArea.None))return 0;
+            var navigation=HudNavigation(s,action);return navigation!=null?navigation.Value:original;
         }
         internal static Vector2 RightStick(Rewired.Player player,InputArea consumer)
         {

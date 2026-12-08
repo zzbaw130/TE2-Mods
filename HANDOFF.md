@@ -1063,3 +1063,12 @@ Release构建0警告0错误；Tooltip57项直接执行生产浏览器/输入隔�
 - 第五项已定位实际原生来源：PlayerStatsHUD.OnStatsHUDClicked调用Player.RequestToOpenInventory设置m_bInventoryRequested；下一次ProcessShowSelfMenu先读取并清除该标志，经过CheckInputEnabled、pending/dialog/HUD/pause、已有菜单/容器/交互等原生保护后，可在没有Open Ingame Menu按下的情况下打开自己的档案页。此前审计只验证标志通道存在，未执行完整Unity流程，不能把全部程序请求都认定成串键。正常点角色状态栏本来就应开随身菜单；需要用户检查HUD/物品提示操作是否意外触发状态栏回调/请求，不能为等价而无条件删除合法请求。本轮不改该通道。
 
 - 安装完成：最终再次确认游戏退出，只同步ModMenu DLL及SDK README两份文件至release/steam和游戏，并逐字节核对。15份个人CFG/绑定、全部游戏声明、原版GlobalSave/自动Backup和QoL DLL安装前后逐字节一致；工作台标记default=0/recommended=80保持。只更新对应mock条目的updated，未改变订阅选择。未启动/结束游戏、未上传或推送。第五项保留正常状态栏打开档案的请求，等待用户按说明实测。
+
+
+## 2026-12-08 ModMenu 2.0.0 HUD左摇杆移动与原生导航隔离
+
+- 基线a07d94b，用户反馈手柄聚焦背包HUD时左摇杆同时移动人物和物品焦点，并询问是否删一个activeIn即可。根因是上一轮恢复未接管的原生HUD UI输入后，RewiredStandaloneInputModule.GetRawMoveVector也通过UIHorizontal/UIVertical读取与Move_Horizontal/Move_Vertical重合的手柄轴；QoL自身HUD浏览仍只读右摇杆和HUD_CycleLeft/Right。JSON中的activeIn只约束自定义动作，删game.hud不会阻止这条原生UI导航通道，反而可能禁用已有查看/使用动作。
+- 本轮仅在ModMenu路由处理：game.hud内按当前启用原生映射的实际设备/轴元素识别人物移动轴，从UI横纵导航及下划线别名中排除这些物理来源；保留人物移动、右摇杆/肩键浏览、其他十字键与键盘输入。剩余UI来源按方向组合，按帧生成一致轴值和正负按钮状态，避免左摇杆与十字键方向相反时原生聚合值吞掉合法导航；显式原生UI消费也不占用被保留给人物移动的轴。普通面板、暂停、地图不套用HUD限制。没有QoL可用性注册或执行反馈，也不改原生映射文件。
+- 修改前源码产物/发行/游戏ModMenu与QoL DLL、相关声明及SDK说明一致，保留用户资源；沿用ModMenu2.0.0，不改QoL DLL/JSON、任何activeIn、已有改键或配置值。release/upload_steam.py个人改动未读取/暂存。SDK和累计changenote同步说明。
+- 验证：Release构建零警告零错误，Input393/routing224/capture168/storage17/controller-ui40共842项相关检查通过。新增22项覆盖左右轴/正负方向/四个原生UI轴名、右摇杆/肩键、十字键和键盘与左摇杆同时操作、确认回退及消费、其他页面导航；实际游戏IL确认原生UI同时读GetAxisRaw和正负GetButtonDown。x86真实游戏/Harmony发现17个路由/制作目标及原版保存拦截通过。旧版52121da对比仍只剩第五项预置请求，前四项未回退。未进行Unity/真实手柄实测。
+- 安装：确认游戏退出，只同步ModMenu DLL及SDK README两份文件至发行目录和游戏，字节一致。15份个人CFG/绑定、全部声明、原版GlobalSave/自动Backup及QoL DLL安装前后逐字节一致；工作台recommended=80/default=0。只更新对应mock条目的updated，不改订阅选择；未启动/结束游戏、未上传/推送。
