@@ -54,7 +54,7 @@ namespace TE2_ModMenu
                 if(BindingGroups.Canonical(action)=="Open Ingame Menu")return "None";
                 if(action=="Hotkey_CraftingMenu")return "SelfMenuButton";
             }
-            if(context=="游戏"&&(action=="HUD_CycleLeft"||action=="HUD_CycleRight"||action=="TertiaryInteraction"))return "None";
+            if(context=="游戏"){if(action=="HUD_CycleLeft")return "LeftShoulder";if(action=="HUD_CycleRight")return "RightShoulder";if(action=="TertiaryInteraction")return "None";}
             if(context!="地图")return null;
             switch(action){case "CycleFilter2":return "DPadLeft";case "CycleFilter1":return "DPadRight";case "ZoomIn":return "RightStickUp";case "ZoomOut":return "RightStickDown";default:return null;}
         }

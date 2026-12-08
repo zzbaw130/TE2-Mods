@@ -37,6 +37,13 @@ class RoutingNativeCheck
      foreach(string field in new[]{"m_CurrentClickedRecipeID","m_HoldToCraftTime","m_TooltipToShow"})if(AccessTools.Field(craft,field)==null)throw new Exception("Missing native crafting field "+field);total++;
     }
    }
+   var gate=asm.GetType("TE2_ModMenu.BindingSavePatches",true);
+   var gateProcessor=harmony.CreateClassProcessor(gate,true);
+   var gatePatches=(ICollection)gateProcessor.GetType().GetField("patchMethods",BindingFlags.NonPublic|BindingFlags.Instance).GetValue(gateProcessor);
+   if(gatePatches.Count!=1)throw new Exception("Native save gate is not registered");
+   var writer=(MethodInfo)gate.GetMethod("Target",BindingFlags.NonPublic|BindingFlags.Static).Invoke(null,null);
+   if(writer.Name!="SaveControllerMap"||writer.GetParameters().Length!=2||writer.GetParameters()[0].Name!="player")throw new Exception("Unexpected native save gate signature");
+   Console.WriteLine("PASS native controller-map write gate discovery.");
    Console.WriteLine("PASS "+total+" actual native routing targets and crafting fields. No Unity detours or gameplay executed.");return 0;
   }catch(Exception e){Console.Error.WriteLine(e);return 1;}
  }

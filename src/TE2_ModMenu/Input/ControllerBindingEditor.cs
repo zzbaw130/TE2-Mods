@@ -75,7 +75,13 @@ namespace TE2_ModMenu
             BindingEditor.FitRow(row.Text);
         }
         internal void Defaults()
-        {foreach(var row in _rows)if(!row.Locked)foreach(var target in row.Targets)if(target.Scope==_context){if(ControllerBindingStore.Raw(target.Id)=="native")_pending.Remove(target.Id);else _pending[target.Id]="native";}foreach(var row in _rows)if(!row.Locked)Display(row);}
+        {
+            string prefix=ControllerBindingStore.Profile(_player,_joystick)+"/";
+            foreach(string id in ControllerBindingStore.Ids())if(id.StartsWith(prefix,StringComparison.Ordinal))_pending[id]="inherit";
+            foreach(var row in _conflicts)foreach(var target in row.Targets)_pending[target.Id]="inherit";
+            foreach(var action in ExternalBindings.All)_pending[InputApi.ControllerId(_player,_joystick,action)]="inherit";
+            foreach(var row in _rows)if(!row.Locked)Display(row);
+        }
         private string Label(ControllerBinding binding)
         {
             if(!binding.Bound)return "未绑定";
@@ -163,7 +169,7 @@ namespace TE2_ModMenu
             var dialog=_dialog;_dialog=null;_editing=null;
             if(dialog==null)return;
             _restoreTarget=_returnTarget;_returnTarget=null;
-            if(_capture!=null){_capture=null;BindingCaptureLock.End();}else BindingCaptureLock.SuppressCancel();
+            if(_capture!=null){BindingCaptureLock.End(_capture.ReleaseInput,_capture.ReleaseRest);_capture=null;}else BindingCaptureLock.SuppressCancel();
             if(dialog.OnUpdate==Poll||dialog.OnUpdate==CheckConnected){
                 dialog.OnUpdate=null;dialog.OnConfirm=null;dialog.OnDecline=null;dialog.OnCancel=null;
                 // Cancel/Decline already called Hide. A second Hide clears the

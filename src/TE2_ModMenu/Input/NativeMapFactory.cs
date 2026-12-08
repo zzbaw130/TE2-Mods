@@ -29,7 +29,7 @@ namespace TE2_ModMenu
         }
         internal static ControllerMap Create(ControllerType type,int category,int layout)
         {
-            ControllerMap map=type==ControllerType.Mouse?(ControllerMap)new MouseMap():new KeyboardMap();
+            ControllerMap map=type==ControllerType.Joystick?(ControllerMap)new JoystickMap():type==ControllerType.Mouse?(ControllerMap)new MouseMap():new KeyboardMap();
             Initialize(map,type,category,layout);return map;
         }
         private static void Initialize(ControllerMap map,ControllerType type,int category,int layout)

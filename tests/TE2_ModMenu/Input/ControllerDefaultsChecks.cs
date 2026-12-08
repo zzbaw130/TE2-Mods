@@ -12,6 +12,7 @@ internal static class ControllerDefaultsChecks
         int releases=T17DialogBoxManager.Releases;BindingDialogLifetime.Release(new T17DialogBox());check(T17DialogBoxManager.Releases==releases+1,"closing a queued/inactive dialog only releases ownership");
         BindingCaptureLock.Reset();Time.frameCount=200;BindingCaptureLock.SuppressCancel();check(BindingCaptureLock.Blocked,"B return suppresses the same cancel release on the underlying page");Time.frameCount=202;check(!BindingCaptureLock.Blocked,"B return does not wait for unrelated stick axes to become neutral");BindingCaptureLock.Reset();
 
+        check(ControllerDefaults.MapRole("游戏","HUD_CycleLeft")=="LeftShoulder"&&ControllerDefaults.MapRole("游戏","HUD_CycleRight")=="RightShoulder","backpack previous/next inherit physical LB/RB defaults");
         foreach(var model in new[]{("Xbox","Left Shoulder","Right Shoulder","Right Stick Button",10),("PS","L1","R1","R3",100),("Switch","L","R","Right Stick Click",200)}){
             var player=new Rewired.Player{id=2000+model.Item5,name=model.Item1};var pad=new Joystick{id=model.Item5,hardwareTypeGuid=Guid.NewGuid(),hardwareIdentifier=model.Item1};player.controllers.Joysticks.Add(pad);ReInput.controllers.Joysticks.Add(pad);
             int id=model.Item5;pad.ButtonElementIdentifiers=new List<ControllerElementIdentifier>{new(){id=id+1,name=model.Item2},new(){id=id+2,name=model.Item3},new(){id=id+3,name=model.Item4},new(){id=id+4,name="D-Pad Left"},new(){id=id+5,name="D-Pad Right"}};

@@ -243,6 +243,6 @@ namespace TE2_ModMenu
         [HarmonyTargetMethod]
         private static MethodBase Target(){return typeof(T17EventSystem).Assembly.GetType("T17UserDataStore",true).GetMethod("SaveControllerMap",BindingFlags.Instance|BindingFlags.NonPublic,null,new[]{typeof(Rewired.Player),typeof(ControllerMapSaveData)},null);}
         [HarmonyPrefix]
-        private static bool Save(ControllerMapSaveData saveData){return !BindingRuntime.IsTemporary(saveData.map);}
+        private static bool Save(Rewired.Player player,ControllerMapSaveData saveData){return NativeBindingPersistence.CanSave(player,saveData);}
     }
 }

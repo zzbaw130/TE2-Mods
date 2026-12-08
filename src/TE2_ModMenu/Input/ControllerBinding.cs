@@ -75,6 +75,7 @@ namespace TE2_ModMenu
                 entry=_file.Bind("手柄绑定",id,"inherit","按玩家和手柄硬件独立保存；inherit继承原版映射，native恢复原版默认映射。");Entries.Add(id,entry);
             }return entry;
         }
+        internal static string[] Ids(){return StoredBindingKeys.Read(_file,"手柄绑定",Entries.Keys);}
         internal static string Raw(string id){return Entry(id).Value;}
         internal static void Set(string id,string value){Entry(id).Value=value;BindingStore.Revision++;}
         internal static ControllerBinding Read(string raw,ActionElementMap original,ActionElementMap factory)

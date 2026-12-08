@@ -88,16 +88,16 @@ internal static class ControllerChecks
         check(player.controllers.maps.All.Contains(recycledMap)&&!player.controllers.maps.All.Contains(map),"recycled controller id never restores the previous model's maps");
         BindingRuntime.RestoreAll();Gamer.Local.Clear();
 
-        var capture=new ControllerInputCapture(ps,false,false);ps.Active=Press(ps,0);ps.Presses.Add(Press(ps,0));
-        check(capture.Poll()==null,"held opening button cannot be captured");ps.Active=default;ps.Presses.Clear();check(capture.Poll()==null,"capture arms after neutral");
+        var capture=new ControllerInputCapture(ps,false,false);ps.Held.Add(0);ps.Active=Press(ps,0);ps.Presses.Add(Press(ps,0));
+        check(capture.Poll()==null,"held opening button cannot be captured");ps.Active=default;ps.Held.Clear();ps.Presses.Clear();check(capture.Poll()==null,"capture arms after neutral");
         ps.Presses.Add(Press(xbox,1));ps.Presses.Add(new ControllerPollingInfo{success=true,controllerType=ControllerType.Keyboard,controllerId=ps.id});
         check(capture.Poll()==null,"capture rejects keyboard and other controllers");ps.Presses.Add(Press(ps,3));check(capture.Poll().Element==3,"capture accepts selected controller's button");
         capture=new ControllerInputCapture(ps,true,true);ps.Presses.Clear();capture.Poll();ps.Presses.Add(Press(ps,1));check(capture.Poll()==null,"full-axis action rejects buttons");
         ps.Presses.Add(new ControllerPollingInfo{success=true,controllerType=ControllerType.Joystick,controllerId=ps.id,elementType=ControllerElementType.Axis,elementIdentifierId=11,axisPole=Pole.Negative});
-        var captured=capture.Poll();check(captured.Range==AxisRange.Full&&captured.Element==11&&captured.Invert,"full-axis capture keeps analogue range and inversion");
-        capture=new ControllerInputCapture(ps,false,false);ps.Presses.RemoveAt(0);capture.Poll();captured=capture.Poll();check(captured.Range==AxisRange.Negative&&!captured.Invert,"button action accepts signed axes such as triggers");
-        Time.frameCount=10;BindingCaptureLock.Begin(ps);check(BindingCaptureLock.Blocked,"UI is blocked during capture");BindingCaptureLock.End();Time.frameCount=13;ps.Active=Press(ps,3);
-        check(BindingCaptureLock.Blocked,"captured input cannot activate UI before release");ps.Active=default;check(BindingCaptureLock.Blocked,"controller release frame remains consumed");Time.frameCount++;check(!BindingCaptureLock.Blocked,"controller UI resumes after release");
+        ps.Values[11]=-.8f;var captured=capture.Poll();check(captured.Range==AxisRange.Full&&captured.Element==11&&captured.Invert,"full-axis capture keeps analogue range and inversion");
+        capture=new ControllerInputCapture(ps,false,false);ps.Presses.RemoveAt(0);ps.Values[11]=0;capture.Poll();ps.Values[11]=-.8f;captured=capture.Poll();check(captured.Range==AxisRange.Negative&&!captured.Invert,"button action accepts signed axes such as triggers");
+        ps.Values[11]=0;Time.frameCount=10;BindingCaptureLock.Begin(ps);check(BindingCaptureLock.Blocked,"UI is blocked during capture");BindingCaptureLock.End();Time.frameCount=13;ps.Held.Add(3);ps.Active=Press(ps,3);
+        check(BindingCaptureLock.Blocked,"captured input cannot activate UI before release");ps.Active=default;ps.Held.Clear();check(BindingCaptureLock.Blocked,"controller release frame remains consumed");Time.frameCount++;check(!BindingCaptureLock.Blocked,"controller UI resumes after release");
         BindingCaptureLock.Begin(null);BindingCaptureLock.End();Time.frameCount+=3;Input.Keys.Add(KeyCode.R);check(BindingCaptureLock.Blocked,"keyboard recording consumes key release");Input.Keys.Clear();check(BindingCaptureLock.Blocked,"keyboard release frame remains consumed");Time.frameCount++;check(!BindingCaptureLock.Blocked,"keyboard UI resumes after release");
         check(!ControllerDevices.Connected(player,xbox),"disconnected/replaced joystick reference is rejected");BindingCaptureLock.Reset();
         NativeContracts(check);

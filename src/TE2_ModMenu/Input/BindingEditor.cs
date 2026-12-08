@@ -12,6 +12,7 @@ namespace TE2_ModMenu
         private sealed class Row {internal string Action,Name;internal Pole Pole;internal bool Analog;internal int Order;internal T17Text Text;internal readonly List<Target> Targets=new List<Target>();}
         private readonly List<Row> _rows=new List<Row>(),_conflicts=new List<Row>();
         private readonly Dictionary<string,Row> _index=new Dictionary<string,Row>();
+        private readonly List<NativeBindingPersistence.Request> _nativeDefaults=new List<NativeBindingPersistence.Request>();
         private readonly Dictionary<string,string> _pending=new Dictionary<string,string>();
         private OptionsControlsMenu _menu;private string _context="游戏";private int _page;
         private readonly Dictionary<ControllerMap,ControllerMap> _factoryMaps=new Dictionary<ControllerMap,ControllerMap>();
@@ -20,9 +21,23 @@ namespace TE2_ModMenu
         {return BindingPolicy.OfferUnbound(context,category,action);}
         internal static BindingEditor Get(OptionsControlsMenu menu)
         {var view=menu.GetComponent<BindingEditor>();if(view==null)view=menu.gameObject.AddComponent<BindingEditor>();view._menu=menu;return view;}
-        internal bool Dirty {get{return _pending.Count>0||_controllerEditor.Dirty;}}
-        internal void Discard(){Close();_controllerEditor.Discard();_pending.Clear();}
-        internal void Apply(){foreach(var value in _pending)BindingStore.Set(value.Key,value.Value);_pending.Clear();_controllerEditor.Apply();BindingStore.Save();BindingRuntime.Tick();BindingRuntime.RefreshPrompts();}
+        internal bool Dirty {get{return _pending.Count>0||_controllerEditor.Dirty||_nativeDefaults.Count>0;}}
+        internal void Discard(){Close();_controllerEditor.Discard();_pending.Clear();_nativeDefaults.Clear();}
+        internal bool Apply()
+        {
+            try{NativeBindingPersistence.Apply(_nativeDefaults);}
+            catch(Exception error){
+                KeyboardRuntime.Log.LogError("[binding defaults] "+error);
+                var dialog=T17DialogBoxManager.GetDialog(false,_menu.CurrentGamePlayer,false);
+                if(dialog!=null){
+                    const string title="按键设置未能应用",message="无法恢复当前设备的默认键位。请确认设备已连接后重试，或取消本次修改。";
+                    dialog.SetGamerForEventSystem(_menu.CurrentGamer,_menu.CachedEventSystem);
+                    dialog.Initialize(true,false,false,title,message,"确定",string.Empty,string.Empty,T17DialogBox.Symbols.Warning,false,false,ErrorDialogHandler.Type.None);
+                    BindingDialogView.Configure(dialog,title,message,"确定",null,null);dialog.Show();
+                }return false;
+            }
+            _nativeDefaults.Clear();foreach(var value in _pending)BindingStore.Set(value.Key,value.Value);_pending.Clear();_controllerEditor.Apply();BindingStore.Save();BindingRuntime.Tick();BindingRuntime.RefreshPrompts();return true;
+        }
         private string Raw(Target target){string raw;return _pending.TryGetValue(target.Id,out raw)?raw:BindingStore.Raw(target.Id);}
         private KeyBinding Read(Target target,string action)
         {return BindingGroups.Effective(target.Action??action,target.Original,Raw(target),_context,target.Id);}
@@ -51,10 +66,15 @@ namespace TE2_ModMenu
         }
         internal void Defaults()
         {
+            NativeBindingPersistence.Add(_nativeDefaults,_menu.CurrentGamer.m_RewiredPlayer,_joystick);
             if(_joystick!=null){_controllerEditor.Build(_menu,_joystick,_context);_controllerEditor.Defaults();Populate();return;}
-            BuildRows(BindingRuntime.Originals(_menu.CurrentGamer.m_RewiredPlayer));
-            foreach(var row in _conflicts)foreach(var target in row.Targets)
-                if(BindingPolicy.Normalize(target.Context)==_context)Pending(target.Id,target.Analog?"native":target.Default.Serialize());
+            foreach(string id in BindingStore.Ids())Pending(id,"inherit");
+            foreach(var action in ExternalBindings.All)if(!action.ControllerOnly)Pending(action.StoreId,"inherit");
+            foreach(string context in BindingPolicy.Contexts){
+                string previous=_context;_context=context;BuildRows(BindingRuntime.Originals(_menu.CurrentGamer.m_RewiredPlayer));
+                foreach(var row in _conflicts)foreach(var target in row.Targets)Pending(target.Id,"inherit");
+                _context=previous;
+            }
             Populate();
         }
         private void Pending(string id,string raw)
@@ -301,7 +321,7 @@ namespace TE2_ModMenu
         [HarmonyPostfix,HarmonyPatch(typeof(OptionsControlsMenu),"IsDirty")]
         private static void Dirty(OptionsControlsMenu __instance,ref bool __result){__result|=BindingEditor.Get(__instance).Dirty;}
         [HarmonyPostfix,HarmonyPatch(typeof(OptionsControlsMenu),"InternalApplyClicked")]
-        private static void Applied(OptionsControlsMenu __instance,bool __result){if(__result)BindingEditor.Get(__instance).Apply();}
+        private static void Applied(OptionsControlsMenu __instance,ref bool __result){if(__result)__result=BindingEditor.Get(__instance).Apply();}
         [HarmonyPostfix,HarmonyPatch(typeof(OptionsControlsMenu),"ResetToInitialValues")]
         private static void Reset(OptionsControlsMenu __instance){var view=BindingEditor.Get(__instance);view.Discard();view.Populate();}
         [HarmonyPostfix,HarmonyPatch(typeof(OptionsControlsMenu),"Hide")]

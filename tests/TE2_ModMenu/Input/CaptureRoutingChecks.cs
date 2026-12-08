@@ -32,11 +32,11 @@ internal static class CaptureRoutingChecks
   Gamer.Local.Clear();Input.Keys.Clear();GlobalStart.Instance.Mode=GlobalStart.GLOBALSTART_MODE.FRONTEND;
   Time.frameCount=100;BindingCaptureLock.Begin(pad);var capture=new ControllerInputCapture(pad,false,false);
   check(capture.Poll()==null,"raw capture first waits for neutral while mapped UI is blocked");
-  pad.Active=press;pad.Presses.Add(press);
+  pad.Active=press;pad.Held.Add(3);pad.Presses.Add(press);
   check(capture.Poll()?.Element==3,"raw physical RB is still recorded while its mapped UI action is blocked");
   BindingCaptureLock.End();Time.frameCount=120;
   check(!InputRouting.FilterButton(player,"CycleRight",1,true),"holding captured RB after the dialog closes cannot affect the settings page");
-  pad.Active=default;pad.Presses.Clear();Time.frameCount=121;
+  pad.Active=default;pad.Held.Clear();pad.Presses.Clear();Time.frameCount=121;
   check(InputApi.CurrentArea(player)==InputArea.BindingCapture,"the first neutral frame keeps the exclusive capture area");
   check(!InputRouting.FilterButton(player,"CycleRight",2,true)&&!InputRouting.FilterButton(player,"CycleLeft",2,true)&&!InputRouting.FilterButton(player,"UI_Submit",2,true),"the RB release frame cannot switch tabs, confirm or close underlying settings");
   check(!InputRouting.PointerAllowed(button,pointer)&&InputRouting.FilterAxis(player,"UI_Horizontal",.8f)==0,"all readers stay blocked throughout the same release frame");
@@ -50,6 +50,27 @@ internal static class CaptureRoutingChecks
   Time.frameCount=300;BindingCaptureLock.Begin(null);BindingCaptureLock.End();Time.frameCount=330;
   check(BindingCaptureLock.Blocked,"a delayed first poll still consumes the first neutral frame after closing capture");
   Time.frameCount++;check(!BindingCaptureLock.Blocked,"delayed polling does not leave a permanent capture lock");
+  // Signed triggers can rest at -1 while Rewired polling still reports activity.
+  pad.AxisElementIdentifiers=new List<ControllerElementIdentifier>{new(){id=11,name="Left Trigger"},new(){id=12,name="Right Stick X"}};
+  pad.Values[11]=-1;pad.Values[12]=0;pad.Active=new(){success=true,controllerType=ControllerType.Joystick,controllerId=pad.id,elementType=ControllerElementType.Axis,elementIdentifierId=11,axisPole=Pole.Negative};
+  BindingCaptureLock.Begin(pad);var triggerCapture=new ControllerInputCapture(pad,false,false);
+  check(triggerCapture.Poll()==null,"LT resting at -1 does not prevent capture from arming");
+  pad.Presses.Add(pad.Active);check(triggerCapture.Poll()==null,"idle signed-trigger polling cannot be mistaken for a new binding");
+  pad.Presses.Clear();pad.Values[11]=1;pad.Presses.Add(new(){success=true,controllerType=ControllerType.Joystick,controllerId=pad.id,elementType=ControllerElementType.Axis,elementIdentifierId=11,axisPole=Pole.Positive});
+  var trigger=triggerCapture.Poll();check(trigger!=null&&trigger.Element==11&&trigger.Range==AxisRange.Positive,"pressing LT records its positive actuation from the signed rest value");
+  BindingCaptureLock.End(triggerCapture.ReleaseInput,triggerCapture.ReleaseRest);Time.frameCount+=10;
+  check(BindingCaptureLock.Blocked,"recorded LT remains consumed while pressed");
+  pad.Values[11]=-1;pad.Values[12]=.9f;Time.frameCount++;
+  check(BindingCaptureLock.Blocked,"LT release frame is still consumed with an unrelated stick deflected");Time.frameCount++;
+  check(!BindingCaptureLock.Blocked,"LT release restores all UI even if global joystick polling remains active");
+  pad.Values[12]=0;pad.Values[11]=0;pad.Presses.Clear();BindingCaptureLock.Begin(pad);triggerCapture=new ControllerInputCapture(pad,false,false);triggerCapture.Poll();
+  pad.Values[11]=1;pad.Presses.Add(new(){success=true,controllerType=ControllerType.Joystick,controllerId=pad.id,elementType=ControllerElementType.Axis,elementIdentifierId=11,axisPole=Pole.Positive});trigger=triggerCapture.Poll();
+  BindingCaptureLock.End(triggerCapture.ReleaseInput,triggerCapture.ReleaseRest);Time.frameCount+=2;check(BindingCaptureLock.Blocked,"zero-rest triggers also stay consumed while pressed");
+  pad.Values[11]=0;Time.frameCount++;check(BindingCaptureLock.Blocked,"zero-rest LT release is consumed");Time.frameCount++;check(!BindingCaptureLock.Blocked,"zero-rest LT capture also restores the UI");
+  pad.AxisElementIdentifiers[0].name="Axis 4";pad.Values[11]=-1;pad.Values[12]=0;BindingCaptureLock.Begin(pad);triggerCapture=new ControllerInputCapture(pad,false,false);
+  check(triggerCapture.Poll()==null&&triggerCapture.ReleaseInput==null,"generic HID axis endpoint can arm without treating idle as a binding");
+  pad.Values[11]=1;trigger=triggerCapture.Poll();BindingCaptureLock.End(triggerCapture.ReleaseInput,triggerCapture.ReleaseRest);pad.Values[11]=-1;Time.frameCount+=3;
+  check(BindingCaptureLock.Blocked,"generic LT release is consumed once");Time.frameCount++;check(!BindingCaptureLock.Blocked,"generic HID LT also releases the exclusive area");
   using(var native=AssemblyDefinition.ReadAssembly(Path.Combine(TestPaths.GameRoot,"TheEscapists2_Data/Managed/Assembly-CSharp.dll"))){
    var update=native.MainModule.Types.Single(t=>t.Name=="T17TabPanel").Methods.Single(m=>m.Name=="Update");
    check(update.Body.Instructions.Count(i=>i.Operand is MethodReference m&&m.DeclaringType.FullName=="Rewired.Player"&&m.Name=="GetButtonUp")==2,"actual native settings tabs read both shoulder actions on release through the routed Player API");

@@ -41,6 +41,21 @@ namespace TE2_ModMenu
             return prefix+Localization.GetPCInputTranslation(name);
         }
     }
+    internal static class StoredBindingKeys
+    {
+        internal static string[] Read(ConfigFile file,string section,IEnumerable<string> known)
+        {
+            var keys=new HashSet<string>(known);
+            if(file!=null&&File.Exists(file.ConfigFilePath)){
+                bool active=false;
+                foreach(string raw in File.ReadAllLines(file.ConfigFilePath)){
+                    string line=raw.Trim();if(line.StartsWith("[")){active=line=="["+section+"]";continue;}
+                    if(!active||line.StartsWith("#"))continue;int equals=line.IndexOf('=');if(equals>0)keys.Add(line.Substring(0,equals).Trim());
+                }
+            }
+            var result=new string[keys.Count];keys.CopyTo(result);return result;
+        }
+    }
     internal static class BindingStore
     {
         private static ConfigFile _file;

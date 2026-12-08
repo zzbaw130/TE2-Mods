@@ -1007,3 +1007,18 @@ Release构建0警告0错误；Tooltip57项直接执行生产浏览器/输入隔�
 - 修复：按用户追加意见，将录入及释放保护统一为 InputAreas.Exclusive 返回的 InputArea.BindingCapture 最高优先级独占区域；普通动作按 activeIn 不匹配（含 *），不靠Common中的额外录入锁判断。该区域不作为业务JSON的activeIn选项，无需业务逐项补配置。原生按钮（含负方向）、轴及指针先服从独占区域，再判断关卡/玩家，设置UI分发与取消也查询同一区域。保留内部原始读取，键鼠和指定手柄录入不被屏蔽。结束后观察首次中立帧并整帧消费，下一帧才放行；延迟到较晚才轮询也不能跳过松键保护。未改变绑定内容、个人cfg或声明。
 - 验证：ModMenu Release 编译零警告零错误；新增 --capture 的34项检查通过，原有集中路由34项、完整输入392项及控制器设置/弹窗40项通过，隔离x86宿主确认17个原生输入/制作入口。真实游戏IL确认设置页两处肩键读取均为Rewired.Player.GetButtonUp。对应SDK说明、测试说明及待上传changenote累计更新。
 - 构建前源码产物、发行包与已安装ModMenu DLL/声明匹配；使用 -p:TE2StageGameMod=false 避免删除发行资源，随后仅同步本次DLL与SDK说明。最初检测到游戏运行，验证期间游戏已退出；最终安装前再次确认进程关闭，仅更新本次ModMenu DLL及SDK说明，CFG、绑定和JSON声明保留。未结束或启动游戏，未上传或推送。
+
+
+## 2026-12-08 ModMenu 2.0.0 原版按键隔离、默认恢复及LT录入
+
+- 基线3e0186f，开始仅release/upload_steam.py为个人账号改动，保留且未读取/暂存。用户授权：普通改键与原版独立，按键页点击默认可同时恢复原版和模组键位，包含隐藏项；背包HUD上一项/下一项默认LB/RB；修复LT录入成功后UI失去响应。持续完善2.0.0，不单独升版本，不改QoL。
+- 只读检查原版保存链：T17UserDataStore.SaveControllerMap通过GlobalSave.Set保存原生XML及KnownActionIds，GlobalSave经PCPlatformIO写加密GlobalSave.json。ModMenu本已独立CFG/运行副本/保存前恢复保护，但原生“应用”仍会调用Save。新增NativeBindingPersistence.CanSave在最终原生映射写入处默认拒绝（含隐藏），唯一允许入口是明确的默认应用事务。校准及其他全局设置/进度不受阻止。
+- Defaults为草稿，默认当前玩家、当前设备全部页面（键盘+鼠标一组，手柄当前硬件档案）。模组含未打开页面及文件中的手柄项回inherit；Apply才克隆原生Factory全部类别/布局，替换当前设备映射并以GetMapSaveData(...,false)写回；现存且无Factory的退役映射清空，避免保留旧解绑/杂项。事务结束恢复写入禁用，其他玩家/手柄保留，断开时拒绝提交。Cancel/Hide清理默认请求，模组普通改键继续仅保存bindings.cfg。
+- ControllerDefaults.HUD_CycleLeft/Right改为LeftShoulder/RightShoulder，已有显式个人键位/空绑定不覆盖；未绑定继承或恢复默认时采用LB/RB（PS L1/R1、Switch L/R语义）。
+- LT问题：旧释放锁用PollForFirstElement.success查询整只手柄，扳机端点静止或其他轴持续活动可能导致永远无法离开BindingCapture独占区。ControllerNeutral识别按钮/轴静止值（含通用HID端点），录入阶段忽略静止端点，成功后记录ReleaseInput及ReleaseRest，只等待该物理输入释放并消费首次中立帧；按键/触发器保留原始录入和分屏归属。
+- 本机GlobalSave及游戏自动Backup只读在内存解密，按已知NRBF字符串格式解析，没有BinaryFormatter对象反序列化，没有导出明文或写回文件。当前有37份ControllerMap记录（键盘4/鼠标5/手柄12/Custom16），1份与自动备份XML不同；不足以证明该差异是模组造成，未获得受影响他人的原始配置，不声称已复现历史污染。
+- 构建前ModMenu源码产物、发行DLL及游戏DLL匹配。使用-p:TE2StageGameMod=false只构建相关项目，保留声明和个人cfg。新增--storage17项、--capture46项及完整Input393项通过；覆盖隐藏/退役键、当前设备范围、普通保存阻止、默认草稿/原生写入接线、LT端点恢复及LB/RB。Native x86宿主验证17个输入/制作目标并发现实际SaveControllerMap拦截，未执行Unity detour或原生写存档。最终安装及其余验证见本节后续记录。
+
+- 最终控制器菜单/弹窗40项与区域路由34项通过。原生保存边界及17个输入目标的Harmony发现通过。恢复默认缺失Factory/设备断开时保留当前映射并取消应用，显示可重试提示；默认草稿不丢失。最终确认游戏关闭，将ModMenu DLL及SDK说明同步发行目录并安装、核对DLL字节一致。安装前后个人CFG/绑定/声明、原版GlobalSave及自动Backup逐字节一致；没有在工作过程中直接执行原版默认恢复。尚需Unity内实测LT录入后导航和默认→应用→卸载的完整流程。未上传或推送。
+
+- 范围说明：原版重置按当前玩家/设备，手柄模组按玩家硬件档案；键鼠模组配置仍沿用既有的全局共享存储，恢复键鼠默认也作用于共享这套键鼠配置的本机玩家，不改变既有配置身份。

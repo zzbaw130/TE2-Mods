@@ -114,3 +114,5 @@ QoL界面性能改动原生接线用 `powershell -NoProfile -ExecutionPolicy Byp
 QoL Tooltip 检查只验证浏览和物品操作业务，旧QoL的原生拦截/优先级断言已移至ModMenu路由检查；Resize --inventory-controller 验证新生产接线与既有导航。
 
 绑键穿透回归：构建 Input 测试项目后运行 `dotnet run --project tests/TE2_ModMenu/Input -c Release --no-build -- --capture`。34项直接编译生产录入锁和路由，覆盖独占区域及activeIn拒绝普通动作、主菜单/关卡、普通/系统UI玩家、按钮全阶段/负方向/轴/指针屏蔽、物理RB仍可录入、手柄与键鼠长按结束后消费松开当帧、延迟轮询及正常恢复；真实游戏IL确认T17TabPanel通过两处GetButtonUp切页。未执行Unity输入或真手柄操作。
+
+原版按键隔离与默认恢复：Input 的 --storage 直接编译NativeBindingPersistence，17项检查覆盖普通原生保存禁止、明确默认交易才能写入、隐藏/退役映射、出厂键位、取消前的草稿接线、其他设备保留与断开时拒绝提交。--capture扩展至46项，覆盖LT静止0/-1、通用HID端点、录入释放与其他轴持续活动时UI恢复；完整Input新增LB/RB默认检查，共393项。Native verify-routing同时验证实际SaveControllerMap保存拦截的签名及Harmony发现。替身检查不调用真实存档写入，不等于Unity实机验证。

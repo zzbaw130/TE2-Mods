@@ -45,3 +45,5 @@
 - 模组菜单声明精简约定：settings 只列公开配置项，按JSON数组先后顺序展示，不重复写original、visible、order、label、description；显示名称使用labelKey，菜单说明与cfg注释统一读取descriptionKey。内部状态用插件的menu.File.Bind沿用原section/key及类型绑定，不暴露为公开设置，不删除或重置已有cfg值。用户已确认去除重复description文本，绑定配置时从descriptionKey词条生成cfg说明注释。
 
 - 动作声明的界面字段只维护page和activeIn：page是改键分类，activeIn是必填生效范围数组，支持全部页面选项及其细分区域；不再写contexts、scopes、handler、pollOnly、sharedInputWith。ModMenu统一处理操作区域、输入优先级、消费和松键保护，QoL只轮询并作业务判断，不注册可处理性回调或反馈执行结果以重新分配输入。动作id/page及既有个人改键保持稳定。
+
+- 按键保存隔离：普通改键/解绑不写回原版ControllerMap及KnownActionIds。用户按键页点击默认并应用时，明确授权恢复当前玩家/当前设备全部类别和隐藏原生项的出厂映射，并重置同设备全部模组页面；其他玩家原生映射/手柄档案保留（键鼠模组配置沿用全局共享），默认在应用前是可丢弃草稿。手柄HUD上一项/下一项默认LB/RB，显式个人改键或解绑优先；不得擅自回退默认未绑定。
