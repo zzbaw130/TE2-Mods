@@ -89,7 +89,23 @@ partial class Program
             Check(ExternalBindings.Parse(json.Replace("\"Tag\"","\""+role+"\""),"fixture",Assembly.GetExecutingAssembly())[0].ControllerDefault==role,"item action semantic default parses through the public manifest loader: "+role);
         Fails(()=>ExternalBindings.Parse(json.Replace("\"Tag\"","\"gamepad:Typo\""),"fixture",Assembly.GetExecutingAssembly()),"unknown semantic controller defaults are rejected");
         string scoped=json.Replace("\"activeIn\":[\"map\"]","\"activeIn\":[\"game.inventoryHud\",\"self\"]");
-        Check(ExternalBindings.Parse(scoped,"fixture",Assembly.GetExecutingAssembly())[0].ActiveIn==(InputArea.InventoryHud|InputArea.SelfPanel|InputArea.SelfTooltip),"activeIn accepts page options and finer input areas independently of page");
+        Check(ExternalBindings.Parse(scoped,"fixture",Assembly.GetExecutingAssembly())[0].ActiveIn==(InputArea.InventoryHud|InputArea.Self),"activeIn accepts page options and finer input areas independently of page");
+        var catalog=new Dictionary<string,InputArea>{
+            {"game.world",InputArea.World},{"game.hud",InputArea.InventoryHud},{"game.tooltip",InputArea.GameTooltip},
+            {"self.profile",InputArea.SelfProfile},{"self.crafting",InputArea.SelfCrafting},{"self.journal",InputArea.SelfJournal},{"self.tooltip",InputArea.SelfTooltip},
+            {"interaction.npc.profile",InputArea.NpcProfile},{"interaction.npc.gift",InputArea.NpcGift},{"interaction.npc.pockets",InputArea.NpcPockets},{"interaction.npc.shop",InputArea.NpcShop},{"interaction.npc.quest",InputArea.NpcQuest},
+            {"interaction.container.desk",InputArea.Desk},{"interaction.container.toilet",InputArea.Toilet},{"interaction.container.bag",InputArea.ContainerBag},{"interaction.container.cutlery",InputArea.Cutlery},{"interaction.tooltip",InputArea.InteractionTooltip},
+            {"map",InputArea.Map},{"minigame",InputArea.Minigame},{"pause",InputArea.Pause},{"menu.frontend",InputArea.Frontend},{"menu.dialog",InputArea.Dialog},
+            {"game",InputArea.Game},{"self",InputArea.Self},{"self.panel",InputArea.SelfPanels},{"interaction",InputArea.Interaction},{"interaction.panel",InputArea.InteractionPanels},
+            {"interaction.npc",InputArea.NpcPanels},{"interaction.container",InputArea.ContainerPanels},{"menu",InputArea.Menus},{"panel",InputArea.Panels},{"tooltip",InputArea.ItemTooltip}
+        };
+        string sdk=File.ReadAllText(Path.Combine(TestPaths.RepoRoot,"src/TE2_ModMenu/SDK/README-ModMenu.txt"));
+        foreach(var entry in catalog){
+            var parsed=ExternalBindings.Parse(json.Replace("[\"map\"]","[\""+entry.Key+"\"]"),"fixture",Assembly.GetExecutingAssembly())[0];
+            Check(parsed.ActiveIn==entry.Value&&parsed.Id=="fixture/NewAction"&&parsed.Page=="地图"&&sdk.Contains(entry.Key),"documented area works through manifest loading without changing binding identity: "+entry.Key);
+        }
+        Fails(()=>ExternalBindings.Parse(json.Replace("[\"map\"]","[\"self.Crafting\"]"),"fixture",Assembly.GetExecutingAssembly()),"area names are case-sensitive");
+        Fails(()=>ExternalBindings.Parse(json.Replace("[\"map\"]","[\"bindingCapture\"]"),"fixture",Assembly.GetExecutingAssembly()),"recording is framework-owned and cannot be declared by an ordinary action");
         Fails(()=>ExternalBindings.Parse(scoped.Replace("game.inventoryHud","typo"),"fixture",Assembly.GetExecutingAssembly()),"unknown active area is rejected");
         Fails(()=>ExternalBindings.Parse(json.Replace("[\"map\"]","[]"),"fixture",Assembly.GetExecutingAssembly()),"empty activeIn is rejected");
         Fails(()=>ExternalBindings.Parse(json.Replace("[\"map\"]","\"map\""),"fixture",Assembly.GetExecutingAssembly()),"activeIn must be an array");
@@ -101,7 +117,7 @@ partial class Program
         Check(ExternalBindings.From(default(KeyboardShortcut)).Key==UnityEngine.KeyCode.None,"code registration can omit the keyboard default safely");
         string exampleRoot=Path.Combine(TestPaths.RepoRoot,"src/TE2_ModMenu/SDK/ExampleMod");
         var example=Manifest.Parse(File.ReadAllText(Path.Combine(exampleRoot,"ExampleMod.modmenu.json")),"ExampleMod",Assembly.LoadFrom(Path.Combine(exampleRoot,"bin/Release/ExampleMod.dll")));
-        Check(example.Actions.Count==3&&example.Actions[0].PlayerPressed==null&&example.Actions[0].PollOnly&&example.Actions[1].PollOnly&&example.Actions[1].Kind==InputValueKind.Axis&&example.Actions[2].ControllerOnly&&example.Actions[2].ActiveIn==(InputArea.InventoryHud|InputArea.InventoryPanel|InputArea.ItemTooltip),"compiled SDK sample declares polling, continuous input and a controller-only activeIn action");
+        Check(example.Actions.Count==3&&example.Actions[0].PlayerPressed==null&&example.Actions[0].PollOnly&&example.Actions[1].PollOnly&&example.Actions[1].Kind==InputValueKind.Axis&&example.Actions[2].ControllerOnly&&example.Actions[2].ActiveIn==(InputArea.InventoryHud|InputArea.Panels|InputArea.ItemTooltip),"compiled SDK sample declares polling, continuous input and a controller-only activeIn action");
         string samplePath=Path.Combine(output,"migration-example.cfg");File.WriteAllText(samplePath,"[Gameplay]\nRate = 2\nExampleRate = 3\n[Display]\nShowHints = false\nLegacyHints = true\n");var sampleFile=new ConfigFile(samplePath,false){SaveOnConfigSet=false};
         example.Bind(new Registration{Id="ExampleMod",File=sampleFile});
         Check(sampleFile.Bind("Gameplay","Rate",1f).Value==2&&!sampleFile.Bind("Display","ShowHints",true).Value,"SDK migration retains explicit new settings and the user's false preference");

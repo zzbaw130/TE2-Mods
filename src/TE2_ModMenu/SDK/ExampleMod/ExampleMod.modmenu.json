@@ -80,10 +80,10 @@
       "name": "查看选中物品",
       "page": "game",
       "activeIn": [
-        "game.inventoryHud",
-        "self.inventory",
-        "interaction.inventory",
-        "itemTooltip"
+        "game.hud",
+        "self.panel",
+        "interaction.panel",
+        "tooltip"
       ],
       "default": "None",
       "controllerDefault": "None"

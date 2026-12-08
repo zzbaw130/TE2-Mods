@@ -35,13 +35,15 @@ namespace TE2_ModMenu
         internal static bool Enabled;
         internal static bool Raw {get{return rawDepth>0;}}
         internal static InputArea Current(Rewired.Player player){return player==null?InputArea.None:InputAreas.Current(player);}
-        internal static bool IsArea(Rewired.Player player,InputArea area){return player!=null&&(Current(player)&area)!=0;}
+        internal static bool IsArea(Rewired.Player player,InputArea area){return player!=null&&InputAreas.Matches(area,Current(player));}
         internal static bool Common(Rewired.Player player)
         {
             if(!KeyboardRuntime.Focused)return false;
             var start=GlobalStart.GetInstance();var gamer=InputApi.GamerFor(player);
-            if(start==null||start.GetMode()!=GlobalStart.GLOBALSTART_MODE.IN_LEVEL||gamer==null
-                ||gamer.m_eCharacterSelectionStage!=Gamer.CharacterSelectionStage.EnabledInGame||T17DialogBoxManager.HasDialogsForGamer(gamer))return false;
+            if(start==null||gamer==null)return false;
+            var area=Current(player);
+            if((area&InputArea.Menus)==0&&(start.GetMode()!=GlobalStart.GLOBALSTART_MODE.IN_LEVEL
+                ||gamer.m_eCharacterSelectionStage!=Gamer.CharacterSelectionStage.EnabledInGame||T17DialogBoxManager.HasDialogsForGamer(gamer)))return false;
             var target=InputApi.GetUiTarget(player);var field=target!=null?target.GetComponent<InputField>():null;
             return field==null||!field.isFocused;
         }
@@ -157,16 +159,19 @@ namespace TE2_ModMenu
             var area=s.Area;
             if(consumer!=InputArea.None){
                 if(consumer==InputArea.InventoryHud&&area==InputArea.World&&(action=="HUD_CycleLeft"||action=="HUD_CycleRight"||action=="CombatTargetting"))return true;
-                return (consumer&area)!=0;
+                return InputAreas.Matches(consumer,area);
             }
-            if(area==InputArea.Menu||area==InputArea.Pause)return UiAction(action)||action=="Pause";
+            // Frontend has native actions beyond UI_*; preserve its native
+            // fallback while still consuming an explicitly routed custom key.
+            if(area==InputArea.Frontend)return true;
+            if(area==InputArea.Dialog||area==InputArea.Pause)return UiAction(action)||action=="Pause";
             // Movement maps are independently enabled by the native game or an
             // existing mapping inheritance feature. UI focus does not freeze them.
             if(action=="Move_Horizontal"||action=="Move_Vertical"||action=="Walk")return true;
             if(!InputApi.IsController(s.Player)&&Shortcut(action))return true;
             if((area&InputArea.ItemTooltip)!=0)return false;
             if(area==InputArea.InventoryHud)return false;
-            if((area&InputArea.InventoryPanel)!=0)return !WorldAction(action)&&!action.StartsWith("CombatTarget_",StringComparison.Ordinal);
+            if((area&InputArea.Panels)!=0)return !WorldAction(action)&&!action.StartsWith("CombatTarget_",StringComparison.Ordinal);
             if(area==InputArea.Map)return BindingPolicy.MapAction(action)||BindingPolicy.MapCommon(action)||action=="Tag"||UiAction(action);
             if(area==InputArea.Minigame)return BindingPolicy.MiniAction(action)||action=="Pause"||UiAction(action);
             if(WorldAction(action)&&ShortcutHeld(s.Player))return false;
@@ -210,7 +215,7 @@ namespace TE2_ModMenu
             // players that do not belong to an enabled in-level Gamer.
             if(InputAreas.Exclusive!=InputArea.None)return false;
             if(InputApi.GamerFor(player)==null)return original;
-            var start=GlobalStart.GetInstance();if(start==null||start.GetMode()!=GlobalStart.GLOBALSTART_MODE.IN_LEVEL)return original;
+            var start=GlobalStart.GetInstance();if(start==null||start.GetMode()!=GlobalStart.GLOBALSTART_MODE.IN_LEVEL&&(Current(player)&InputArea.Menus)==0)return original;
             var state=ReadNative(player,action,InputArea.None,negative);
             return original&&(phase==0?state.Down:phase==1?state.Held:state.Up);
         }
@@ -219,14 +224,14 @@ namespace TE2_ModMenu
             if(!Enabled||Raw||!ReInput.isReady||player==null)return original;
             if(InputAreas.Exclusive!=InputArea.None)return 0;
             if(InputApi.GamerFor(player)==null)return original;
-            var start=GlobalStart.GetInstance();if(start==null||start.GetMode()!=GlobalStart.GLOBALSTART_MODE.IN_LEVEL)return original;
+            var start=GlobalStart.GetInstance();if(start==null||start.GetMode()!=GlobalStart.GLOBALSTART_MODE.IN_LEVEL&&(Current(player)&InputArea.Menus)==0)return original;
             var s=Prepare(player);return NativeAllowed(s,action,InputArea.None)&&!CustomClaims(s,action,false)?original:0;
         }
         internal static Vector2 RightStick(Rewired.Player player,InputArea consumer)
         {
             if(player==null||!Common(player))return Vector2.zero;
             var area=Current(player);
-            if((consumer&area)==0&&!(consumer==InputArea.InventoryHud&&area==InputArea.World))return Vector2.zero;
+            if(!InputAreas.Matches(consumer,area)&&!(consumer==InputArea.InventoryHud&&area==InputArea.World))return Vector2.zero;
             return GamepadStick.Read(player);
         }
         internal static bool PointerAllowed(T17Button button,PointerEventData data)

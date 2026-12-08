@@ -37,7 +37,11 @@ namespace ExampleMod
   public static InputActionState ReadInventoryInput(Rewired.Player player)
   {return InputApi.Read(player,"ExampleMod","InspectSelectedItem");}
   public static UnityEngine.Vector2 ReadRightStick(Rewired.Player player)
-  {return InputApi.ReadRightStick(player,InputArea.InventoryHud|InputArea.InventoryPanel|InputArea.ItemTooltip);}
+  {return InputApi.ReadRightStick(player,InputArea.InventoryHud|InputArea.Panels|InputArea.ItemTooltip);}
+  // The framework reads the native tab; no availability registration or result
+  // callback is needed. A focused tooltip is its own area, outside SelfCrafting.
+  public static bool IsCraftingPage(Rewired.Player player)
+  {return InputApi.IsArea(player,InputArea.SelfCrafting);}
   public static void FocusSelected(Rewired.Player player,UnityEngine.GameObject target)
   {InputApi.FocusUi(player,target);}
   // Read an existing native action with the same area and release protection.

@@ -24,8 +24,80 @@ internal static class RoutingChecks
   core.Clear();core.Prepare(7,1,new[]{C("a",0,true,false)});
   check(!core.Allows("button","a"),"entering with a held button requires a fresh press");
   check((InputAreas.Parse("game")&InputArea.InventoryHud)!=0&&(InputAreas.Parse("self")&InputArea.SelfTooltip)!=0,"activeIn accepts page options and includes their child regions");
-  check((InputAreas.Parse("self")&InputArea.InteractionPanel)==0&&InputAreas.Parse("interaction.inventory")==InputArea.InteractionPanel,"self and interaction remain independent active regions");
+  check((InputAreas.Parse("self")&InputArea.InteractionPanels)==0&&InputAreas.Parse("interaction.inventory")==InputArea.InteractionPanels,"self and interaction remain independent active regions");
   Integration(check);
+  Areas(check);
+ }
+ static void Areas(Action<bool,string> check)
+ {
+  var root=new InGameRootMenu();
+  foreach(var item in new (Page Page,string Id)[]{(new CharacterInformation(),"self.profile"),(new CraftingMenu(),"self.crafting"),(new JournalFavoursMenu(),"self.journal"),(new JournalHintsMenu(),"self.journal")}){
+   root.Current=item.Page;var area=InputAreas.Panel(root,true);
+   check(area==InputAreas.Parse(item.Id),"native self page classified: "+item.Id);
+   check(InputAreas.Matches(InputArea.SelfPanel,area)&&InputAreas.Matches(InputArea.InventoryPanel,area),"compiled legacy panel consumers cover "+item.Id);
+   check((InputAreas.Parse("self")&area)!=0&&(InputAreas.Parse("interaction")&area)==0,"self collection excludes interactions: "+item.Id);
+  }
+  foreach(var item in new (Page Page,string Id)[]{(new CharacterInformation(),"profile"),(new GiftingMenu(),"gift"),(new LootingMenu(),"pockets"),(new ShopMenu(),"shop"),(new FavourMenu(),"quest"),(new RobinsonFavourMenu(),"quest")}){
+   root.Current=item.Page;root.m_CurrentInGameMenuType=InGameRootMenu.InGameMenuTypeToOpen.Inmate;
+   var area=InputAreas.Panel(root,false);
+   check(area==InputAreas.Parse("interaction.npc."+item.Id),"native NPC page classified: "+item.Id);
+   check((InputAreas.Parse("interaction.npc")&area)!=0&&(InputAreas.Parse("interaction.container")&area)==0,"NPC and container collections are independent: "+item.Id);
+   check(InputAreas.Matches(InputArea.InteractionPanel,area),"legacy interaction consumer covers NPC "+item.Id);
+  }
+  foreach(var item in new (InGameRootMenu.InGameMenuTypeToOpen Type,string Id)[]{(InGameRootMenu.InGameMenuTypeToOpen.Desk,"desk"),(InGameRootMenu.InGameMenuTypeToOpen.Toilet,"toilet"),(InGameRootMenu.InGameMenuTypeToOpen.SwagBag,"bag"),(InGameRootMenu.InGameMenuTypeToOpen.Cutlrey,"cutlery")}){
+   root.m_CurrentInGameMenuType=item.Type;root.Current=new CharacterInformation();
+   var area=InputAreas.Panel(root,false);
+   check(area==InputAreas.Parse("interaction.container."+item.Id),"container root wins over shared child page: "+item.Id);
+   check((InputAreas.Parse("interaction.npc")&area)==0&&InputAreas.Matches(InputArea.InventoryPanel,area),"container remains independent and legacy-compatible: "+item.Id);
+  }
+  foreach(var alias in new (string Old,string New)[]{("world","game.world"),("inventoryHud","game.hud"),("game.inventoryHud","game.hud"),("self.inventory","self.panel"),("interaction.inventory","interaction.panel"),("game.itemTooltip","game.tooltip"),("self.itemTooltip","self.tooltip"),("interaction.itemTooltip","interaction.tooltip"),("inventoryPanel","panel"),("itemTooltip","tooltip")})
+   check(InputAreas.Parse(alias.Old)==InputAreas.Parse(alias.New),"old selector preserves its range: "+alias.Old);
+  check((InputAreas.Parse("*")&InputArea.BindingCapture)==0&&InputAreas.Matches((InputArea)2047,InputArea.NpcShop),"old and new all flags cover refinements and exclude recording");
+  var crafting=new ExternalBinding{ActiveIn=InputAreas.Parse("self.crafting")};var profile=new ExternalBinding{ActiveIn=InputAreas.Parse("self.profile")};
+  check(!InputAreas.Overlap(crafting,profile)&&InputAreas.Specificity(InputAreas.Declared(crafting))>InputAreas.Specificity(InputAreas.Parse("self")),"sibling pages do not conflict and a specific page outranks its group");
+  check((InputAreas.Parse("self.crafting")&InputAreas.Parse("self.tooltip"))==0,"a focused tooltip is independent of the underlying page");
+  check(InputAreas.Panel(null,true)==InputArea.SelfPanel&&InputAreas.Panel(null,false)==InputArea.InteractionPanel,"unknown pages retain group fallback without guessing a subpage");
+  BindingRuntime.RestoreAll();Gamer.Local.Clear();ExternalBindings.All.Clear();InputApi.Reset();BindingCaptureLock.Reset();
+  BindingStore.Initialize(new ConfigFile());Input.DownKeys=new();InputRouting.Enabled=true;
+  var player=new Rewired.Player{id=991};var gamer=new Gamer{m_RewiredPlayer=player,m_eCharacterSelectionStage=Gamer.CharacterSelectionStage.EnabledInGame};Gamer.Local.Add(gamer);
+  var events=new T17EventSystem();T17EventSystemsManager.Instance.Systems[gamer]=events;
+  var action=new ExternalBinding{Id="fixture/Area",Page="游戏",Contexts=new[]{"游戏"},ActiveIn=InputArea.SelfCrafting,Default=new KeyBinding(KeyCode.Q)};ExternalBindings.All.Add(action);
+  root.m_CurrentInGameMenuType=InGameRootMenu.InGameMenuTypeToOpen.MainSelf;root.Current=new CraftingMenu();
+  T17EventSystem.State=T17EventSystem.InputCateogryStates.InGameMenu;GlobalStart.Instance.Mode=GlobalStart.GLOBALSTART_MODE.IN_LEVEL;BindingRuntime.Root(root,gamer);Input.Keys.Clear();Time.frameCount++;
+  check(InputApi.CurrentArea(player)==InputArea.SelfCrafting&&InputApi.IsArea(player,InputArea.SelfPanel),"public area query returns the native leaf and accepts the old parent flag");
+  var otherPlayer=new Rewired.Player{id=992};var otherGamer=new Gamer{m_RewiredPlayer=otherPlayer,m_eCharacterSelectionStage=Gamer.CharacterSelectionStage.EnabledInGame};Gamer.Local.Add(otherGamer);
+  BindingRuntime.Root(new InGameRootMenu{Current=new CharacterInformation(),m_CurrentInGameMenuType=InGameRootMenu.InGameMenuTypeToOpen.MainSelf},otherGamer);
+  check(InputApi.CurrentArea(player)==InputArea.SelfCrafting&&InputApi.CurrentArea(otherPlayer)==InputArea.SelfProfile,"split-screen players classify their own native root and tab independently");
+  InputApi.Read(player,"fixture","Area");Input.Keys.Add(KeyCode.Q);Input.DownKeys.Add(KeyCode.Q);Time.frameCount++;
+  check(InputApi.Read(player,"fixture","Area").Down,"specific crafting action receives a fresh input");
+  player.Buttons["UI_Cancel"]=(true,true,false);player.Buttons["PrimaryInteraction"]=(true,true,false);
+  check(InputApi.ReadNative(player,"UI_Cancel",InputArea.InventoryPanel).Down&&!InputRouting.FilterButton(player,"PrimaryInteraction",0,true),"legacy native panel reader works on a refined page while world input stays blocked");
+  player.Buttons.Clear();
+  root.Current=new CharacterInformation();Input.DownKeys.Clear();Time.frameCount++;
+  check(InputApi.CurrentArea(player)==InputArea.SelfProfile&&!InputApi.Read(player,"fixture","Area").Held,"switching native tabs cancels the previous page gesture");
+  root.Current=new CraftingMenu();Time.frameCount++;
+  check(!InputApi.Read(player,"fixture","Area").Held,"switching back with a held key requires release");
+  Input.Keys.Clear();Input.DownKeys.Clear();Time.frameCount++;InputApi.Read(player,"fixture","Area");
+  var submit=ReInput.mapping.GetAction("UI_Submit");
+  if(submit==null){submit=new InputAction{id=3101,name="UI_Submit"};ReInput.mapping.Actions.Add(submit);}
+  var menuMap=NativeMapFactory.Create(ControllerType.Keyboard,0,0);menuMap.enabled=true;menuMap.Elements.Add(new ActionElementMap{actionId=submit.id,elementType=ControllerElementType.Button,keyCode=KeyCode.Q});player.controllers.maps.All.Add(menuMap);
+  foreach(var item in new (T17EventSystem.InputCateogryStates State,InputArea Area)[]{(T17EventSystem.InputCateogryStates.MainFrontend,InputArea.Frontend),(T17EventSystem.InputCateogryStates.Dialogbox,InputArea.Dialog)}){
+   action.ActiveIn=item.Area;T17EventSystem.State=item.State;GlobalStart.Instance.Mode=GlobalStart.GLOBALSTART_MODE.FRONTEND;gamer.m_eCharacterSelectionStage=Gamer.CharacterSelectionStage.Disabled;Time.frameCount++;InputApi.Read(player,"fixture","Area");
+   check(InputApi.CurrentArea(player)==item.Area&&InputApi.IsArea(player,InputArea.Menu),"frontend and dialog classified separately with legacy menu coverage");
+   Input.Keys.Add(KeyCode.Q);Input.DownKeys.Add(KeyCode.Q);Time.frameCount++;
+   check(InputApi.Read(player,"fixture","Area").Down,"explicit menu area works outside an active level: "+item.Area);
+   player.Buttons["UI_Submit"]=(true,true,false);
+   check(!InputRouting.FilterButton(player,"UI_Submit",0,true)&&InputRouting.FilterAxis(player,"UI_Submit",1)==0,"menu custom input consumes the native button and axis on the same physical key: "+item.Area);
+   player.Buttons.Clear();
+   Input.Keys.Clear();Input.DownKeys.Clear();Time.frameCount++;InputApi.Read(player,"fixture","Area");
+  }
+  T17EventSystem.State=T17EventSystem.InputCateogryStates.MainFrontend;Time.frameCount++;
+  player.Buttons["LobbyStart"]=(true,true,false);
+  check(InputRouting.FilterButton(player,"LobbyStart",0,true)&&InputRouting.FilterAxis(player,"LobbyStart",.8f)==.8f,"frontend keeps its non-UI native actions when no matching custom key is pressed");
+  T17EventSystem.State=T17EventSystem.InputCateogryStates.Disabled;Time.frameCount++;
+  check(InputApi.CurrentArea(player)==InputArea.None,"unknown native states are not misidentified as the frontend");
+  player.Buttons.Clear();
+  BindingRuntime.RestoreAll();Gamer.Local.Clear();ExternalBindings.All.Clear();InputApi.Reset();Input.DownKeys=null;InputRouting.Enabled=false;GlobalStart.Instance.Mode=GlobalStart.GLOBALSTART_MODE.IN_LEVEL;T17EventSystem.State=T17EventSystem.InputCateogryStates.InGame;
  }
  static void Integration(Action<bool,string> check)
  {

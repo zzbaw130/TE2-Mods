@@ -25,10 +25,74 @@ id 在本模组内稳定唯一，只允许字母、数字、_、-、.；pluginId
 page 只决定改键项显示在哪个分类：game / map / minigame / self / interaction；self 包含档案、制作、日志。
 activeIn 为必填非空数组，明确动作生效范围，支持上述全部 page 选项及 pause。pause 仅作活动区域。page 不隐式追加到 activeIn。
 例如 page:"game",activeIn:["game","self"] 表示在游戏分类设置，在游戏页和全部随身子页生效。
-页面范围包含该页内的细分区域：game 包含场景、背包HUD及其物品提示；self / interaction 包含各自物品面板和物品提示。
-需要限制得更细时，可用 game.world、game.inventoryHud、game.itemTooltip、self.inventory、self.itemTooltip、interaction.inventory、interaction.itemTooltip。
-另提供 inventoryPanel（两类面板）、itemTooltip（三类物品提示）、menu（主菜单/对话框）、*（全部区域）；inventoryHud / world 保留为简写。
-例如 activeIn:["game.inventoryHud","self.inventory","interaction.inventory","itemTooltip"] 只在选中物品区域生效。模组仍负责物品是否存在、是否能使用及玩家归属。
+activeIn 区域目录（名称区分大小写；集合名匹配该集合的全部子区域）
+设置分类 page 与输入区域 activeIn 是两个维度。增加区域无需增加改键分类，也不会改变既有动作 id/page 和个人绑定。
+每名玩家同一时刻只有一个实际区域：先识别独占绑键、弹窗/暂停/地图等原生状态，再识别原生物品提示，最后识别当前随身/交互子页或游戏焦点。
+下面列出全部推荐名称；缩进表示集合关系，末端项表示可独立选择的区域：
+
+  game                         游戏集合（场景、背包HUD、游戏物品提示）
+    game.world                 场景，未聚焦背包HUD或物品提示
+    game.hud                   正常游戏的背包HUD焦点
+    game.tooltip               正常游戏的物品提示焦点
+  self                         随身集合（全部随身子页及随身物品提示）
+    self.panel                 全部随身子页，排除物品提示焦点；兼容未细分的随身页
+      self.profile             自己的档案（CharacterInformation）
+      self.crafting            制作（CraftingMenu）
+      self.journal             日志任务与提示（JournalFavoursMenu / JournalHintsMenu）
+    self.tooltip               随身界面中的物品提示焦点
+  interaction                  交互集合（NPC、容器及交互物品提示）
+    interaction.panel          全部交互子页，排除物品提示焦点；兼容未细分的交互页
+      interaction.npc          以下全部NPC子页，不含容器或物品提示
+        interaction.npc.profile  NPC档案（CharacterInformation）
+        interaction.npc.gift     送礼（GiftingMenu）
+        interaction.npc.pockets  口袋/搜身（LootingMenu，包含倒地NPC）
+        interaction.npc.shop     商店（ShopMenu）
+        interaction.npc.quest    接取/交付任务（FavourMenu及其子类，包含Robinson）
+      interaction.container    以下全部原生容器，不含NPC或物品提示
+        interaction.container.desk     工作台
+        interaction.container.toilet   马桶
+        interaction.container.bag      物品包裹（SwagBag）
+        interaction.container.cutlery  餐具容器（原生枚举拼写Cutlrey，对外统一cutlery）
+    interaction.tooltip        交互界面中的物品提示焦点
+  map                          地图
+  minigame                     小游戏
+  pause                        暂停及关卡内设置
+  menu                         以下两类菜单集合
+    menu.frontend              主菜单/前端菜单
+    menu.dialog                原生对话框
+
+另有跨页面集合：panel = self.panel + interaction.panel；tooltip = 三类物品提示；* = 全部普通区域。
+绑键录入 BindingCapture 为框架保留独占区域，不可写入 activeIn，不属于 *；录入和结束后的松键保护期间普通动作均不会收到此次输入。
+22个可命名的末端区域之外，尚未识别的随身/交互页只落入各自 panel 集合，不猜成档案或NPC；其子页今后扩充不会破坏集合声明。
+
+选择原则与边界
+- 整个分类都能用：选 game / self / interaction / map / minigame；pause 也可直接选择，但只作输入区域，不作 page 分类。
+- 只在某个页面用：选 self.crafting、interaction.npc.shop、interaction.container.desk 等具体名称。
+- 页面内共用的背包仍属于当前页面。例如制作页右侧/下侧背包属于 self.crafting，工作台的玩家背包属于 interaction.container.desk。
+  self.panel 和 interaction.panel 表示页面范围，不能替代“选中了物品”的业务判断；空格子、页签按钮等同样处在该页。
+- 物品提示拥有焦点后，当前区域变成相应 tooltip，底层 self.crafting 等不再匹配。需要在提示内继续处理就显式追加 self.tooltip 或 tooltip。
+  tooltip 只按来源大类划分，不提供 self.crafting.tooltip 等未实现名称；提示业务仍自行判断物品、可用性和归属。
+- menu.frontend / menu.dialog 已接入路由，显式声明后可在相应菜单轮询，不要求正在关卡中。需有对应本地 Gamer/Rewired 玩家；不会把系统玩家输入广播给全部玩家。
+- 输入框正在编辑时，自定义动作统一暂停，避免打字触发快捷键；失焦、换页、切设备、修改绑定或停用时取消旧手势，松开后新按键才恢复。
+
+示例（省略 id、默认键等不相关字段）：
+  "page":"self", "activeIn":["self.crafting"]
+    在随身分类设置，只在制作页处理；档案、日志和物品提示不会抢占此键。
+  "page":"interaction", "activeIn":["interaction.container.desk"]
+    只在工作台页面处理，包括该页面的玩家背包；不覆盖NPC口袋或马桶。
+  "page":"game", "activeIn":["game.hud","panel","tooltip"]
+    在背包HUD、所有随身/交互页面以及物品提示处理；业务仍检查当前目标是否可操作。
+  "page":"game", "activeIn":["game","self","interaction","map","minigame","pause"]
+    跨整个关卡操作区域，不覆盖主菜单和对话框。
+
+旧名称仅作兼容别名，范围不缩窄、不重写个人绑定：
+  world -> game.world；inventoryHud / game.inventoryHud -> game.hud
+  self.inventory -> self.panel（历史上就是全部随身页，并非只指背包）
+  interaction.inventory -> interaction.panel（历史上同时包括NPC和工作台等容器）
+  game.itemTooltip / self.itemTooltip / interaction.itemTooltip -> 对应的 game.tooltip / self.tooltip / interaction.tooltip
+  inventoryPanel -> panel；itemTooltip -> tooltip
+新增声明与示例使用推荐名称；无需再配置 contexts / scopes / handler / pollOnly / sharedInputWith。
+
 name/nameKey 控制显示名，不改身份；动作列表显示“模组名-动作名”。visible=false 隐藏行，仍保留输入和冲突检查。
 default 为键鼠初始快捷键，例如 F10、P + LeftControl、Mouse1；省略或 None 表示未绑定。
 controllerDefault 为可选的原版 Rewired 动作名，例如 Tag 或 UI_Submit。它从该玩家该手柄的现有原生映射解析默认物理输入；不写死 Xbox/PS/Switch 的按钮编号。
@@ -187,11 +251,12 @@ Generation/GetSessionToken(actorId) 用于失效业务缓存；发行版本与�
 缺少框架、业务模组或不兼容协议按不支持处理，迟到合法握手仍可确认；不把自定义消息广播给原版客户端。早期物品初始化/存档兼容仍由业务自己的握手管理。
 
 验证范围
-本版本以 Release 构建、隔离输入/配置迁移检查和 SDK 示例编译验证；未启动游戏或安装 DLL，未声称 Xbox/PS/Switch 真机均已测试。
+SDK 按 Release 构建、隔离输入/配置迁移检查和示例编译验证；这些检查不代替 Unity 内界面操作或 Xbox/PS/Switch 真手柄测试。
 
 操作区域与手柄导航（2.0.0）
 ModMenu 从原生页面、该玩家事件系统的选中对象及鼠标最上层命中识别区域。物品提示由原生 T17ItemTooltip / CraftingTooltip 层级识别；QoL 进入/退出提示浏览时移动正常 UI 焦点，不向框架注册“现在能处理吗”之类回调。
-InputApi.IsArea(player,InputArea.World / InventoryHud / InventoryPanel / ItemTooltip / Map / Minigame / Pause / Menu) 查询实际区域；支持标志组合。InputApi.CurrentArea 返回当前细分区域。查询区域本身不消费输入。
+InputApi.IsArea(player,InputArea.SelfCrafting / NpcShop / Desk / Frontend / Dialog 等) 查询实际区域；支持标志组合。InputApi.CurrentArea 返回单个细分区域；未识别子页返回 SelfPanel / InteractionPanel，未识别原生状态返回 None，不冒充主菜单。查询不消费输入。
+C# 集合使用 InputArea.Game / Self / Interaction / SelfPanels / InteractionPanels / NpcPanels / ContainerPanels / Panels / ItemTooltip / Menus。原有 SelfPanel / InteractionPanel / InventoryPanel / Menu 的数值保持不变，IsArea、ActiveIn、ReadNative、ReadRightStick 均兼容其原有集合范围；具体页判断请用 IsArea，不用 CurrentArea==SelfPanel 代表整个随身集合。
 InputApi.ReadNative(player,"UI_Cancel",InputArea.ItemTooltip) 返回归属该区域、带松键保护的原生输入状态；Button / ButtonDown / ButtonUp 是相应快捷查询。绕过此接口直接读取 Rewired 的普通 GetButton/GetAxis 会经过默认原生路由，提示或HUD占用时得到空输入。普通/负方向按钮、轴的字符串和整数动作ID入口均接入。
 InputApi.ReadRightStick(player,area) 读取已校准、按玩家当前手柄硬件元素解析的右摇杆 Vector2，上为正Y；无活动手柄或不在指定区域返回零。InventoryHud 消费者允许从 World 读取，以便右摇杆首次进入背包。死区、格子选择、长按重复仍属于界面业务。
 InputApi.FocusUi(player,target) 同步该玩家事件系统及设备切换焦点缓存；target=null 清除焦点。业务只移动自己的界面焦点，在关闭、切设备、失焦或卸载时释放，不接管其他玩家或弹窗。

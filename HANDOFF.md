@@ -1032,3 +1032,15 @@ Release构建0警告0错误；Tooltip57项直接执行生产浏览器/输入隔�
 - 延续2.0.0版本，不改CFG/声明/原版存档/已有键位或默认策略，仅更新ModMenu DLL及SDK说明。游戏起初运行，验证结束检测已退出；安装前再次检查进程，未主动关闭或启动游戏。安装结果见后续记录。未上传或推送。
 
 - 最终确认游戏进程关闭，将正式ModMenu DLL和SDK说明同步发行目录及游戏并逐字节核对；CFG、绑定、声明、GlobalSave及自动Backup安装前后逐字节一致。尚需用户在Unity中确认真实LT/RT首次录入/冲突重试后的恢复行为。
+
+
+## 2026-12-08 ModMenu 2.0.0 区域目录与作者命名完善
+
+- 基线1663881；用户要求区域划分和命名清晰、有逻辑。继续本次输入重构的完善，ModMenu保持2.0.0、QoL保持1.46.0。开始仅release/upload_steam.py个人改动，未读取/暂存该文件。修改前确认相关源码资源、发行包和游戏资源一致，两模组DLL三方一致；构建关闭TE2StageGameMod，避免重建发行目录覆盖资源。
+- page仍为五个稳定改键分类；activeIn新增22个明确区域和集合：game.world/hud/tooltip；self.profile/crafting/journal/tooltip；interaction.npc.profile/gift/pockets/shop/quest；interaction.container.desk/toilet/bag/cutlery；interaction.tooltip；map/minigame/pause；menu.frontend/dialog。self.panel、interaction.panel、interaction.npc、interaction.container、panel、tooltip等集合覆盖范围在SDK目录中完整列出。物品提示按来源大类独立，不虚构每个子页的tooltip名称；未识别随身/交互页保留各自panel兜底，其他未识别原生状态返回None。
+- ModMenu直接读取每玩家已记录的原生InGameRootMenu当前页/容器枚举，无QoL可处理性注册或执行结果回传。主菜单/对话框分别识别且真正接入自定义轮询与原生按钮/轴消费；前端保留非UI命名的原生动作回退，绑键独占保护仍优先。具体子页切换触发既有手势取消/松键保护，两个同屏玩家独立识别。
+- 保持原有C#枚举旧位值，路由入口统一展开SelfPanel/InteractionPanel/InventoryPanel/Menu以及旧All(2047)到新细分范围；新CurrentArea返回实际叶区域，作者通过IsArea判断集合，不用原始位与或等号判集合。旧JSON区域名保留原范围兼容；QoL/SDK示例仅替换game.inventoryHud→game.hud、self.inventory→self.panel、interaction.inventory→interaction.panel、itemTooltip→tooltip。逐结构比较确认动作ID/page/默认值/控制器默认、settings及其他字段不变；工作台标记default=0/recommended=80。
+- SDK README增加完整树形目录、集合边界、旧名表、典型JSON和C#查询示例，明确页面共享背包仍归属当前页，panel不代表选中了有效物品。Update changenote按现有版本累计合并，未上传/推送。
+- 验证：ModMenu、QoL、SDK示例Release构建零警告零错误。Input393、capture91、storage17、routing100、migration/SDK106、declaration30、controller-ui40共777项相关检查通过；真实游戏/Harmony x86发现17个输入/制作目标及原版保存拦截通过。新检查覆盖页面分类/集合/别名/同屏/换页持键/前端消费，未执行Unity detour、真实存档写入或真手柄测试。
+- 发行包已准备：ModMenu DLL与3份SDK资源、QoL声明已同步release/steam，对应mock项仅更新updated；QoL DLL与既有包/游戏仍逐字节相同。最终准备提交时游戏仍运行（6316），未覆盖任何游戏文件、个人CFG/绑定或存档，未结束/启动游戏。退出后应重新检查游戏资源相对1663881是否被用户编辑，仅合并本轮区域别名变更及SDK更新，再安装ModMenu DLL；不得因发行包较新而整包覆盖个人资源。
+- 上一轮只读旧新逻辑审计的5个差异仍须单独处理，本轮区域目录验证不代表已修复：慢速扳机跨0.35/0.5阈值可能丢按下；HUD原生确认缺少物理手势消费租约导致同帧场景穿透；仅ModMenu/无QoL业务时HUD焦点仍可能吞原生输入；Edit采样前已持按LT/RT可能误认静止端点；原生m_bInventoryRequested预置请求缺少旧版Guard清理。审计脚手架在忽略的work/TE2_ModMenu/parity-audit，未纳入发行。后续不能把上述已知差异当作已通过完整等价验证。

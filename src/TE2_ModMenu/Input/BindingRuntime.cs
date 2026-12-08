@@ -30,6 +30,11 @@ namespace TE2_ModMenu
         }
         internal static void Root(InGameRootMenu root,Gamer gamer)
         {if(gamer==null||!gamer.IsLocal()||gamer.m_RewiredPlayer==null)return;var state=Get(gamer.m_RewiredPlayer);state.Root=root;Refresh(state.Input,true);}
+        internal static InGameRootMenu OpenRoot(Rewired.Player input)
+        {
+            State state;
+            return input!=null&&States.TryGetValue(input.id,out state)&&state.Root!=null&&state.Root.gameObject.activeInHierarchy?state.Root:null;
+        }
         private static State Get(Rewired.Player input)
         {State state;if(!States.TryGetValue(input.id,out state)){state=new State{Input=input};States.Add(input.id,state);}return state;}
         internal static List<ControllerMap> Originals(Rewired.Player input)

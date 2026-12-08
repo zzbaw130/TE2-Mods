@@ -118,3 +118,5 @@ QoL Tooltip 检查只验证浏览和物品操作业务，旧QoL的原生拦截/�
 原版按键隔离与默认恢复：Input 的 --storage 直接编译NativeBindingPersistence，17项检查覆盖普通原生保存禁止、明确默认交易才能写入、隐藏/退役映射、出厂键位、取消前的草稿接线、其他设备保留与断开时拒绝提交。--capture扩展至46项，覆盖LT静止0/-1、通用HID端点、录入释放与其他轴持续活动时UI恢复；完整Input新增LB/RB默认检查，共393项。Native verify-routing同时验证实际SaveControllerMap保存拦截的签名及Harmony发现。替身检查不调用真实存档写入，不等于Unity实机验证。
 
 LT/RT冲突重试回归：Input --capture现91项，新增两扳机0/-1/+1静止值的“按下→冲突→仍按住→松开→重录→首次释放”矩阵、延迟创建录入器时复用弹窗前静止值，以及正式DLL中Conflict调用Retry而不重建采样器的接线。目标是成功录入后不需要额外按一次触发器来解除UI锁；不代替真实手柄实测。
+
+区域目录与作者接入（ModMenu 2.0持续完善）：Input `--routing` 现100项，覆盖原生随身子页、NPC子页、四类容器、同屏页面独立、集合/旧别名兼容、切页持键取消和前端/对话框输入消费。Menu `--migration-core` 现106项，新增22个区域及集合名称通过实际声明加载器读取、SDK目录一致、动作ID/page保留、大小写与录入保留区拒绝。范围和命名以 `src/TE2_ModMenu/SDK/README-ModMenu.txt` 的“activeIn 区域目录”为准；不等于Unity/真手柄实测。

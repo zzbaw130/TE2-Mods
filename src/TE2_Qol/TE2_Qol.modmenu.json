@@ -242,10 +242,10 @@
       "nameKey": "Actions.EnterTooltip",
       "page": "game",
       "activeIn": [
-        "game.inventoryHud",
-        "self.inventory",
-        "interaction.inventory",
-        "itemTooltip"
+        "game.hud",
+        "self.panel",
+        "interaction.panel",
+        "tooltip"
       ],
       "default": "None",
       "controllerOnly": true,
@@ -257,10 +257,10 @@
       "nameKey": "Actions.TrackItem",
       "page": "game",
       "activeIn": [
-        "game.inventoryHud",
-        "self.inventory",
-        "interaction.inventory",
-        "itemTooltip"
+        "game.hud",
+        "self.panel",
+        "interaction.panel",
+        "tooltip"
       ],
       "default": "Mouse2",
       "controllerDefault": "gamepad:LeftStickPress"
@@ -303,7 +303,7 @@
       "name": "背包消耗品使用",
       "page": "game",
       "activeIn": [
-        "game.inventoryHud"
+        "game.hud"
       ],
       "default": "Mouse1",
       "nameKey": "Actions.UseBackpackConsumable",
