@@ -19,7 +19,7 @@ namespace TE2_ModMenu
         private readonly Dictionary<string,string> _pending=new Dictionary<string,string>();
         private readonly List<Row> _rows=new List<Row>(),_conflicts=new List<Row>();
         private OptionsControlsMenu _menu;private Rewired.Player _player;private Joystick _joystick;private string _context;
-        private Row _editing;private ControllerInputCapture _capture;private T17DialogBox _dialog;private float _deadline;private int _frame;
+        private Row _editing;private ControllerNeutral _captureNeutral;private ControllerInputCapture _capture;private T17DialogBox _dialog;private float _deadline;private int _frame;
         private GameObject _returnTarget,_restoreTarget;
         private bool _wasActive,_choiceFocused;
         internal GameObject TakeReturnFocus(){var target=_restoreTarget;_restoreTarget=null;return target;}
@@ -104,7 +104,7 @@ namespace TE2_ModMenu
         }
         private void Edit(Row row)
         {
-            if(Open||BindingCaptureLock.Blocked)return;_editing=row;_returnTarget=row.Text.GetComponentInParent<ControlsRemapEntry>().gameObject;_frame=Time.frameCount;_wasActive=false;_choiceFocused=false;
+            if(Open||BindingCaptureLock.Blocked)return;_captureNeutral=new ControllerNeutral(_joystick);_editing=row;_returnTarget=row.Text.GetComponentInParent<ControlsRemapEntry>().gameObject;_frame=Time.frameCount;_wasActive=false;_choiceFocused=false;
             _dialog=T17DialogBoxManager.GetDialog(false,_menu.CurrentGamePlayer,false);
             _dialog.SetGamerForEventSystem(_menu.CurrentGamer,_menu.CachedEventSystem);
             _dialog.Initialize(true,true,false,"设置手柄按键",row.Name+"：仅修改当前玩家的 "+_joystick.name+"。按 B 返回。", "重新绑定","清空",string.Empty,T17DialogBox.Symbols.Keybinding,false,false,ErrorDialogHandler.Type.None);
@@ -135,10 +135,10 @@ namespace TE2_ModMenu
             if(_dialog==null){_restoreTarget=_returnTarget;_returnTarget=null;_editing=null;BindingCaptureLock.SuppressCancel();return;}
             _dialog.SetGamerForEventSystem(_menu.CurrentGamer,_menu.CachedEventSystem);
             _wasActive=false;
-            var original=Read(_editing.Targets[0]);_capture=new ControllerInputCapture(_joystick,_editing.FullAxis,original.Invert);_deadline=Time.realtimeSinceStartup+CaptureSeconds;_frame=Time.frameCount;
+            var original=Read(_editing.Targets[0]);_capture=new ControllerInputCapture(_joystick,_editing.FullAxis,original.Invert,_captureNeutral);_deadline=Time.realtimeSinceStartup+CaptureSeconds;_frame=Time.frameCount;
             _dialog.Initialize(false,false,false,"设置手柄按键",_editing.Name+"：先松开按键和摇杆，再"+(_editing.FullAxis?"推动要绑定的摇杆轴":"按下手柄按键或推动摇杆")+"。只接受此手柄输入；3秒内未完成绑定自动取消。",string.Empty,string.Empty,string.Empty,T17DialogBox.Symbols.Keybinding,false,false,ErrorDialogHandler.Type.None);
             BindingDialogView.Configure(_dialog,"设置手柄按键",_editing.Name+"：先松开按键和摇杆，再"+(_editing.FullAxis?"推动要绑定的摇杆轴":"按下手柄按键或推动摇杆")+"。只接受此手柄输入；3秒内未完成绑定自动取消。",null,null,null);
-            _dialog.OnConfirm=null;_dialog.OnDecline=null;_dialog.OnCancel=null;_dialog.OnUpdate=Poll;BindingCaptureLock.Begin(_joystick);_dialog.Show();
+            _dialog.OnConfirm=null;_dialog.OnDecline=null;_dialog.OnCancel=null;_dialog.OnUpdate=Poll;BindingCaptureLock.Begin(_joystick,_captureNeutral);_dialog.Show();
         }
         private static bool NativeShared(Row a,Row b)
         {if(ExternalBindings.Shared(a.Action,b.Action))return true;foreach(var first in a.Targets)foreach(var second in b.Targets)if(first.Original!=null&&second.Original!=null&&ControllerBinding.From(first.Original).Overlaps(ControllerBinding.From(second.Original)))return true;return false;}
@@ -162,7 +162,7 @@ namespace TE2_ModMenu
         {
             dialog.Initialize(false,false,false,"按键冲突","活动界面已由“"+name+"”使用该输入，请在剩余录入时间内松开并选择其他输入；超时自动取消。",string.Empty,string.Empty,string.Empty,T17DialogBox.Symbols.Warning,false,false,ErrorDialogHandler.Type.None);
             BindingDialogView.Configure(dialog,"按键冲突","活动界面已由“"+name+"”使用该输入，请在剩余录入时间内松开并选择其他输入；超时自动取消。",null,null,null);
-            dialog.OnUpdate=Poll;_capture=new ControllerInputCapture(_joystick,_editing.FullAxis,Read(_editing.Targets[0]).Invert);_frame=Time.frameCount;
+            dialog.OnUpdate=Poll;_capture.Retry();_frame=Time.frameCount;
         }
         internal void Close()
         {

@@ -58,7 +58,7 @@ namespace TE2_ModMenu
         private static int _frame,_neutralFrame=-1;
         private static int _cancelFrame=-1;
         internal static void SuppressCancel(){_cancelFrame=Time.frameCount+1;}
-        internal static void Begin(Joystick joystick){_joystick=joystick;_neutral=joystick!=null?new ControllerNeutral(joystick):null;_releaseInput=null;Recording=true;_releasing=false;_neutralFrame=-1;_cancelFrame=-1;}
+        internal static void Begin(Joystick joystick,ControllerNeutral neutral=null){_joystick=joystick;_neutral=joystick!=null?(neutral??new ControllerNeutral(joystick)):null;_releaseInput=null;Recording=true;_releasing=false;_neutralFrame=-1;_cancelFrame=-1;}
         internal static void End(ControllerBinding input=null,float rest=0){if(!Recording)return;_releaseInput=input;_releaseRest=rest;Recording=false;_releasing=true;_frame=Time.frameCount;_neutralFrame=-1;}
         internal static bool Blocked
         {
@@ -83,7 +83,13 @@ namespace TE2_ModMenu
         private readonly bool _fullAxis,_invert;
         private bool _ready;private readonly ControllerNeutral _neutral;
         internal ControllerBinding ReleaseInput;internal float ReleaseRest;
-        internal ControllerInputCapture(Joystick joystick,bool fullAxis,bool invert){_joystick=joystick;_fullAxis=fullAxis;_invert=invert;_neutral=new ControllerNeutral(joystick);}
+        internal ControllerInputCapture(Joystick joystick,bool fullAxis,bool invert,ControllerNeutral neutral=null){_joystick=joystick;_fullAxis=fullAxis;_invert=invert;_neutral=neutral??new ControllerNeutral(joystick);}
+        internal void Retry()
+        {
+            // Conflict is normally detected while the proposed trigger is held.
+            // Keep the original resting values and wait for neutral again.
+            _ready=false;ReleaseInput=null;ReleaseRest=0f;
+        }
         internal ControllerBinding Poll()
         {
             if(!_ready){_ready=!_neutral.AnyHeld();return null;}

@@ -71,6 +71,32 @@ internal static class CaptureRoutingChecks
   check(triggerCapture.Poll()==null&&triggerCapture.ReleaseInput==null,"generic HID axis endpoint can arm without treating idle as a binding");
   pad.Values[11]=1;trigger=triggerCapture.Poll();BindingCaptureLock.End(triggerCapture.ReleaseInput,triggerCapture.ReleaseRest);pad.Values[11]=-1;Time.frameCount+=3;
   check(BindingCaptureLock.Blocked,"generic LT release is consumed once");Time.frameCount++;check(!BindingCaptureLock.Blocked,"generic HID LT also releases the exclusive area");
+  foreach(string role in new[]{"LT","RT"})foreach(float rest in new[]{0f,-1f,1f}){
+   int axis=role=="LT"?11:12;float pressed=rest==1f?-1f:1f;
+   pad.AxisElementIdentifiers=new List<ControllerElementIdentifier>{new(){id=11,name="LT"},new(){id=12,name="RT"}};
+   pad.Values[11]=0;pad.Values[12]=0;pad.Values[axis]=rest;pad.Presses.Clear();
+   var sessionNeutral=new ControllerNeutral(pad);BindingCaptureLock.Begin(pad,sessionNeutral);
+   var retry=new ControllerInputCapture(pad,false,false,sessionNeutral);retry.Poll();
+   var down=new ControllerPollingInfo{success=true,controllerType=ControllerType.Joystick,controllerId=pad.id,elementType=ControllerElementType.Axis,elementIdentifierId=axis,axisPole=pressed>rest?Pole.Positive:Pole.Negative};
+   pad.Values[axis]=pressed;pad.Presses.Add(down);check(retry.Poll()!=null,"initial "+role+" proposal is recognized, rest="+rest);
+   retry.Retry();
+   check(retry.Poll()==null&&retry.ReleaseInput==null,"a conflict retry while "+role+" is held waits for real release, rest="+rest);
+   pad.Values[axis]=rest;pad.Presses.Clear();var release=down;release.axisPole=down.axisPole==Pole.Positive?Pole.Negative:Pole.Positive;pad.Presses.Add(release);
+   check(retry.Poll()==null&&retry.Poll()==null,"returning "+role+" to rest cannot become a new reversed binding, rest="+rest);
+   pad.Values[axis]=pressed;pad.Presses.Clear();pad.Presses.Add(down);var accepted=retry.Poll();
+   check(accepted!=null&&retry.ReleaseRest==rest&&accepted.Range==(down.axisPole==Pole.Positive?AxisRange.Positive:AxisRange.Negative),"retry retains original "+role+" neutral and actuation direction, rest="+rest);
+   BindingCaptureLock.End(retry.ReleaseInput,retry.ReleaseRest);Time.frameCount+=2;check(BindingCaptureLock.Blocked,"accepted "+role+" remains consumed until its first release, rest="+rest);
+   pad.Values[axis]=rest;pad.Presses.Clear();Time.frameCount++;check(BindingCaptureLock.Blocked,"first "+role+" release is consumed, rest="+rest);Time.frameCount++;
+   check(!BindingCaptureLock.Blocked&&InputRouting.FilterButton(player,"CycleRight",2,true),"UI resumes without another "+role+" press after a conflict retry, rest="+rest);
+  }
+  pad.Values[11]=0;pad.Values[12]=0;pad.Presses.Clear();var beforeDialog=new ControllerNeutral(pad);pad.Values[11]=1;
+  var delayed=new ControllerInputCapture(pad,false,false,beforeDialog);check(delayed.Poll()==null,"starting capture while LT is held uses the pre-dialog resting values");
+  pad.Values[11]=0;delayed.Poll();pad.Values[11]=1;pad.Presses.Add(new(){success=true,controllerType=ControllerType.Joystick,controllerId=pad.id,elementType=ControllerElementType.Axis,elementIdentifierId=11,axisPole=Pole.Positive});
+  check(delayed.Poll()!=null&&delayed.ReleaseRest==0,"a delayed capture does not calibrate the pressed LT as its release position");
+  using(var plugin=AssemblyDefinition.ReadAssembly(Path.Combine(TestPaths.RepoRoot,"src/TE2_ModMenu/bin/Release/TE2_ModMenu.dll"))){
+   var conflict=plugin.MainModule.Types.Single(t=>t.Name=="ControllerBindingEditor").Methods.Single(m=>m.Name=="Conflict");
+   check(conflict.Body.Instructions.Any(i=>i.Operand is MethodReference r&&r.Name=="Retry")&&!conflict.Body.Instructions.Any(i=>i.OpCode.Code==Mono.Cecil.Cil.Code.Newobj&&i.Operand is MethodReference r&&r.DeclaringType.Name=="ControllerInputCapture"),"actual conflict UI reuses its capture session instead of sampling new trigger rest values");
+  }
   using(var native=AssemblyDefinition.ReadAssembly(Path.Combine(TestPaths.GameRoot,"TheEscapists2_Data/Managed/Assembly-CSharp.dll"))){
    var update=native.MainModule.Types.Single(t=>t.Name=="T17TabPanel").Methods.Single(m=>m.Name=="Update");
    check(update.Body.Instructions.Count(i=>i.Operand is MethodReference m&&m.DeclaringType.FullName=="Rewired.Player"&&m.Name=="GetButtonUp")==2,"actual native settings tabs read both shoulder actions on release through the routed Player API");
