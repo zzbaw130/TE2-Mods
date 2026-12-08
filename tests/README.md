@@ -130,4 +130,10 @@ nativeInputs声明与统一路由：
 dotnet run --project tests/TE2_ModMenu/Input -c Release --no-build -- --native-inputs
 dotnet run --project tests/TE2_ModMenu/Menu -c Release --no-build -- --native-inputs
 ```
-Input现31项验证无模组基础回退、QoL左杆声明、多来源合成、原生/显式/旧映射API的统一范围、真实出厂移动轴分类、跨页面声明、多模组交集和恢复、范围改变时持按保护、右杆两重载及场景→HUD连续入口、原改键ID保留。Menu现61项通过实际声明加载器检查全部目录ID、native-only、空范围、严格字段/类型/别名/未知ID/重复项拒绝、SDK/QoL声明、个人/未知CFG保留、真实启停撤销与重应用、正式DLL加载及读接口接线。BepInEx测试配置固定写入work/TE2_ModMenu/checks/native-bootstrap，不接触游戏配置。运行前构建对应生产DLL与测试项目，SDK示例也需先构建。
+Input现31项验证无模组基础回退、示例左杆范围声明、多来源合成、原生/显式/旧映射API的统一范围、真实出厂移动轴分类、跨页面声明、多模组交集和恢复、范围改变时持按保护、右杆两重载及场景→HUD连续入口、原改键ID保留。Menu现61项通过实际声明加载器检查全部目录ID、native-only、空范围、严格字段/类型/别名/未知ID/重复项拒绝、SDK示例及QoL不再屏蔽HUD左杆、个人/未知CFG保留、真实启停撤销与重应用、正式DLL加载及读接口接线。BepInEx测试配置固定写入work/TE2_ModMenu/checks/native-bootstrap，不接触游戏配置。运行前构建对应生产DLL与测试项目，SDK示例也需先构建。
+
+HUD焦点由QoL轮询管理，原生方向连接清理与还原：
+```powershell
+dotnet run --project tests/TE2_Qol/Resize/SplitScreen -c Release -- --hud-navigation
+```
+直接编译生产清理和快照代码，检查6/12/18格、隐藏克隆与独立手持位、重复刷新、原始导航恢复、复制前恢复及复制后重新清理，确保无关格子不变。Resize --inventory-controller同时核对HUD不再接WireNavigation、右杆/LB/RB直接计算焦点以及打开页面的背包仍保留方向连接；没有执行Unity真实导航。

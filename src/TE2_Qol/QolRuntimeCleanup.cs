@@ -41,7 +41,7 @@ namespace TE2_Qol
             foreach(var hud in LiveCapacity.SceneObjects<PlayerInventoryHUD>())
             {
                 if(!hud.HasPerformedFirstTimeInitialise())continue;
-                BackpackHud.InvalidateNavigation(hud);
+                BackpackHud.InvalidateLayout(hud);
                 NativeInventoryState.Restore(hud,"m_ExpandItemList");hud.PopulateWithItemContainer(false);
             }
             foreach(var desk in LiveCapacity.SceneObjects<DeskMenu>())

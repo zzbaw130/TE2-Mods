@@ -1,6 +1,6 @@
 # The Escapists 2 模组开发交接
 
-最新执行状态：2026-12-08 原生输入声明重构已完成并安装；ModMenu 2.0.0、QoL 1.46.0，详见文末“nativeInputs统一管理”。前文旧状态表仅保留历史，不代表当前安装版本。
+最新执行状态：2026-12-08 QoL背包HUD改为轮询独立管理焦点，已构建验证并准备发行，游戏运行中暂未安装；ModMenu 2.0.0、QoL 1.46.0，详见文末最新记录。前文旧状态表仅保留历史，不代表当前安装版本。
 
 更新：2026-12-08（Asia/Shanghai）。当前发布规则以第3、24节及AGENTS.md为准；第10—23节保留历史经过，其中旧打包、Nexus、模板补齐及旧命令均已废止。本文件按当前状态重新整理，替代早期互相覆盖的历史章节。Codex 后续项目根目录直接使用 `D:\Escapists2Mod`。
 
@@ -1085,3 +1085,12 @@ Release构建0警告0错误；Tooltip57项直接执行生产浏览器/输入隔�
 - 验证：ModMenu、QoL和SDK示例Release零警告零错误（TE2StageGameMod=false）。Input393、routing224、capture168、storage17、native policy31、native declaration/lifecycle61、migration/SDK106、declaration30、controller-ui40，以及QoL tooltip100/inventory-controller121，共1291项相关检查通过。新增检查覆盖交集/启停、来源合成、两个右杆重载/轮询顺序/连续入口、旧映射API、CFG未知项保留及正式DLL接线；真实游戏/Harmony x86发现17个路由/制作目标及原版保存拦截通过。没有执行Unity detour、真实存档写入或真手柄测试。
 - 旧版52121da隔离对比仍只剩第五项预置m_bInventoryRequested请求差异，前四项已修复行为未回退。正常状态栏点击打开档案的请求保留，本轮未修改该业务通道；不可把这次验证称为完整实机等价。
 - 安装：再次确认游戏已退出，先比对发行/游戏资源相对6a37f05无额外手改，再仅更新ModMenu DLL、SDK README、SDK示例JSON及QoL JSON共4份文件；正式源码/发行/游戏逐字节一致。安装前后13份受保护文件（个人CFG/绑定、无关声明、GlobalSave/自动Backup及QoL DLL）逐字节一致。只更新对应ModMenu/QoL mock条目的updated，订阅选择不变；没有重写配置、启动/结束游戏、上传或推送。当前安装2.0.0/1.46.0，仍需Unity实测HUD左杆只移动人物、Dpad/右杆导航，以及绑键/切页/模组启停后首次松键恢复。
+
+## 2026-12-08 QoL 1.46.0 移除背包HUD原生方向连接
+
+- 基线be4eaea，用户要求清除HUD格子的原生方向连接，保留右摇杆/LB/RB轮询，删除QoL用于屏蔽HUD左杆的nativeInputs，其他界面和既有配置保持。连续完善输入重构，QoL1.46.0、ModMenu2.0.0不递增。开始仅release/upload_steam.py个人改动，未读取内容/暂存/覆盖；构建前两模组DLL及本轮涉及QoL声明/SDK说明三方一致，工作台标记default=0/recommended=80。
+- 新HudSlotNavigation在BackpackHud.Adjust中于6格返回之前清理HUD普通格、隐藏/扩容克隆及独立手持位，保留Explicit模式但四向引用全部为空，防止Automatic重新找邻居，也避免None改变T17Button指针处理。移除HUD的WireNavigation调用，几何缓存名称改为LayoutSlots/InvalidateLayout；右摇杆、LB/RB、焦点及物品业务代码完全未改。原生十字键/键盘也不能通过这些HUD格子连接切换焦点，此变化已在前一轮分析明确，保留独立肩键/鼠标/物品快捷键。
+- NativeInventoryState只新增CaptureNavigation，以保存格子根之外手持位及新格子的初始导航，不覆盖已有快照；原有恢复/同屏复制流程自动恢复这些引用。6格HUD同样清理原生连接；6格打开页面的背包面板不接入此逻辑。未修改InventoryPaging/StorageNavigation/UiFactory及其他页面导航。
+- QoL JSON仅删除原有单条nativeInputs声明，逐结构核对其余settings/actions/本地化/迁移与be4eaea完全一致。ModMenu通用原生路由、DLL和SDK示例保留，仅修订SDK说明，区分QoL自身HUD选择与通用声明示例。累计QoL changenote合并HUD左杆不再同时切换物品，保留全部既有未上传记录。
+- 验证：QoL Release零警告零错误，关闭TE2StageGameMod以免发行重建覆盖手改文件。新生产HUD清理/快照行为24项、既有生产同屏快照/容量/刷新/复制/布局1163项、控制器导航/手势/正式DLL接线125项、物品提示业务100项、ModMenu声明加载/生命周期61项、通用native policy31项，共1504项相关检查通过。新增6/12/18格检查覆盖隐藏克隆、根之外手持位、重复清理、不污染原快照、复制前恢复/复制后清理及无关格子不变；IL确认右杆/肩键直接计算并FocusUi，打开页面背包仍接原生方向连接。未启动Unity或进行真手柄测试。
+- 发行准备：只更新release/steam中的QoL DLL、QoL JSON和ModMenu SDK README三份文件，源码/发行逐字节一致，仅对应两项mock updated变化。安装保护元数据位于忽略的work/TE2_Qol/hud-navigation/install-state.json，仅保存本轮3份游戏目标的大小/修改时间，不包含个人配置或备份。准备时游戏仍运行（38100），未写游戏文件，未启动/结束游戏。用户已收到退出提示；退出后运行python work/TE2_Qol/hud-navigation/install.py --install，重新校验游戏未运行、目标无新编辑，再仅安装上述3份文件，并逐字节保护CFG/绑定、无关声明、GlobalSave/自动Backup和ModMenu DLL。未上传或推送。

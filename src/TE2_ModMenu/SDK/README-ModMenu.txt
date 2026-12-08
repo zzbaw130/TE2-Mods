@@ -278,12 +278,12 @@ controllerOnly:true 只在手柄改键页显示且只读取手柄，键鼠不参
 
 输入回归修复（2.0.0持续完善）：模拟轴按0.5进入、0.35退出，缓慢跨阈值可正常产生按下/保持/松开；阈值前的连续值仍交给范围内优先级最高的动作。手柄静止位置在进入绑键前由框架记录，录入和冲突重试复用同一快照；没有历史样本且原生轮询已活跃时先等待回到中立，松开不能被录成反向扳机。样本只在内存中按设备保留，断开/框架退出时清理，不写校准或个人改键文件。
 
-QoL通过nativeInputs声明背包HUD的左摇杆优先移动人物：ModMenu按声明从原生UI横纵导航的物理来源中排除当前启用的Move_Horizontal/Move_Vertical手柄轴，同时保留其人物移动。只排除重合轴，原生确认/返回、十字键和键盘导航仍可正常回退；右摇杆与LB/RB按已有区域接口浏览物品。普通面板、暂停和地图导航不套用此限制。这属于原生物理输入路由，actions.activeIn只约束自定义动作；删除game.hud不会关闭原生UI模块的左摇杆导航。无配置/映射写入，也不要求业务注册可用性或反馈执行结果。
+QoL背包HUD由右摇杆与LB/RB轮询计算目标，再直接移动UI焦点；HUD普通格与手持位保留Explicit模式但四向连接为空，避免原生方向导航同时移动焦点。鼠标与焦点事件保留，原生十字键/键盘方向导航也不再通过HUD格子连接切换。此处不再需要QoL声明ui.navigate.leftStick范围；随身/交互背包面板、工作台及其他界面的导航连接保持原有逻辑。ModMenu的通用nativeInputs路由仍可供其他需要调整原生范围的模组使用。
 
 
 原生输入声明 nativeInputs（2.0.0）
 原生输入放在与 actions/settings 同级的 nativeInputs 中。actions 注册可改键的自定义动作；nativeInputs 引用ModMenu已知的原生输入路由，只声明作用范围，不创建新动作、按键行、默认键或第二份键位存储。
-例如QoL只调整左摇杆原生UI导航，不让它在game.hud中移动物品焦点：
+以下是SDK示例的原生范围声明：若模组保留HUD原生方向连接，但希望禁止左摇杆在game.hud中导航，可声明（QoL当前不使用此条目）：
   "nativeInputs": [
     {"id":"ui.navigate.leftStick", "activeIn":["game.world","self.panel","interaction.panel","map","minigame","pause","menu"]}
   ]

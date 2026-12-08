@@ -94,7 +94,7 @@ namespace UnityEngine.UI
     public class GraphicRaycaster:UnityEngine.Component{public UnityEngine.Camera eventCamera;}
     public class LayoutGroup:UnityEngine.Component{public bool enabled=true;}
     public class LayoutElement:UnityEngine.Component{public bool ignoreLayout;}
-    public struct Navigation{public Selectable selectOnLeft,selectOnRight,selectOnUp,selectOnDown;}
+    public struct Navigation{public enum Mode{None,Horizontal,Vertical,Automatic,Explicit}public Mode mode;public Selectable selectOnLeft,selectOnRight,selectOnUp,selectOnDown;}
     public class Selectable:UnityEngine.Component{public Navigation navigation;}
 }
 namespace HarmonyLib
@@ -107,6 +107,7 @@ namespace HarmonyLib
         private readonly object _target;private string _name;
         private Traverse(object target){_target=target;}public static Traverse Create(object target)=>new(target);
         public Traverse Field(string name){_name=name;return this;}
+        public T GetValue<T>()=>(T)_target.GetType().GetField(_name,BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic).GetValue(_target);
         public void SetValue(object value)=>_target.GetType().GetField(_name,BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic).SetValue(_target,value);
     }
 }
@@ -114,6 +115,7 @@ public class T17GridLayoutGroup:UnityEngine.UI.LayoutGroup
 {public UnityEngine.Vector2 cellSize,spacing,scalingFactor;public bool scaleAspect,resizeToFitChildren;public UnityEngine.TextAnchor childAlignment;public UnityEngine.RectOffset padding=new(),ourPadding=new();public void ForceRefresh(){}}
 public class InventoryItem:UnityEngine.Component
 {
+    public UnityEngine.UI.Selectable InteractableElement=>GetComponent<UnityEngine.UI.Selectable>();
     public int Index,ResetCalls;private CameraManager _camera;
     public void BindTargets(CameraManager camera){_camera=camera;camera.OnTargetsUpdated+=ResetTooltip;}
     public void UnbindTargets(){if(_camera!=null)_camera.OnTargetsUpdated-=ResetTooltip;}
@@ -127,6 +129,7 @@ public class PlayerInventoryMenu:BaseMenu
 }
 public class PlayerInventoryHUD:BaseMenu
 {
+    public UnityEngine.GameObject m_ExpandParent;public InventoryItem m_CurrentEquippedItem;
     public InventoryItem[] m_ExpandItemList;
     public void PopulateWithItemContainer(bool init){TE2_Qol.Trace.Add("hud");TE2_Qol.TestUi.Populate(this,TE2_Qol.Plugin.BackpackCapacity());}
 }

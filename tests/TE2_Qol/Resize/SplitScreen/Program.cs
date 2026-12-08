@@ -3,7 +3,7 @@ using TE2_Qol;
 using UnityEngine;
 using UnityEngine.UI;
 
-static class Program
+static partial class Program
 {
     static int checks;
     static void Check(bool value,string message){if(!value)throw new Exception(message);checks++;}
@@ -47,8 +47,9 @@ static class Program
             }
         }
     }
-    static void Main()
+    static void Main(string[] options)
     {
+        if(options.Contains("--hud-navigation")){HudNavigation();return;}
         var one=Create();Config(12,one);
         // Simulate a layout already rearranged by the expanded HUD.
         foreach(var slot in TestUi.Slots(one.Hud)){((RectTransform)slot.transform).anchoredPosition3D=new(900,20,0);slot.transform.localScale=new(.5f,.5f,.5f);}

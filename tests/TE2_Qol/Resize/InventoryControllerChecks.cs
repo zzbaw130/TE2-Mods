@@ -92,6 +92,11 @@ static partial class Program
         Check(!Calls("StorageNavigation","Browse","Write")&&!Calls("StorageNavigation","Browse","Connect"),"right-stick browsing does not rewrite left-stick cross-panel navigation");
         Check(Calls("HudControllerPatches","Prepare","Advance")&&Method("HudControllerPatches","Prepare").Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.DeclaringType.Name=="StorageNavigation"&&m.Name=="Advance"),"workbench navigation prepares before native UI movement and submission");
         var tick=Method("HudControllerBrowser","Tick").Body.Instructions;
+        Check(Calls("BackpackHud","Adjust","Clear")&&!Calls("BackpackHud","Adjust","WireNavigation"),"HUD population clears native direction paths instead of wiring a second browser");
+        Check(Calls("InventoryPaging","WireNavigation","WireNavigation"),"open inventory panels retain their original native direction connections");
+        Check(tick.Any(i=>i.Operand is MethodReference m&&m.Name=="ReadRightStick")&&tick.Any(i=>i.Operand is MethodReference m&&m.DeclaringType.Name=="HudBrowseMath"&&m.Name=="WithHand")&&tick.Any(i=>i.Operand is MethodReference m&&m.DeclaringType.Name=="HudBrowseMath"&&m.Name=="Cycle"),"right stick and shoulder polling still calculate destinations independently of native navigation links");
+        var focus=Method("HudControllerBrowser","Select").Body.Instructions;
+        Check(focus.Any(i=>i.Operand is MethodReference m&&m.Name=="FocusUi")&&!tick.Concat(focus).Any(i=>i.Operand is MethodReference m&&(m.Name.StartsWith("FindSelectable")||m.Name=="get_navigation"||m.Name=="OnMove")),"HUD polling directly focuses its computed slot without using direction connections");
         int equip=tick.ToList().FindIndex(i=>i.Operand is string value&&value=="OnItemClicked");
         Check(equip>=0&&tick.Skip(equip).TakeWhile(i=>i.OpCode.Code!=Mono.Cecil.Cil.Code.Ret).Any(i=>i.Operand is MethodReference m&&m.Name=="Exit")&&!tick.Skip(equip).TakeWhile(i=>i.OpCode.Code!=Mono.Cecil.Cil.Code.Ret).Any(i=>i.Operand is MethodReference m&&m.Name=="Select"),"HUD confirmation exits instead of selecting another item");
         int drop=tick.ToList().FindLastIndex(i=>i.Operand is MethodReference m&&m.Name=="DropInventoryItem");

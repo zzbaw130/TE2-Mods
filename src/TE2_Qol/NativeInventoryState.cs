@@ -52,6 +52,11 @@ namespace TE2_Qol
             foreach(var selectable in root.GetComponentsInChildren<Selectable>(true))s.Navigation[selectable]=selectable.navigation;
             States[owner]=s;
         }
+        internal static void CaptureNavigation(Component owner,Selectable selectable)
+        {
+            Snapshot s;if(selectable!=null&&States.TryGetValue(owner,out s)&&!s.Navigation.ContainsKey(selectable))
+                s.Navigation.Add(selectable,selectable.navigation);
+        }
         internal static void Restore(Component owner,string arrayField)
         {
             Snapshot s;if(!States.TryGetValue(owner,out s))return;

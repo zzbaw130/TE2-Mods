@@ -30,7 +30,7 @@ partial class Program
   Check(example.NativeInputs.Count==1&&example.Actions.Count==3,"SDK example keeps native ranges separate from its existing three custom actions");
   var qolAssembly=Assembly.LoadFrom(Path.Combine(TestPaths.RepoRoot,"src/TE2_Qol/bin/Release/TE2_Qol.dll"));
   var qol=Manifest.Parse(File.ReadAllText(Path.Combine(TestPaths.RepoRoot,"src/TE2_Qol/TE2_Qol.modmenu.json")),"com.trisoil.esc2tweaks",qolAssembly);
-  Check(qol.NativeInputs.Count==1&&qol.NativeInputs[0].Id=="ui.navigate.leftStick"&&(qol.NativeInputs[0].ActiveIn&InputArea.InventoryHud)==0&&(qol.NativeInputs[0].ActiveIn&InputArea.SelfCrafting)!=0,"QoL declares only its changed left-stick navigation range");
+  Check(qol.NativeInputs.Count==0,"QoL HUD owns its focus navigation without overriding native input ranges");
   string path=Path.Combine(output,"native-input-personal.cfg");File.WriteAllText(path,"[Personal]\nStrength = 80\nUnknownPad = preserve\n");var file=new ConfigFile(path,false){SaveOnConfigSet=false};
   var parsed=Load(Input("ui.navigate.leftStick","[\"map\"]"));var owner=new Registration{Id="native.fixture",Name="Native fixture",File=file};parsed.Bind(owner);owner.NativeInputs.AddRange(parsed.NativeInputs);
   Check(file.Bind("Personal","Strength",0).Value==80&&File.ReadAllText(path).Contains("UnknownPad = preserve"),"binding native metadata retains explicit personal and unknown configuration values");
